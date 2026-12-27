@@ -31,7 +31,7 @@
       "binding": "DB",
       "database_name": "rar-rail-db",
       // Replace with real ID returned by `npx wrangler d1 create rar-rail-db` before remote deploy
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "d4559d3e-631a-4966-a3fc-1a2810ad2205",
       "migrations_dir": "./migrations"
     }
   ],
