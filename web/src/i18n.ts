@@ -1,0 +1,46 @@
+export type Lang = 'bn' | 'en';
+
+export const COPY = {
+  bn: {
+    appName: 'RAR Rail',
+    appSubtitle: 'ফ্যামিলি রেলওয়ে হাব · rail.freebangla.com',
+    navHome: 'স্নাইপার',
+    navSplit: 'ব্রেক জার্নি',
+    navBoard: 'বোর্ড ও বগি',
+    navGroup: '৮-সিট গ্রুপ',
+    navVault: 'টিকিট ভল্ট',
+    navAdmin: 'অ্যাডমিন',
+    navSettings: 'সেটিংস',
+    offlineReady: 'অফলাইন রেডি',
+    offlineMode: 'অফলাইন মোড',
+    openOfficialPortal: '১-ট্যাপ অফিশিয়াল e-Ticket',
+    sms16318: '১৬৩১৮ SMS ট্র্যাক',
+    bdTrainTrackingApp: 'BD Train Tracking অ্যাপ',
+    signOut: 'লগআউট',
+    pendingTitle: 'অ্যাডমিন অনুমোদনের অপেক্ষায় আছে',
+    pendingDesc:
+      'আপনার রেজিস্ট্রেশন সফলভাবে জমা হয়েছে। অ্যাডমিন আপনার অ্যাকাউন্ট অনুমোদন করলে আপনি সব ফ্যামিলি ও ক্লাউড ফিচার ব্যবহার করতে পারবেন।',
+    offlineContinue: 'অফলাইন প্ল্যানার হিসেবে দেখুন (লগইন ছাড়া)',
+  },
+  en: {
+    appName: 'RAR Rail',
+    appSubtitle: 'Family Rail Hub · rail.freebangla.com',
+    navHome: 'Sniper',
+    navSplit: 'Split Matrix',
+    navBoard: 'Board & Coach',
+    navGroup: 'Group 8-Seat',
+    navVault: 'Ticket Vault',
+    navAdmin: 'Admin',
+    navSettings: 'Settings',
+    offlineReady: 'Offline Ready',
+    offlineMode: 'Offline Mode',
+    openOfficialPortal: '1-Tap Official e-Ticket',
+    sms16318: '16318 SMS Track',
+    bdTrainTrackingApp: 'BD Train Tracking App',
+    signOut: 'Sign Out',
+    pendingTitle: 'Awaiting Admin Approval',
+    pendingDesc:
+      'Your registration has been received. Once the Admin approves your account, all synced family & Telegram alert features will unlock.',
+    offlineContinue: 'Continue in Offline Planner Mode',
+  },
+} as const;

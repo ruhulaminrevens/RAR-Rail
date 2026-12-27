@@ -1,0 +1,9 @@
+# Copy this file to .dev.vars for local `wrangler dev` testing.
+# NEVER commit .dev.vars to Git.
+
+SESSION_SECRET=change-me-to-a-long-random-string-at-least-32-chars
+ADMIN_EMAIL=admin@freebangla.com
+ADMIN_BOOTSTRAP_PASSWORD=ChangeMe123!
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_WEBHOOK_SECRET=
+APP_ORIGIN=http://localhost:8787

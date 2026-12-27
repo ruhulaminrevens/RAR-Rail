@@ -1,0 +1,47 @@
+// RAR Rail Cloudflare Worker Configuration — https://rail.freebangla.com
+// Zero-cost Cloudflare Free Tier stack: Worker + Static Assets + D1 + Single Master Cron.
+// Set secrets via `wrangler secret put`:
+//   SESSION_SECRET            (32+ random bytes base64)
+//   ADMIN_EMAIL               (Super Admin email address)
+//   ADMIN_BOOTSTRAP_PASSWORD  (Optional initial password for first boot)
+//   TELEGRAM_BOT_TOKEN        (Optional Telegram Bot API token)
+//   TELEGRAM_WEBHOOK_SECRET   (Optional webhook secret header verification)
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "rar-rail",
+  "main": "./worker/src/index.ts",
+  "compatibility_date": "2026-10-23",
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1
+  },
+  // Uncomment after adding freebangla.com to Cloudflare DNS:
+  // "routes": [
+  //   { "pattern": "rail.freebangla.com", "custom_domain": true }
+  // ],
+  "assets": {
+    "directory": "./dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rar-rail-db",
+      // Replace with real ID returned by `npx wrangler d1 create rar-rail-db` before remote deploy
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "./migrations"
+    }
+  ],
+  // Uses only 1 of Cloudflare Free Tier's 5 account-wide Cron Triggers.
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
+  "vars": {
+    "APP_ORIGIN": "https://rail.freebangla.com",
+    "BOOKING_RULE_MODE": "auto_jan2027_7day",
+    "LIVE_FEED_PROVIDER": "disabled"
+  }
+}
