@@ -1,0 +1,159 @@
+import type {
+  FamilyCheckin,
+  GroupBookingPlan,
+  PlanTier,
+  PublicUser,
+  RouteNotice,
+  SeatClassCode,
+  TripWatch,
+  UserRole,
+  UserStatus,
+} from '../../../shared/types';
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    credentials: 'include',
+    headers: {
+      'content-type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+    ...init,
+  });
+
+  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      String(data.error ?? 'API_ERROR'),
+      String(data.message ?? data.error ?? `Request failed (${res.status})`),
+    );
+  }
+  return data as T;
+}
+
+export const api = {
+  getMe: () => request<{ user: PublicUser | null }>('/api/auth/me'),
+  register: (payload: { email: string; password: string; name: string; phone?: string }) =>
+    request<{ user: PublicUser; message: string }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  login: (payload: { email: string; password: string }) =>
+    request<{ user: PublicUser }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  loginTelegramMiniApp: (initData: string) =>
+    request<{ user: PublicUser }>('/api/auth/telegram-miniapp', {
+      method: 'POST',
+      body: JSON.stringify({ initData }),
+    }),
+  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+
+  getNotices: () => request<{ notices: RouteNotice[] }>('/api/notices'),
+
+  getWatches: () => request<{ watches: TripWatch[] }>('/api/watches'),
+  createWatch: (payload: {
+    trainNumber: string;
+    fromStationId: string;
+    toStationId: string;
+    journeyDate: string;
+    classCode: SeatClassCode;
+    qty: number;
+    notifyTelegram?: boolean;
+  }) => request<{ watch: TripWatch }>('/api/watches', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteWatch: (id: string) => request<{ ok: boolean }>(`/api/watches/${id}`, { method: 'DELETE' }),
+
+  getGroupPlans: () => request<{ plans: GroupBookingPlan[] }>('/api/group-plans'),
+  createGroupPlan: (payload: {
+    title?: string;
+    trainNumber: string;
+    fromStationId: string;
+    toStationId: string;
+    journeyDate: string;
+    classCode: SeatClassCode;
+    totalSeats: number;
+    targetCoach?: string;
+    assigneeNames?: string[];
+    notes?: string;
+  }) =>
+    request<{ plan: GroupBookingPlan }>('/api/group-plans', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateGroupSlot: (
+    planId: string,
+    slotId: string,
+    payload: {
+      assigneeName?: string;
+      targetCoach?: string;
+      status?: 'ready' | 'searching' | 'booked';
+      bookedCoach?: string | null;
+      bookedSeats?: string | null;
+    },
+  ) =>
+    request<{ ok: boolean; updatedAt: string }>(`/api/group-plans/${planId}/slots/${slotId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  getCheckins: (trainNumber?: string) =>
+    request<{ checkins: FamilyCheckin[] }>(
+      trainNumber ? `/api/checkins?train=${encodeURIComponent(trainNumber)}` : '/api/checkins',
+    ),
+  createCheckin: (payload: {
+    trainNumber: string;
+    stationId: string;
+    delayMinutes: number;
+    note?: string;
+  }) => request<{ checkin: FamilyCheckin }>('/api/checkins', { method: 'POST', body: JSON.stringify(payload) }),
+
+  linkTelegram: (telegramChatId: string | null) =>
+    request<{ ok: boolean; telegramChatId: string | null }>('/api/telegram/link', {
+      method: 'POST',
+      body: JSON.stringify({ telegramChatId }),
+    }),
+
+  adminListUsers: () => request<{ users: PublicUser[] }>('/api/admin/users'),
+  adminUpdateUser: (
+    userId: string,
+    payload: {
+      status?: UserStatus;
+      role?: UserRole;
+      planTier?: PlanTier;
+      planExpiresAt?: string | null;
+      maxActiveWatches?: number;
+    },
+  ) =>
+    request<{ user: PublicUser }>(`/api/admin/users/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  adminListNotices: () => request<{ notices: RouteNotice[] }>('/api/admin/notices'),
+  adminCreateNotice: (payload: {
+    titleBn: string;
+    titleEn?: string;
+    bodyBn: string;
+    bodyEn?: string;
+    severity?: 'info' | 'warning' | 'critical';
+  }) =>
+    request<{ notice: RouteNotice }>('/api/admin/notices', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminToggleNotice: (noticeId: string, active: boolean) =>
+    request<{ ok: boolean }>(`/api/admin/notices/${noticeId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ active }),
+    }),
+};

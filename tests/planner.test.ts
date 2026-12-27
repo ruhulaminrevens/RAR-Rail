@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { TRAIN_BY_NUMBER } from '../shared/br-data';
+import {
+  buildDefaultGroupSlots,
+  planSplitJourney,
+  resolveOriginDateForBoarding,
+} from '../shared/planner';
+import type { SeatObservation } from '../shared/types';
+
+const NOW_MS = Date.parse('2027-01-05T04:00:00.000Z');
+const FRESH_UNTIL = '2027-01-05T05:00:00.000Z';
+const STALE_UNTIL = '2027-01-05T03:00:00.000Z';
+
+function obs(fromSeq: number, toSeq: number, count: number | null, state: SeatObservation['state'] = 'KNOWN', validUntil = FRESH_UNTIL): SeatObservation {
+  return {
+    fromSeq,
+    toSeq,
+    classCode: 'SNIGDHA',
+    state,
+    count,
+    observedAt: '2027-01-05T03:55:00.000Z',
+    validUntil,
+    source: 'manual',
+  };
+}
+
+describe('Smart Split-Journey Matrix Engine', () => {
+  // Ekota 705: seq 1=dhaka, seq 4=tangail, seq 7=ullapara, seq 9=santahar
+  const ekota = TRAIN_BY_NUMBER['705'];
+
+  it('prefers direct route when direct seats >= required', () => {
+    const res = planSplitJourney({
+      train: ekota,
+      fromStationId: 'dhaka',
+      toStationId: 'santahar',
+      boardingDateIso: '2027-01-10',
+      classCode: 'SNIGDHA',
+      requiredSeats: 4,
+      observations: [obs(1, 9, 4)],
+      nowMs: NOW_MS,
+    });
+    expect(res.status).toBe('DIRECT_AVAILABLE');
+    expect(res.bestCandidate?.kind).toBe('DIRECT');
+    expect(res.sameCoachVerified).toBe(false);
+    expect(res.ticketConfirmed).toBe(false);
+  });
+
+  it('finds best 1-break split A->Tangail->Santahar for 4 passengers when direct has 1', () => {
+    const res = planSplitJourney({
+      train: ekota,
+      fromStationId: 'dhaka',
+      toStationId: 'santahar',
+      boardingDateIso: '2027-01-10',
+      classCode: 'SNIGDHA',
+      requiredSeats: 4,
+      observations: [
+        obs(1, 9, 1), // direct
+        obs(1, 4, 5), // Dhaka -> Tangail
+        obs(4, 9, 4), // Tangail -> Santahar
+        obs(1, 7, 3), // Dhaka -> Ullapara
+        obs(7, 9, 5), // Ullapara -> Santahar
+      ],
+      nowMs: NOW_MS,
+    });
+    expect(res.status).toBe('SPLIT_AVAILABLE');
+    expect(res.bestCandidate?.hubStation?.id).toBe('tangail');
+    expect(res.bestCandidate?.bottleneckSeats).toBe(4);
+  });
+
+  it('pauses decision (INCOMPLETE_DATA) instead of coercing STALE leg to 0 for 4 seats', () => {
+    const res = planSplitJourney({
+      train: ekota,
+      fromStationId: 'dhaka',
+      toStationId: 'santahar',
+      boardingDateIso: '2027-01-10',
+      classCode: 'SNIGDHA',
+      requiredSeats: 4,
+      observations: [
+        obs(1, 9, 1),
+        obs(1, 4, 5),
+        obs(4, 9, 4, 'KNOWN', STALE_UNTIL), // expired -> becomes STALE
+        obs(1, 7, 3),
+        obs(7, 9, 5),
+      ],
+      nowMs: NOW_MS,
+    });
+    expect(res.status).toBe('INCOMPLETE_DATA');
+    expect(res.bestCandidate).toBeNull();
+  });
+
+  it('falls back to Ullapara split for 3 passengers when Tangail leg is STALE', () => {
+    const res = planSplitJourney({
+      train: ekota,
+      fromStationId: 'dhaka',
+      toStationId: 'santahar',
+      boardingDateIso: '2027-01-10',
+      classCode: 'SNIGDHA',
+      requiredSeats: 3,
+      observations: [
+        obs(1, 9, 1),
+        obs(1, 4, 5),
+        obs(4, 9, 4, 'KNOWN', STALE_UNTIL),
+        obs(1, 7, 3),
+        obs(7, 9, 5),
+      ],
+      nowMs: NOW_MS,
+    });
+    expect(res.status).toBe('SPLIT_AVAILABLE');
+    expect(res.bestCandidate?.hubStation?.id).toBe('ullapara');
+    expect(res.bestCandidate?.bottleneckSeats).toBe(3);
+  });
+
+  it('resolves overnight Asia/Dhaka origin_date when boarding after midnight (Drutojan 757 at Natore 00:10)', () => {
+    const drutojan = TRAIN_BY_NUMBER['757'];
+    const resolved = resolveOriginDateForBoarding(drutojan, 'natore', '2027-01-12');
+    expect(resolved.boardingDayOffset).toBe(1);
+    expect(resolved.originDateIso).toBe('2027-01-11');
+    expect(resolved.runsOnOriginDate).toBe(true);
+  });
+
+  it('splits 8 and 10 family seats into compliant 1-4 seat NID slots', () => {
+    const slots8 = buildDefaultGroupSlots(8, 'CHA');
+    expect(slots8.map((s) => s.seatCount)).toEqual([4, 4]);
+    const slots10 = buildDefaultGroupSlots(10, 'CHA');
+    expect(slots10.map((s) => s.seatCount)).toEqual([4, 4, 2]);
+  });
+});
