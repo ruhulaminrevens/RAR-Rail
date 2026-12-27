@@ -332,6 +332,18 @@ export async function handleCreateGroupPlan(user: PublicUser, request: Request, 
   );
 }
 
+export async function handleDeleteGroupPlan(
+  user: PublicUser,
+  planId: string,
+  env: Env,
+): Promise<Response> {
+  const res = await env.DB.prepare('DELETE FROM group_plans WHERE id = ? AND owner_id = ?')
+    .bind(planId, user.id)
+    .run();
+  if (!res.meta.changes) return json({ error: 'NOT_FOUND' }, 404);
+  return json({ ok: true });
+}
+
 export async function handleUpdateGroupSlot(
   user: PublicUser,
   planId: string,

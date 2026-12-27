@@ -58,5 +58,12 @@ Cloudflare automatically issues free SSL for `https://rail.freebangla.com` and s
 ## 5. Optional Telegram Bot & Mini App Setup
 
 1. Message `@BotFather` → `/newbot` → copy token → `npx wrangler secret put TELEGRAM_BOT_TOKEN`.
-2. In `@BotFather` → `/mybots` → Bot Settings → Menu Button / Main Mini App → set URL to `https://rail.freebangla.com`.
-3. Each approved family member gets their numeric Chat ID from `@userinfobot` and pastes it once into **Settings → Telegram Chat ID**.
+2. Set a random webhook secret: `npx wrangler secret put TELEGRAM_WEBHOOK_SECRET`.
+3. Register the webhook so `/start`, `/id`, `/drop`, `/coach`, and `/board` commands work live:
+   ```bash
+   curl -X POST "https://api.telegram.org/bot<YOUR_BOT_TOKEN>/setWebhook" \
+     -H "content-type: application/json" \
+     -d '{"url":"https://rail.freebangla.com/api/telegram/webhook","secret_token":"<YOUR_WEBHOOK_SECRET>"}'
+   ```
+4. In `@BotFather` → `/mybots` → Bot Settings → Menu Button / Main Mini App → set URL to `https://rail.freebangla.com`.
+5. Each approved family member sends `/id` to the bot and pastes their numeric Chat ID into **Settings → Telegram Chat ID**.
