@@ -37,6 +37,7 @@ import {
   handleListMyPayments,
   handleSubmitPayment,
 } from './routes/billing';
+import { handleAdminPutExtension, handleDownloadExtension, handleListExtensions } from './routes/extensions';
 import {
   handleCreateAlarm,
   handleDeleteAlarm,
@@ -159,6 +160,10 @@ export default {
           if (payMatch && method === 'PATCH') {
             return applySecurityHeaders(await handleAdminReviewPayment(payMatch[1], user, request, env));
           }
+          const extensionMatch = path.match(/^\/api\/admin\/extensions\/([^/]+)$/);
+          if (extensionMatch && method === 'PUT') {
+            return applySecurityHeaders(await handleAdminPutExtension(decodeURIComponent(extensionMatch[1]), request, env));
+          }
           return applySecurityHeaders(json({ error: 'NOT_FOUND' }, 404));
         }
 
@@ -185,6 +190,15 @@ export default {
               403,
             ),
           );
+        }
+
+        // Browser extension downloads
+        if (path === '/api/extensions' && method === 'GET') {
+          return applySecurityHeaders(await handleListExtensions(env));
+        }
+        const extensionFile = path.match(/^\/api\/extensions\/(pro|assist)$/);
+        if (extensionFile && method === 'GET') {
+          return applySecurityHeaders(await handleDownloadExtension(extensionFile[1], env));
         }
 
         // RAR AI chat (approved members only)

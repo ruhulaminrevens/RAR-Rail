@@ -3,6 +3,7 @@ import { buildOfficialPortalUrl, calculateBookingWindow } from '../../../shared/
 import { findTrainsBetween, STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shared/br-data';
 import { withExtensionSettings } from '../../../shared/extension-link';
 import type { SeatClassCode } from '../../../shared/types';
+import { ExtensionCard } from '../components/ExtensionCard';
 import { Inp, Seg, Sel, Tgl } from '../components/fields';
 import { Icon } from '../components/Icon';
 import { Pick } from '../components/Pick';
@@ -500,62 +501,7 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
             </div>
           </section>
 
-          <section className="card">
-            <h2>Extension</h2>
-            {(
-              [
-                [
-                  'Assist Pro 0.10.0',
-                  T(
-                    'Main extension: test-এ বেশি বার পুরো সিট পেয়েছে। Chrome, Edge, আর Android-এ Firefox',
-                    'Main extension: got the full group more often in tests. Chrome, Edge, and Firefox on Android',
-                  ),
-                  'RAR-Rail-Assist-Pro',
-                ],
-                [
-                  'Assist 7.2.0',
-                  T('Comfort mode, আলাদা 2 সিট বা সব বগি তুলনা লাগলে', 'For comfort mode, two separate seats or comparing all coaches'),
-                  'RAR-Rail-Assist',
-                ],
-              ] as const
-            ).map(([name, detail, repo], i) => (
-              <div key={repo} className="li">
-                <div className="gr">
-                  <b>{name}</b>
-                  <div className="mu sm">{detail}</div>
-                </div>
-                <a
-                  className={i ? 'b2' : 'b1'}
-                  href={`https://github.com/ruhulaminrevens/${repo}/releases/latest`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Icon name="download" /> Download
-                </a>
-              </div>
-            ))}
-            <p className="mu sm">
-              {T('একসাথে একটাই চালু রাখুন, নইলে একই পাতায় দুটি panel আসে।', 'Keep only one of them on, otherwise two panels appear on the page.')}
-            </p>
-            <p className="mu sm">
-              {T(
-                'Download করতে RAR-এর GitHub login লাগে। এই version বা নতুনটা থাকলে পছন্দগুলো নিজে বসে, আর ধরা সিট ও সিট-সংখ্যা app-এ ফেরত আনা যায়।',
-                "Downloading needs the RAR GitHub login. These versions or newer read your choices and can send held seats and seat counts back to the app.",
-              )}
-            </p>
-            <details className="fold">
-              <summary>{T('Shortcut ও diagnostics', 'Shortcuts and diagnostics')}</summary>
-              <div className="net sm">
-                <p>Alt+Shift+R: Run · Alt+Shift+S: Stop · Alt+Shift+H: panel</p>
-                <p>
-                  {T(
-                    'সিট Preview, পেজ আবার পড়া, Diagnostics আর Timing সেভ করার button extension-এর panel-এ আছে।',
-                    'Seat preview, reading the page again, and saving diagnostics or timing are in the extension panel.',
-                  )}
-                </p>
-              </div>
-            </details>
-          </section>
+          <ExtensionCard />
         </div>
       </div>
 
