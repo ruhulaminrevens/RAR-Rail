@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import type { PublicUser } from '../../../shared/types';
 import type { Lang } from '../i18n';
-import { api } from '../lib/api';
+import { api, ApiError } from '../lib/api';
 import { errorText } from '../lib/format';
 import { Inp, Seg } from './fields';
 import { Icon } from './Icon';
@@ -23,6 +23,8 @@ export function AuthGate({ lang, onChangeLang, user, onAuthenticated, onLogout, 
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // Null until the server asks for the second step
+  const [code, setCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -34,10 +36,11 @@ export function AuthGate({ lang, onChangeLang, user, onAuthenticated, onLogout, 
       const res =
         mode === 'register'
           ? await api.register({ email, password, name, phone: phone || undefined })
-          : await api.login({ email, password });
+          : await api.login({ email, password, code: code ?? undefined });
       onAuthenticated(res.user);
     } catch (err) {
-      setError(errorText(err, T));
+      if (err instanceof ApiError && err.code === 'CODE_REQUIRED') setCode('');
+      else setError(errorText(err, T));
     } finally {
       setSubmitting(false);
     }
@@ -124,6 +127,7 @@ export function AuthGate({ lang, onChangeLang, user, onAuthenticated, onLogout, 
               ]}
               onChange={(m) => {
                 setMode(m);
+                setCode(null);
                 setError(null);
               }}
             />
@@ -157,6 +161,16 @@ export function AuthGate({ lang, onChangeLang, user, onAuthenticated, onLogout, 
                 minLength={8}
                 autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
               />
+              {code !== null && (
+                <Inp
+                  label={T('Authenticator app-এর code বা recovery code', 'Code from your authenticator app, or a recovery code')}
+                  value={code}
+                  onChange={setCode}
+                  required
+                  autoFocus
+                  autoComplete="one-time-code"
+                />
+              )}
               <button type="submit" className="b1" disabled={submitting}>
                 {submitting
                   ? T('অপেক্ষা করুন', 'Please wait')

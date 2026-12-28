@@ -71,15 +71,21 @@ export async function verifyPassword(password: string, storedHash: string): Prom
   return timingSafeEqual(new Uint8Array(bits), expected);
 }
 
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14;
+
 export interface SessionPayload {
   sub: string;
+  /** Missing in sessions made before version 1.2. */
+  iat?: number;
   exp: number;
 }
 
-export async function signSessionToken(userId: string, secret: string, ttlSeconds = 60 * 60 * 24 * 14): Promise<string> {
+export async function signSessionToken(userId: string, secret: string, ttlSeconds = SESSION_TTL_SECONDS): Promise<string> {
+  const now = Math.floor(Date.now() / 1000);
   const payload: SessionPayload = {
     sub: userId,
-    exp: Math.floor(Date.now() / 1000) + ttlSeconds,
+    iat: now,
+    exp: now + ttlSeconds,
   };
   const body = toBase64Url(encoder.encode(JSON.stringify(payload)));
   const key = await crypto.subtle.importKey(

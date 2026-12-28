@@ -147,6 +147,11 @@ export function shareOnWhatsApp(text: string): void {
 
 const ERRORS_BN: Record<string, string> = {
   INVALID_CREDENTIALS: 'ইমেইল বা পাসওয়ার্ড ঠিক নেই।',
+  WRONG_PASSWORD: 'Password ঠিক নেই।',
+  WEAK_PASSWORD: 'নতুন password কমপক্ষে 10 অক্ষরের দিন।',
+  INVALID_CODE: 'Code ঠিক নেই, বা আগেই ব্যবহার হয়েছে। নতুন code এলে সেটা দিন।',
+  TOO_MANY_TRIES: 'অনেকবার ভুল হয়েছে। 15 মিনিট পরে আবার চেষ্টা করুন।',
+  INVALID_PHOTO: 'এই ছবি নেওয়া যায়নি। অন্য ছবি দিন।',
   EMAIL_EXISTS: 'এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে। লগইন করুন।',
   WATCH_QUOTA_REACHED: 'এলার্টের সীমা পূর্ণ। পুরোনো একটি মুছে আবার চেষ্টা করুন।',
   INVALID_CHAT_ID: 'Telegram Chat ID শুধু সংখ্যা হবে। বটে /id লিখলে পাবেন।',

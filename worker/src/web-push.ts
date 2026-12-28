@@ -21,6 +21,7 @@ interface VapidKeys {
 
 const encoder = new TextEncoder();
 const VAPID_KEY_NAME = 'vapid';
+const VAPID_KEY_PURPOSE = 'rar-rail vapid key v1';
 
 /** The Worker posts to the stored address, so only the browser makers' own push services are accepted. */
 export function isAllowedPushEndpoint(endpoint: string): boolean {
@@ -101,9 +102,10 @@ export async function encryptPushPayload(sub: PushSubscriptionRow, payload: stri
   return concat(header, serverPublic, ciphertext);
 }
 
-async function wrappingKey(env: Env): Promise<CryptoKey> {
+/** A key for keeping one kind of secret in the database, derived from SESSION_SECRET. */
+export async function deriveAesKey(env: Env, purpose: string): Promise<CryptoKey> {
   const secret = encoder.encode(env.SESSION_SECRET || 'dev-local-insecure-session-secret-change-in-prod');
-  const raw = await hkdf(secret, new Uint8Array(32), encoder.encode('rar-rail vapid key v1'), 32);
+  const raw = await hkdf(secret, new Uint8Array(32), encoder.encode(purpose), 32);
   return crypto.subtle.importKey('raw', raw as BufferSource, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 
@@ -116,7 +118,7 @@ async function readStoredKeys(env: Env): Promise<VapidKeys | null> {
   try {
     const plain = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: iv as BufferSource },
-      await wrappingKey(env),
+      await deriveAesKey(env, VAPID_KEY_PURPOSE),
       data as BufferSource,
     );
     return { publicKey: row.public_value, privateJwk: JSON.parse(new TextDecoder().decode(plain)) as JsonWebKey };
@@ -142,7 +144,7 @@ export async function getVapidKeys(env: Env): Promise<VapidKeys> {
   const publicKey = toBase64Url(new Uint8Array((await crypto.subtle.exportKey('raw', pair.publicKey)) as ArrayBuffer));
   const jwk = JSON.stringify(await crypto.subtle.exportKey('jwk', pair.privateKey));
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await wrappingKey(env), encoder.encode(jwk));
+  const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await deriveAesKey(env, VAPID_KEY_PURPOSE), encoder.encode(jwk));
   await env.DB.prepare(
     'INSERT OR IGNORE INTO app_keys (name, public_value, encrypted_value, created_at) VALUES (?, ?, ?, ?)',
   )

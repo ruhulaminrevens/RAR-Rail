@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { errorText } from '../lib/format';
 import { disablePush, enablePush, getPushState, type PushState } from '../lib/push';
 import { useUi } from '../lib/ui';
+import { CardHead } from './CardHead';
 import { Inp } from './fields';
 import { Icon } from './Icon';
 
@@ -123,8 +124,8 @@ export function NotifyCard({ user, onUserUpdated }: { user: PublicUser; onUserUp
   };
 
   return (
-    <section className="card">
-      <h2>{T('বার্তা কোথায় যাবে', 'Where messages go')}</h2>
+    <section className="card" id="set-alerts">
+      <CardHead icon="bell" tone="a" title={T('এলার্ট', 'Alerts')} note={T('কোন খবর কোথায় যাবে', 'Which news goes where')} />
 
       <form className="hub" onSubmit={saveTelegram}>
         <div className="row">

@@ -1,3 +1,4 @@
+import type { AccountInfo, ActivityEntry, MemberDetails } from '../../../shared/account';
 import type { ChatMessage, RailChatAnswer } from '../../../shared/ai-chat';
 import type { ExtensionFile, ExtensionInfo } from '../../../shared/extension-files';
 import type { DayReport, LiveTrain, LiveTrainDetail, TrainMessage, TrainStatus } from '../../../shared/live-train';
@@ -55,7 +56,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  login: (payload: { email: string; password: string }) =>
+  login: (payload: { email: string; password: string; code?: string }) =>
     request<{ user: PublicUser }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),
@@ -66,6 +67,18 @@ export const api = {
       body: JSON.stringify({ initData }),
     }),
   logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+
+  getAccount: () => request<AccountInfo>('/api/account'),
+  saveProfile: (payload: { name?: string; photo?: string | null }) =>
+    request<{ ok: boolean }>('/api/account', { method: 'PATCH', body: JSON.stringify(payload) }),
+  changePassword: (current: string, next: string) =>
+    request<{ ok: boolean }>('/api/account/password', { method: 'POST', body: JSON.stringify({ current, next }) }),
+  unlock: (password: string) => request<{ ok: boolean }>('/api/account/unlock', { method: 'POST', body: JSON.stringify({ password }) }),
+  startTwoFactor: (password: string) =>
+    request<{ secret: string; uri: string }>('/api/account/2fa', { method: 'POST', body: JSON.stringify({ password }) }),
+  finishTwoFactor: (code: string) =>
+    request<{ recoveryCodes: string[] }>('/api/account/2fa', { method: 'PUT', body: JSON.stringify({ code }) }),
+  turnOffTwoFactor: (code: string) => request<{ ok: boolean }>('/api/account/2fa', { method: 'DELETE', body: JSON.stringify({ code }) }),
 
   getNotices: () => request<{ notices: RouteNotice[] }>('/api/notices'),
 
@@ -186,10 +199,11 @@ export const api = {
       headers: { 'content-type': 'application/zip' },
     }),
 
-  adminListUsers: () => request<{ users: PublicUser[] }>('/api/admin/users'),
+  adminListUsers: () => request<{ users: MemberDetails[] }>('/api/admin/users'),
   adminUpdateUser: (
     userId: string,
     payload: {
+      name?: string;
       status?: UserStatus;
       role?: UserRole;
       planTier?: PlanTier;
@@ -197,10 +211,17 @@ export const api = {
       maxActiveWatches?: number;
     },
   ) =>
-    request<{ user: PublicUser }>(`/api/admin/users/${userId}`, {
+    request<{ user: MemberDetails }>(`/api/admin/users/${userId}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+  adminResetPassword: (userId: string) => request<{ password: string }>(`/api/admin/users/${userId}/password`, { method: 'POST' }),
+  adminSecurity: (userId: string, action: 'two_factor_off' | 'sign_out') =>
+    request<{ ok: boolean }>(`/api/admin/users/${userId}/security`, { method: 'POST', body: JSON.stringify({ action }) }),
+  adminActivity: (limit: number, before?: string) =>
+    request<{ entries: ActivityEntry[]; more: boolean }>(
+      `/api/admin/activity?limit=${limit}${before ? `&before=${encodeURIComponent(before)}` : ''}`,
+    ),
   adminListNotices: () => request<{ notices: RouteNotice[] }>('/api/admin/notices'),
   adminCreateNotice: (payload: {
     titleBn: string;

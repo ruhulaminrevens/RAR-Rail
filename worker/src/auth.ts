@@ -1,6 +1,8 @@
 import type { PlanTier, PublicUser, UserRole, UserStatus } from '../../shared/types';
-import { hashPassword, signSessionToken, verifyPassword, verifySessionToken, verifyTelegramInitData } from './crypto';
+import { logActivity } from './activity';
+import { hashPassword, SESSION_TTL_SECONDS, signSessionToken, verifyPassword, verifySessionToken, verifyTelegramInitData } from './crypto';
 import type { Env } from './env';
+import { clearTries, hasTwoFactor, takeTry, useCode } from './two-factor';
 
 export const SESSION_COOKIE_NAME = 'rar_rail_session';
 
@@ -76,10 +78,14 @@ export function makeSessionCookie(token: string, request: Request): string {
     'HttpOnly',
     // Lax cookies are never sent from a cross-site frame; Partitioned keeps this one inside that frame only.
     ...(isEmbedded(request) ? ['SameSite=None', 'Partitioned'] : ['SameSite=Lax']),
-    `Max-Age=${60 * 60 * 24 * 14}`,
+    `Max-Age=${SESSION_TTL_SECONDS}`,
   ];
   if (isHttps) attrs.push('Secure');
   return attrs.join('; ');
+}
+
+export async function newSessionCookie(userId: string, request: Request, env: Env): Promise<string> {
+  return makeSessionCookie(await signSessionToken(userId, getSessionSecret(env)), request);
 }
 
 export function clearSessionCookie(request: Request): string {
@@ -103,11 +109,15 @@ export async function getAuthenticatedUser(request: Request, env: Env): Promise<
   const payload = await verifySessionToken(token, getSessionSecret(env));
   if (!payload) return null;
 
-  const row = await env.DB.prepare('SELECT * FROM users WHERE id = ? LIMIT 1')
+  const row = await env.DB.prepare(
+    'SELECT u.*, s.sessions_from FROM users u LEFT JOIN user_security s ON s.user_id = u.id WHERE u.id = ? LIMIT 1',
+  )
     .bind(payload.sub)
-    .first<DbUserRow>();
+    .first<DbUserRow & { sessions_from: number | null }>();
 
   if (!row) return null;
+  // Signed out everywhere, for example by a password change, after this session was made
+  if ((payload.iat ?? payload.exp - SESSION_TTL_SECONDS) < (row.sessions_from ?? 0)) return null;
   return mapDbUser(row);
 }
 
@@ -167,7 +177,6 @@ export async function handleRegister(request: Request, env: Env): Promise<Respon
     .bind(id, email, name, phone, passwordHash, role, status, planTier, maxActiveWatches, nowIso, nowIso)
     .run();
 
-  const token = await signSessionToken(id, getSessionSecret(env));
   const user: PublicUser = {
     id,
     email,
@@ -182,15 +191,16 @@ export async function handleRegister(request: Request, env: Env): Promise<Respon
     createdAt: nowIso,
   };
 
+  await logActivity(env, user, 'register', name);
   return json(
     { user, message: status === 'approved' ? 'Admin account activated.' : 'Registration received. Awaiting admin approval.' },
     201,
-    { 'set-cookie': makeSessionCookie(token, request) },
+    { 'set-cookie': await newSessionCookie(id, request, env) },
   );
 }
 
 export async function handleLogin(request: Request, env: Env): Promise<Response> {
-  let body: { email?: string; password?: string };
+  let body: { email?: string; password?: string; code?: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
@@ -236,10 +246,18 @@ export async function handleLogin(request: Request, env: Env): Promise<Response>
     return json({ error: 'INVALID_CREDENTIALS', message: 'Invalid email or password.' }, 401);
   }
 
-  const token = await signSessionToken(row.id, getSessionSecret(env));
-  return json({ user: mapDbUser(row) }, 200, {
-    'set-cookie': makeSessionCookie(token, request),
-  });
+  if (await hasTwoFactor(env, row.id)) {
+    const code = typeof body.code === 'string' ? body.code.trim() : '';
+    if (!code) return json({ error: 'CODE_REQUIRED', message: 'Enter the code from your authenticator app.' }, 401);
+    if (!(await takeTry(env, row.id))) {
+      return json({ error: 'TOO_MANY_TRIES', message: 'Too many wrong tries. Wait 15 minutes.' }, 429);
+    }
+    if (!(await useCode(env, row.id, code))) return json({ error: 'INVALID_CODE', message: 'The code is not right.' }, 401);
+    await clearTries(env, row.id);
+  }
+
+  await logActivity(env, row, 'sign_in', row.name);
+  return json({ user: mapDbUser(row) }, 200, { 'set-cookie': await newSessionCookie(row.id, request, env) });
 }
 
 export async function handleTelegramMiniAppAuth(request: Request, env: Env): Promise<Response> {
@@ -272,8 +290,11 @@ export async function handleTelegramMiniAppAuth(request: Request, env: Env): Pro
     );
   }
 
-  const token = await signSessionToken(row.id, getSessionSecret(env));
-  return json({ user: mapDbUser(row) }, 200, {
-    'set-cookie': makeSessionCookie(token, request),
-  });
+  // Telegram alone is one step, so these members sign in with password and code here too
+  if (await hasTwoFactor(env, row.id)) {
+    return json({ error: 'CODE_REQUIRED', message: 'Sign in with your password and code.' }, 401);
+  }
+
+  await logActivity(env, row, 'sign_in', row.name, 'Telegram');
+  return json({ user: mapDbUser(row) }, 200, { 'set-cookie': await newSessionCookie(row.id, request, env) });
 }
