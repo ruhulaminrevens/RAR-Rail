@@ -1,8 +1,9 @@
-import type { AccountInfo, ActivityEntry, MemberDetails } from '../../../shared/account';
+import type { AccountInfo, ActivityEntry, MemberDetails, RailwaySyncStatus } from '../../../shared/account';
 import type { ChatMessage, RailChatAnswer } from '../../../shared/ai-chat';
 import type { ExtensionFile, ExtensionInfo } from '../../../shared/extension-files';
 import type { DayReport, LiveTrain, LiveTrainDetail, TrainMessage, TrainStatus } from '../../../shared/live-train';
 import type { NotifyPrefs, NotifySettings } from '../../../shared/notify';
+import type { TimetableUpdates } from '../../../shared/portal-timetable';
 import type {
   FamilyCheckin,
   GroupBookingPlan,
@@ -81,6 +82,9 @@ export const api = {
   turnOffTwoFactor: (code: string) => request<{ ok: boolean }>('/api/account/2fa', { method: 'DELETE', body: JSON.stringify({ code }) }),
 
   getNotices: () => request<{ notices: RouteNotice[] }>('/api/notices'),
+
+  /** Train times that changed since this version was built. */
+  getTimetable: () => request<TimetableUpdates>('/api/timetable'),
 
   getWatches: () => request<{ watches: TripWatch[] }>('/api/watches'),
   createWatch: (payload: {
@@ -222,6 +226,10 @@ export const api = {
     request<{ entries: ActivityEntry[]; more: boolean }>(
       `/api/admin/activity?limit=${limit}${before ? `&before=${encodeURIComponent(before)}` : ''}`,
     ),
+  adminRailway: () => request<RailwaySyncStatus>('/api/admin/railway'),
+  /** Without `since` it starts a new round; with it, it compares the next trains of that round. */
+  adminRailwaySync: (since?: number) =>
+    request<RailwaySyncStatus & { since: number }>('/api/admin/railway', { method: 'POST', body: JSON.stringify({ since }) }),
   adminListNotices: () => request<{ notices: RouteNotice[] }>('/api/admin/notices'),
   adminCreateNotice: (payload: {
     titleBn: string;

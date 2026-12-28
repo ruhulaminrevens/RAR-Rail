@@ -40,7 +40,7 @@ function mockFetch(status: (url: string) => number = () => 200) {
   return {
     telegram: () =>
       spy.mock.calls.filter(([u]) => u.includes('telegram')).map(([, i]) => JSON.parse(String(i.body)).text as string),
-    push: () => spy.mock.calls.filter(([u]) => !u.includes('telegram')).map(([, i]) => i),
+    push: () => spy.mock.calls.filter(([u]) => !/telegram|railway|shohoz/.test(u)).map(([, i]) => i),
   };
 }
 

@@ -4,6 +4,7 @@ import type { SeatClassCode } from '../../shared/types';
 import type { Env } from './env';
 import { syncExtension } from './extension-sync';
 import { notifyUser } from './notify';
+import { loadTimetable, syncRailway } from './railway-sync';
 import { cleanUpLive } from './routes/live';
 
 const MINUTE = 60_000;
@@ -126,12 +127,15 @@ async function sendArrivalAlarms(env: Env, nowMs: number): Promise<void> {
  * Single Master Cron Dispatcher (runs every 5 min, uses only 1 of 5 Cloudflare Free Cron slots).
  * Sends ticket opening alerts (T-15m and T-5m) and destination alarms on Telegram and Web Push.
  * Then deletes expired live-train data and takes a newer browser extension from its repository, if there is one.
- * Note: Never scrapes or polls eticket.railway.gov.bd when LIVE_FEED_PROVIDER is disabled.
+ * Last it compares a few trains with the official timetable and reads the railway's notices; see railway-sync.ts.
+ * Seats and tickets on the official portal are never polled.
  */
 export async function runMasterCron(env: Env, nowMs: number = Date.now()): Promise<void> {
+  await loadTimetable(env);
   await sendDropAlerts(env, nowMs);
   await sendArrivalAlarms(env, nowMs);
   // Last, and never in the way of an alert
   await cleanUpLive(env, nowMs).catch((err) => console.error('Live clean-up:', err instanceof Error ? err.message : 'unknown'));
   await syncExtension(env).catch((err) => console.error('Extension sync:', err instanceof Error ? err.message : 'unknown'));
+  await syncRailway(env, nowMs).catch((err) => console.error('Railway sync:', err instanceof Error ? err.message : 'unknown'));
 }

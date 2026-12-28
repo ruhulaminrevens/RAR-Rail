@@ -90,11 +90,11 @@ export function networkLines(): GeoPoint[][] {
   return out;
 }
 
-const paths = new Map<string, PathPoint[]>();
+const paths = new WeakMap<TrainDefinition, PathPoint[]>();
 
 /** The way of a train through its stops, the stations between them and the bends of the railway. Empty when too few positions are known. */
 export function trainPath(train: TrainDefinition): PathPoint[] {
-  const saved = paths.get(train.number);
+  const saved = paths.get(train);
   if (saved) return saved;
   const known = train.stops.filter((s) => GEO_BY_STATION.has(s.stationId));
   const path: PathPoint[] = [];
@@ -115,7 +115,7 @@ export function trainPath(train: TrainDefinition): PathPoint[] {
       path.push({ ...p, km: from.distanceKm + ((to.distanceKm - from.distanceKm) * done) / total });
     });
   }
-  paths.set(train.number, path);
+  paths.set(train, path);
   return path;
 }
 

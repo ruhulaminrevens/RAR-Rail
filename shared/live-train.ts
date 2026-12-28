@@ -15,10 +15,10 @@ export interface PlannedStop {
   departs: number | null;
 }
 
-const plans = new Map<string, PlannedStop[]>();
+const plans = new WeakMap<TrainDefinition, PlannedStop[]>();
 
 export function plannedStops(train: TrainDefinition): PlannedStop[] {
-  const saved = plans.get(train.number);
+  const saved = plans.get(train);
   if (saved) return saved;
   const plan = train.stops.map((s): PlannedStop => {
     const arrives = s.arrival === null ? null : toMinutes(s.arrival) + s.dayOffset * 1440;
@@ -26,7 +26,7 @@ export function plannedStops(train: TrainDefinition): PlannedStop[] {
     if (departs !== null && arrives !== null && departs < arrives) departs += 1440;
     return { stationId: s.stationId, km: s.distanceKm, arrives, departs };
   });
-  plans.set(train.number, plan);
+  plans.set(train, plan);
   return plan;
 }
 

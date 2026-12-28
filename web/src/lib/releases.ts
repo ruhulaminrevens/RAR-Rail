@@ -1,6 +1,19 @@
 /** What changed, newest first. The first entry belongs to the version in package.json. */
 export const RELEASES: ReadonlyArray<{ version: string; bn: string[]; en: string[] }> = [
   {
+    version: '1.3.0',
+    bn: [
+      'Railway-র নোটিশ নিজে নিজে আসে',
+      'ট্রেনের তালিকা আর সময় প্রতি রাতে official তথ্যের সাথে মেলে',
+      'নতুন ট্রেন: রূপসী বাংলা এক্সপ্রেস (827, 828)',
+    ],
+    en: [
+      'Railway notices arrive by themselves',
+      'The train list and times are checked against the official data every night',
+      'New trains: Ruposhi Bangla Express (827, 828)',
+    ],
+  },
+  {
     version: '1.2.0',
     bn: [
       'Settings page নতুন করে সাজানো: profile ছবি, নাম, text size, শুরুর page আর robot-এর রঙ',

@@ -47,6 +47,7 @@ import {
   handleDownloadExtension,
   handleGetExtension,
 } from './routes/extensions';
+import { getRailwayStatus, getTimetableUpdates, loadTimetable, syncRailwayNow } from './railway-sync';
 import { handleLiveRoute } from './routes/live';
 import {
   handleCreateAlarm,
@@ -99,6 +100,14 @@ export default {
         if (path === '/api/notices' && method === 'GET') {
           return applySecurityHeaders(await handleListNotices(env, false));
         }
+
+        // Public timetable changes since this version of the app was built
+        if (path === '/api/timetable' && method === 'GET') {
+          return applySecurityHeaders(json(await getTimetableUpdates(env)));
+        }
+
+        // Everything below may use train times
+        await loadTimetable(env);
 
         // Incoming Telegram Bot Webhook (verified via X-Telegram-Bot-Api-Secret-Token)
         if (path === '/api/telegram/webhook' && method === 'POST') {
@@ -168,6 +177,13 @@ export default {
           }
           if (path === '/api/admin/activity' && method === 'GET') {
             return applySecurityHeaders(await handleAdminActivity(request, env));
+          }
+          if (path === '/api/admin/railway' && method === 'GET') {
+            return applySecurityHeaders(json(await getRailwayStatus(env, 0)));
+          }
+          if (path === '/api/admin/railway' && method === 'POST') {
+            const { since } = (await request.json().catch(() => ({}))) as { since?: unknown };
+            return applySecurityHeaders(json(await syncRailwayNow(env, typeof since === 'number' ? since : null)));
           }
           if (path === '/api/admin/notices' && method === 'GET') {
             return applySecurityHeaders(await handleListNotices(env, true));

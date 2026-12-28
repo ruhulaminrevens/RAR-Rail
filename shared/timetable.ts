@@ -1,6 +1,6 @@
 /**
  * Stations and stop times as the official portal lists them (eticket.railway.gov.bd, Train Information), read on
- * 2026-12-28. Trains 825 and 826 are not on that list; their times come from the open bd-railway-data set.
+ * 2026-12-28. The Worker compares every train with the portal each day; what changed since is laid over this table.
  * Out-of-order shuttle stops and obvious typing slips on the portal were left out. Distances are approximate and
  * only feed fare estimates.
  */
@@ -352,5 +352,7 @@ export const TIMETABLE = `
 822|1|coxs_bazar - 1000 0,ramu 1013 1015 10,islamabad 1032 1034 28,dulahazara 1051 1053 42,chakaria 1115 1117 53,harbang 1130 1132 65,lohagara 1200 1202 82,satkania 1215 1217 95,dohazari 1230 1244 104,patiya 1306 1308 124,gomdandi 1326 1328 137,sholoshohor 1350 1350 147,chattogram 1410 - 152
 823|1|chattogram - 1510 0,sholoshohor 1521 1523 4,gomdandi 1540 1542 15,patiya 1600 1602 28,dohazari 1622 1624 47,satkania 1635 1637 56,lohagara 1650 1652 70,harbang 1718 1720 87,chakaria 1732 1734 99,dulahazara 1756 1758 110,islamabad 1815 1817 124,ramu 1834 1836 142,coxs_bazar 1900 - 152
 824|1|coxs_bazar - 2000 0,ramu 2015 2017 10,dulahazara 2048 2050 41,chakaria 2112 2114 52,harbang 2126 2126 64,satkania 2205 2207 94,dohazari 2218 2220 103,patiya 2242 2244 123,janali_hat 2310 2312 141,chattogram 2350 - 150
-825|1|khulna - 0600 0,noapara 0633 0636 29,singia 0651 0653 40,narail 0713 0716 60,lohagora 0729 0731 75,kashiani 0741 0744 85,bhanga 0813 0816 122,dhaka 0945 - 204
-826|1|dhaka - 2000 0,bhanga 2103 2106 82,kashiani 2134 2137 119,lohagora 2148 2150 129,narail 2203 2206 145,singia 2234 2240 164,noapara 2254 2256 176,khulna 2345 - 204`;
+825|1|khulna - 0600 0,noapara 0633 0636 29,singia 0651 0653 40,narail 0713 0716 60,lohagora 0729 0731 75,kashiani 0741 0744 85,bhanga_junction 0813 0816 122,dhaka 0945 - 204
+826|1|dhaka - 2000 0,bhanga_junction 2103 2106 82,kashiani 2134 2137 119,lohagora 2148 2150 129,narail 2203 2206 145,singia 2234 2240 164,noapara 2254 2256 176,khulna 2345 - 204
+827|1|benapole - 1525 0,jashore 1612 1615 35,narail 1643 1646 57,kashiani 1708 1711 82,muksudpur 1725 1727 98,bhanga_junction 1744 1747 119,dhaka 1900 - 193
+828|1|dhaka - 1045 0,bhanga_junction 1147 1150 74,muksudpur 1207 1209 95,kashiani 1219 1222 111,narail 1242 1245 136,jashore 1315 1325 160,benapole 1425 - 195`;

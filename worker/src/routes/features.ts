@@ -6,11 +6,16 @@ import { json } from '../auth';
 import type { Env } from '../env';
 import { broadcast } from '../notify';
 
+/** A notice from railway.gov.bd leaves the home page by itself after this time. */
+const OFFICIAL_NOTICE_SHOWN_MS = 30 * 24 * 60 * 60 * 1000;
+
 export async function handleListNotices(env: Env, includeInactive = false): Promise<Response> {
-  const sql = includeInactive
-    ? 'SELECT * FROM route_notices ORDER BY created_at DESC LIMIT 30'
-    : 'SELECT * FROM route_notices WHERE active = 1 ORDER BY created_at DESC LIMIT 15';
-  const { results } = await env.DB.prepare(sql).all();
+  const { results } = await (includeInactive
+    ? env.DB.prepare('SELECT * FROM route_notices ORDER BY created_at DESC LIMIT 30')
+    : env.DB.prepare(
+        'SELECT * FROM route_notices WHERE active = 1 AND (source_url IS NULL OR created_at > ?) ORDER BY created_at DESC LIMIT 15',
+      ).bind(new Date(Date.now() - OFFICIAL_NOTICE_SHOWN_MS).toISOString())
+  ).all();
   const notices = (
     results as Array<{
       id: string;
@@ -21,6 +26,7 @@ export async function handleListNotices(env: Env, includeInactive = false): Prom
       severity: 'info' | 'warning' | 'critical';
       active: number;
       created_at: string;
+      source_url: string | null;
     }>
   ).map((n) => ({
     id: n.id,
@@ -31,6 +37,7 @@ export async function handleListNotices(env: Env, includeInactive = false): Prom
     severity: n.severity,
     active: Boolean(n.active),
     createdAt: n.created_at,
+    sourceUrl: n.source_url,
   }));
   return json({ notices });
 }

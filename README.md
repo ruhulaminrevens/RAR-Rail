@@ -10,7 +10,7 @@
 [![Cloud Cost](https://img.shields.io/badge/Cloud%20Cost-৳0%2Fmonth%20(24%2F7)-10b981?style=flat-square)](./docs/DEPLOY-RAIL-FREEBANGLA.md)
 [![BR Rule 2027](https://img.shields.io/badge/BR%20Rule%202027-7--Day%20Window%20Ready-f59e0b?style=flat-square)](#-jan-1-2027-booking-window-engine)
 [![Stack](https://img.shields.io/badge/Stack-React%2019%20%C2%B7%20VitePWA%20%C2%B7%20Workers%20%C2%B7%20D1-0284c7?style=flat-square)](#%EF%B8%8F-system-architecture)
-[![Privacy](https://img.shields.io/badge/Portal%20Scraping-Zero%20%E2%80%A2%20100%25%20Safe-16a34a?style=flat-square)](#-security--compliance-boundaries)
+[![Privacy](https://img.shields.io/badge/Portal%20Seats%20%26%20Logins-Never%20Touched-16a34a?style=flat-square)](#-security--compliance-boundaries)
 
 <h3>বাংলাদেশ রেলওয়ে ফ্যামিলি হাব — অফলাইন-ফার্স্ট টিকিটিং স্নাইপার, ব্রেক-জার্নি ম্যাট্রিক্স, স্টেশন বোর্ড ও বগি গাইড</h3>
 
@@ -279,7 +279,8 @@ Follow the 5-minute step-by-step guide in **[`docs/DEPLOY-RAIL-FREEBANGLA.md`](.
 
 - **Zero Portal Credentials:** Never asks for, intercepts, or stores Bangladesh Railway passwords, session cookies, bearer tokens, OTPs, or payment details.
 - **Official Checkout Only:** All logins, seat locks, OTPs, and payments happen exclusively on [`eticket.railway.gov.bd`](https://eticket.railway.gov.bd/).
-- **Zero Background Scraping:** `LIVE_FEED_PROVIDER` is strictly `disabled`; the Cron trigger only sends user-scheduled time-based reminders.
+- **No Seat or Ticket Polling:** `LIVE_FEED_PROVIDER` is strictly `disabled`; the Worker never signs in to the portal and never asks it for seats or tickets.
+- **Public Timetable & Notices Only:** Each train is compared once a night with the public Train Information, a few at a time, and `railway.gov.bd/pages/notices` is read every two hours (`worker/src/railway-sync.ts`). If a site fails or its data makes no sense, the earlier times stay.
 - **Zero Cloud PII for Tickets:** Personal ticket PNRs and boarding passes in the Ticket Vault remain exclusively on the user's device.
 
 <div align="center">

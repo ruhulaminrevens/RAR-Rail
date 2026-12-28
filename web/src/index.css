@@ -413,6 +413,12 @@ body {
 .note.r svg {
   color: var(--rd);
 }
+.note-t {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
 .hero {
   background:
     radial-gradient(90% 130% at 100% 0, var(--glow), transparent 62%),
@@ -2957,6 +2963,11 @@ ol.how .bt {
 .set-c {
   flex: none;
   width: 164px;
+}
+.set-c > .tag {
+  display: block;
+  width: fit-content;
+  margin-left: auto;
 }
 .set-c > button {
   width: 100%;

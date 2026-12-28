@@ -40,6 +40,8 @@ export function ActivityCard({ version }: { version: number }) {
     member_changed: ['a', T('সদস্য বদল', 'Member changed')],
     notice_published: ['b', T('নোটিশ প্রকাশ', 'Notice published')],
     notice_toggled: ['b', T('নোটিশ বদল', 'Notice changed')],
+    notice_imported: ['b', T('নতুন নোটিশ', 'Official notice')],
+    timetable_changed: ['a', T('সময় বদল', 'Times changed')],
     payment_reviewed: ['g', T('পেমেন্ট যাচাই', 'Payment checked')],
   };
 
