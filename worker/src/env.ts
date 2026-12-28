@@ -19,4 +19,6 @@ export interface Env {
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
   RAR_AI_READ_TOKEN?: string;
+  /** Read-only GitHub token for the private Assist Pro repository. Without it the admin uploads the ZIP by hand. */
+  GITHUB_EXTENSION_TOKEN?: string;
 }

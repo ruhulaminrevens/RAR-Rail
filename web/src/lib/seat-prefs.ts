@@ -1,4 +1,4 @@
-/** Every choice of the two browser extensions. Kept on this device only. */
+/** Every choice of the browser extension. Kept on this device only. */
 export interface SeatPrefs {
   /** Empty means: choose by departure time slot. */
   train: string;
@@ -7,13 +7,9 @@ export interface SeatPrefs {
   backup2: string;
   minSeats: 'exact' | '3' | '2';
   comfort: 'strict' | 'balanced' | 'flexible';
-  pair: 'prefer' | 'together' | 'separate';
-  sameRows: boolean;
-  flexSeats: boolean;
   coach: string;
   coachFirst: string;
   coachSkip: string;
-  scanCoaches: boolean;
   xtr: boolean;
   releaseDate: string;
   releaseTime: string;
@@ -31,13 +27,9 @@ export const DEFAULT_SEAT_PREFS: SeatPrefs = {
   backup2: '',
   minSeats: 'exact',
   comfort: 'balanced',
-  pair: 'prefer',
-  sameRows: false,
-  flexSeats: false,
   coach: 'auto',
   coachFirst: '',
   coachSkip: '',
-  scanCoaches: false,
   xtr: false,
   releaseDate: '',
   releaseTime: '08:00',
@@ -56,6 +48,9 @@ export function loadSeatPrefs(): SeatPrefs {
     for (const [key, value] of Object.entries(DEFAULT_SEAT_PREFS)) {
       if (typeof saved?.[key] === typeof value) merged[key] = saved[key];
     }
+    // Earlier versions kept these two choices as separate switches
+    if (saved?.flexSeats === true) merged.comfort = 'flexible';
+    else if (saved?.sameRows === true) merged.comfort = 'strict';
     return merged as unknown as SeatPrefs;
   } catch {
     return DEFAULT_SEAT_PREFS;
@@ -76,14 +71,8 @@ export interface SeatSpot {
 }
 
 /** Example seats for the picture: 2 + 3 seats per column, the aisle after the second row. */
-export function sampleSeats(count: number, pair: SeatPrefs['pair']): SeatSpot[] {
+export function sampleSeats(count: number): SeatSpot[] {
   if (count === 1) return [{ row: 0, column: 5 }];
-  if (count === 2 && pair === 'separate') {
-    return [
-      { row: 0, column: 5 },
-      { row: 1, column: 8 },
-    ];
-  }
   if (count === 3) return [2, 3, 4].map((row) => ({ row, column: 5 }));
   const first = [
     { row: 0, column: 5 },

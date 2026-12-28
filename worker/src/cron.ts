@@ -2,6 +2,7 @@ import { buildOfficialPortalUrl } from '../../shared/booking-window';
 import { STATION_BY_ID, TRAIN_BY_NUMBER } from '../../shared/br-data';
 import type { SeatClassCode } from '../../shared/types';
 import type { Env } from './env';
+import { syncExtension } from './extension-sync';
 import { notifyUser } from './notify';
 
 const MINUTE = 60_000;
@@ -123,9 +124,12 @@ async function sendArrivalAlarms(env: Env, nowMs: number): Promise<void> {
 /**
  * Single Master Cron Dispatcher (runs every 5 min, uses only 1 of 5 Cloudflare Free Cron slots).
  * Sends ticket opening alerts (T-15m and T-5m) and destination alarms on Telegram and Web Push.
+ * Then takes a newer browser extension from its repository, if there is one.
  * Note: Never scrapes or polls eticket.railway.gov.bd when LIVE_FEED_PROVIDER is disabled.
  */
 export async function runMasterCron(env: Env, nowMs: number = Date.now()): Promise<void> {
   await sendDropAlerts(env, nowMs);
   await sendArrivalAlarms(env, nowMs);
+  // Last, and never in the way of an alert
+  await syncExtension(env).catch((err) => console.error('Extension sync:', err instanceof Error ? err.message : 'unknown'));
 }
