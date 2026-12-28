@@ -3,10 +3,11 @@ import { getDhakaTodayIso } from '../../../shared/booking-window';
 import { TRAIN_BY_NUMBER } from '../../../shared/br-data';
 import { formatClock } from '../../../shared/clock';
 import { getLegTimes } from '../../../shared/rail-facts';
-import type { LocalVaultTicket, SeatClassCode } from '../../../shared/types';
+import type { LocalVaultTicket, SeatClassCode, TrainDefinition } from '../../../shared/types';
 import { Clock } from '../components/Clock';
 import { Inp, Sel } from '../components/fields';
 import { Icon } from '../components/Icon';
+import { Pick } from '../components/Pick';
 import { api } from '../lib/api';
 import {
   classOptions,
@@ -24,10 +25,7 @@ import { useUi } from '../lib/ui';
 const PURCHASE_HISTORY_URL = 'https://eticket.railway.gov.bd/purchase-history';
 
 const EMPTY_FORM = {
-  trainNumber: '705',
-  fromId: 'dhaka',
-  toId: 'santahar',
-  classCode: 'S_CHAIR' as SeatClassCode,
+  trainNumber: '',
   coach: '',
   seats: '',
   pnr: '',
@@ -37,13 +35,13 @@ const EMPTY_FORM = {
 };
 
 export function TicketVaultPage() {
-  const { lang, T, online, say } = useUi();
+  const { lang, T, online, say, trip } = useUi();
   const [tickets, setTickets] = useState<LocalVaultTicket[]>(() => loadVaultTickets());
-  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, journeyDate: getDhakaTodayIso() }));
+  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, fromId: trip.from, toId: trip.to, classCode: trip.cls, journeyDate: getDhakaTodayIso() }));
   const [importing, setImporting] = useState(false);
   const [importNote, setImportNote] = useState<{ ok: boolean; text: string } | null>(null);
   const set = (patch: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...patch }));
-  const train = TRAIN_BY_NUMBER[form.trainNumber];
+  const train: TrainDefinition | undefined = TRAIN_BY_NUMBER[form.trainNumber];
 
   function store(next: LocalVaultTicket[]) {
     setTickets(next);
@@ -94,6 +92,10 @@ export function TicketVaultPage() {
 
   async function addTicket(e: FormEvent) {
     e.preventDefault();
+    if (!train) {
+      say(T('আগে ট্রেন বাছুন।', 'Choose the train first.'));
+      return;
+    }
     const leg = getLegTimes(train, form.fromId, form.toId);
     if (!leg) {
       say(T('এই ট্রেন এই দিকে চলে না। স্টেশন মিলিয়ে নিন।', 'This train does not run this way. Check the stations.'));
@@ -213,15 +215,16 @@ export function TicketVaultPage() {
 
           <form className="card" onSubmit={addTicket}>
             <h2>{T('টিকিটের তথ্য', 'Ticket details')}</h2>
-            <Sel
+            <Pick
               label={T('ট্রেন', 'Train')}
+              placeholder={T('ট্রেন বাছুন', 'Choose a train')}
               value={form.trainNumber}
-              options={trainOptions(lang)}
+              options={trainOptions(lang, form.fromId, form.toId)}
               onChange={(trainNumber) => set({ trainNumber })}
             />
             <div className="g2">
-              <Sel label={T('যাত্রা শুরু', 'From')} value={form.fromId} options={stopOptions(train, lang, [form.fromId])} onChange={(fromId) => set({ fromId })} />
-              <Sel label={T('গন্তব্য', 'To')} value={form.toId} options={stopOptions(train, lang, [form.toId])} onChange={(toId) => set({ toId })} />
+              <Pick label={T('যাত্রা শুরু', 'From')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={form.fromId} options={stopOptions(train, lang, [form.fromId])} onChange={(fromId) => set({ fromId })} />
+              <Pick label={T('গন্তব্য', 'To')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={form.toId} options={stopOptions(train, lang, [form.toId])} onChange={(toId) => set({ toId })} />
               <Inp className="wide" label={T('তারিখ', 'Date')} type="date" required value={form.journeyDate} onChange={(journeyDate) => set({ journeyDate })} />
               <Sel
                 wide

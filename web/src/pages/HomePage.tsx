@@ -14,8 +14,10 @@ import { getLegTimes, toMinutes, type LegTimes } from '../../../shared/rail-fact
 import type { SeatClassCode, TrainDefinition, TripWatch } from '../../../shared/types';
 import { Clock } from '../components/Clock';
 import { Inp, Seg, Sel } from '../components/fields';
+import { Pick } from '../components/Pick';
+import { Robot } from '../components/Robot';
 import { Icon } from '../components/Icon';
-import { CHAT_EXAMPLES } from '../components/RailChat';
+import { CHAT_EXAMPLES } from '../lib/chat-text';
 import { api } from '../lib/api';
 import {
   classOptions,
@@ -274,8 +276,8 @@ export function HomePage() {
                 <Icon name="swap" /> {T('অদলবদল', 'Swap')}
               </button>
             </div>
-            <Sel label={T('যাত্রা শুরু', 'From')} value={trip.from} options={stationOptions(lang)} onChange={(from) => setTrip({ from })} />
-            <Sel label={T('গন্তব্য', 'To')} value={trip.to} options={stationOptions(lang)} onChange={(to) => setTrip({ to })} />
+            <Pick label={T('যাত্রা শুরু', 'From')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={trip.from} options={stationOptions(lang)} onChange={(from) => setTrip({ from })} />
+            <Pick label={T('গন্তব্য', 'To')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={trip.to} options={stationOptions(lang)} onChange={(to) => setTrip({ to })} />
             <div className="g2">
               <Inp
                 className="wide"
@@ -314,9 +316,7 @@ export function HomePage() {
 
           <section className="card">
             <div className="row">
-              <span className="mark">
-                <Icon name="spark" />
-              </span>
+              <Robot size={44} face />
               <div className="gr">
                 <h2>RAR AI</h2>
                 <p className="mu sm">
@@ -337,7 +337,7 @@ export function HomePage() {
               </button>
             </form>
             <div className="chips">
-              {CHAT_EXAMPLES[lang].map((q) => (
+              {CHAT_EXAMPLES.map((q) => (
                 <button key={q} type="button" className="chip" onClick={() => openChat(q)}>
                   {q}
                 </button>

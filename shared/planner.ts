@@ -309,10 +309,13 @@ export function splitGroupSeats(totalSeats: number): number[] {
   return Array.from({ length: ids }, (_, i) => base + (i < seats % ids ? 1 : 0));
 }
 
+/** Stored as a group slot's coach when the family has not settled on one. */
+export const ANY_COACH = 'ANY';
+
 /** One slot for each ID of a group plan. */
 export function buildDefaultGroupSlots(
   totalSeats: number,
-  defaultCoach = 'CHA',
+  defaultCoach = ANY_COACH,
 ): Array<{ slotIndex: number; assigneeName: string; seatCount: number; targetCoach: string }> {
   return splitGroupSeats(totalSeats).map((seatCount, i) => ({
     slotIndex: i + 1,

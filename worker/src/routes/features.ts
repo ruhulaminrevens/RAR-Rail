@@ -1,6 +1,6 @@
 import { calculateBookingWindow } from '../../../shared/booking-window';
 import { STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shared/br-data';
-import { buildDefaultGroupSlots, isValidTrainRoute, MAX_GROUP_SEATS } from '../../../shared/planner';
+import { ANY_COACH, buildDefaultGroupSlots, isValidTrainRoute, MAX_GROUP_SEATS } from '../../../shared/planner';
 import type { PublicUser, SeatClassCode } from '../../../shared/types';
 import { json } from '../auth';
 import type { Env } from '../env';
@@ -273,7 +273,7 @@ export async function handleCreateGroupPlan(user: PublicUser, request: Request, 
   const planId = crypto.randomUUID();
   const nowIso = new Date().toISOString();
   const title = (body.title ?? '').trim() || `Family ${totalSeats}-Seat Plan (${train.nameEn})`;
-  const defaultCoach = (body.targetCoach ?? 'CHA').trim().toUpperCase() || 'CHA';
+  const defaultCoach = body.targetCoach?.trim().toUpperCase() || ANY_COACH;
   const generatedSlots = buildDefaultGroupSlots(totalSeats, defaultCoach);
 
   const statements: D1PreparedStatement[] = [

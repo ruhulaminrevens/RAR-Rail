@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
 import { addDaysToIsoDate, buildOfficialPortalUrl, getDhakaTodayIso } from '../../../shared/booking-window';
-import { formatFare, quoteFare, STATION_BY_ID, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
+import { findTrainsBetween, formatFare, quoteFare, STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shared/br-data';
 import { formatClock } from '../../../shared/clock';
-import { calculateTicketNeed, MAX_TICKETS_PER_ID, planSplitJourney, resolveOriginDateForBoarding } from '../../../shared/planner';
+import { calculateTicketNeed, isValidTrainRoute, MAX_TICKETS_PER_ID, planSplitJourney, resolveOriginDateForBoarding } from '../../../shared/planner';
+import { getLegTimes } from '../../../shared/rail-facts';
 import { makeSampleExtensionSnapshot, parseExtensionSnapshot } from '../../../shared/snapshot';
-import type { ObservationState, PlannerResult, SeatClassCode, SeatObservation, TrainStop } from '../../../shared/types';
+import type { ObservationState, PlannerResult, SeatClassCode, SeatObservation, TrainDefinition, TrainStop } from '../../../shared/types';
 import { Area, Inp, Seg, Sel } from '../components/fields';
 import { Icon } from '../components/Icon';
-import { classOptions, formatDate, stationName, stopOptions, trainLabel, trainOptions } from '../lib/format';
+import { Pick } from '../components/Pick';
+import { classOptions, formatDate, formatDuration, stationName, stopOptions, trainLabel, trainName, trainOptions } from '../lib/format';
+import { loadLastTrain, saveLastTrain } from '../lib/storage';
 import { useUi, type Jump } from '../lib/ui';
 
 interface CellDraft {
@@ -20,12 +23,63 @@ interface CellDraft {
 
 const pairKey = (from: TrainStop, to: TrainStop) => `${from.seq}->${to.seq}`;
 
+/** The matrix needs a train, so it is asked for first when none was passed on or looked at before. */
 export function SplitMatrixPage({ jump }: { jump: Jump }) {
+  const { lang, T, trip } = useUi();
+  const [picked, setPicked] = useState(() => jump.train ?? loadLastTrain());
+  const train = TRAIN_BY_NUMBER[picked];
+  if (train) {
+    const onTrip = !jump.from && !jump.to && isValidTrainRoute(train, trip.from, trip.to);
+    const route = onTrip ? { from: trip.from, to: trip.to } : {};
+    return <SplitMatrix start={train} jump={{ date: trip.date, cls: trip.cls, seats: trip.seats, ...route, ...jump }} />;
+  }
+  return (
+    <>
+      <PageHead />
+      <section className="card">
+        <h2>{T('কোন ট্রেনে যাবেন', 'Which train')}</h2>
+        <Pick
+          label={T('ট্রেন', 'Train')}
+          placeholder={T('ট্রেন বাছুন', 'Choose a train')}
+          value=""
+          options={trainOptions(lang, trip.from, trip.to)}
+          onChange={(number) => {
+            saveLastTrain(number);
+            setPicked(number);
+          }}
+        />
+        <p className="mu sm">
+          {T(
+            `${stationName(trip.from, 'bn')} থেকে ${stationName(trip.to, 'bn')} রুটের ট্রেনগুলো তালিকার উপরে আছে।`,
+            `Trains from ${stationName(trip.from, 'en')} to ${stationName(trip.to, 'en')} are at the top of the list.`,
+          )}
+        </p>
+      </section>
+    </>
+  );
+}
+
+function PageHead() {
+  const { T } = useUi();
+  return (
+    <div className="ph">
+      <h1>{T('ব্রেক জার্নি ও স্প্লিট ম্যাট্রিক্স', 'Split journey matrix')}</h1>
+      <p className="mu">
+        {T(
+          'সরাসরি সিট না থাকলে মাঝপথের বড় স্টেশন ধরে দুই টিকিটে যাওয়ার পথ। একই ট্রেন, দুটি অংশ।',
+          'When direct seats are gone, travel on two tickets through a big station on the way. Same train, two parts.',
+        )}
+      </p>
+    </div>
+  );
+}
+
+function SplitMatrix({ start, jump }: { start: TrainDefinition; jump: Jump }) {
   const { lang, T } = useUi();
-  const [trainNumber, setTrainNumber] = useState(jump.train ?? '705');
-  const train = TRAIN_BY_NUMBER[trainNumber] ?? TRAINS[0];
-  const [fromId, setFromId] = useState(jump.from ?? (jump.train ? train.stops[0].stationId : 'dhaka'));
-  const [toId, setToId] = useState(jump.to ?? (jump.train ? train.stops[train.stops.length - 1].stationId : 'santahar'));
+  const [trainNumber, setTrainNumber] = useState(start.number);
+  const train = TRAIN_BY_NUMBER[trainNumber] ?? start;
+  const [fromId, setFromId] = useState(jump.from ?? train.stops[0].stationId);
+  const [toId, setToId] = useState(jump.to ?? train.stops[train.stops.length - 1].stationId);
   const [boardingDate, setBoardingDate] = useState(() => jump.date ?? addDaysToIsoDate(getDhakaTodayIso(), 7));
   const [wantedClass, setWantedClass] = useState<SeatClassCode>(jump.cls ?? 'SNIGDHA');
   const [qty, setQty] = useState(jump.seats ?? 4);
@@ -33,6 +87,7 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
 
   // Seat counts entered by hand or imported, keyed by "fromSeq->toSeq"
   const [drafts, setDrafts] = useState<Record<string, CellDraft>>({});
+  const [sample, setSample] = useState(false);
   const [snapshotJson, setSnapshotJson] = useState('');
   const [importResult, setImportResult] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -48,10 +103,17 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
       .sort((a, b) => isHub(a) - isHub(b) || a.seq - b.seq);
   }, [train, fromStop, toStop]);
 
+  function clearSeats() {
+    setDrafts({});
+    setSample(false);
+  }
+
   function changeTrain(number: string) {
     const next = TRAIN_BY_NUMBER[number];
+    if (!next) return;
+    saveLastTrain(number);
     setTrainNumber(number);
-    setDrafts({});
+    clearSeats();
     const has = (id: string) => next.stops.findIndex((s) => s.stationId === id);
     if (has(fromId) === -1 || has(toId) <= has(fromId)) {
       setFromId(next.stops[0].stationId);
@@ -87,6 +149,7 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
     if (res.boardingDate) setBoardingDate(res.boardingDate);
     if (res.classCode) setWantedClass(res.classCode);
     setDrafts(next);
+    setSample(false);
     setImportResult({
       ok: true,
       text: T(`${res.importedCount}টি অংশের সিট-সংখ্যা বসেছে।`, `Seat counts loaded for ${res.importedCount} segments.`),
@@ -104,6 +167,7 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
       next[pairKey(hub, toStop)] = { state: 'KNOWN', count: counts[i][1] };
     });
     setDrafts(next);
+    setSample(true);
   }
 
   function updateCell(key: string, patch: Partial<CellDraft>) {
@@ -154,6 +218,8 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
     NO_PATH: ['tag r', T('পর্যাপ্ত সিট নেই', 'Not enough seats')],
   };
 
+  const otherTrains = validRoute ? [] : findTrainsBetween(fromStop.stationId, toStop.stationId);
+
   let title: string;
   if (best?.hubStation) {
     const hub = stationName(best.hubStation.id, lang);
@@ -184,21 +250,19 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
 
   return (
     <>
-      <div className="ph">
-        <h1>{T('ব্রেক জার্নি ও স্প্লিট ম্যাট্রিক্স', 'Split journey matrix')}</h1>
-        <p className="mu">
-          {T(
-            'সরাসরি সিট না থাকলে মাঝপথের বড় স্টেশন ধরে দুই টিকিটে যাওয়ার পথ। একই ট্রেন, দুটি অংশ।',
-            'When direct seats are gone, travel on two tickets through a big station on the way. Same train, two parts.',
-          )}
-        </p>
-      </div>
+      <PageHead />
 
       <div className="cols c2">
         <div className="col">
           <section className="card">
             <h2>{T('যাত্রা ঠিক করুন', 'Your journey')}</h2>
-            <Sel label={T('ট্রেন', 'Train')} value={train.number} options={trainOptions(lang)} onChange={changeTrain} />
+            <Pick
+              label={T('ট্রেন', 'Train')}
+              placeholder={T('ট্রেন বাছুন', 'Choose a train')}
+              value={train.number}
+              options={trainOptions(lang, fromStop.stationId, toStop.stationId)}
+              onChange={changeTrain}
+            />
             <div className="g2">
               <Sel wide label={T('উঠবেন', 'Board at')} value={fromStop.stationId} options={stopOptions(train, lang, [], true)} onChange={setFromId} />
               <Sel wide label={T('নামবেন', 'Get off at')} value={toStop.stationId} options={stopOptions(train, lang, [], true)} onChange={setToId} />
@@ -211,7 +275,7 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
                 onChange={(date) => {
                   if (!date) return;
                   setBoardingDate(date);
-                  setDrafts({});
+                  clearSeats();
                 }}
               />
               <Sel
@@ -221,7 +285,7 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
                 options={classOptions(lang, train.classes)}
                 onChange={(c) => {
                   setWantedClass(c as SeatClassCode);
-                  setDrafts({});
+                  clearSeats();
                 }}
               />
             </div>
@@ -299,42 +363,73 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
         <div className="col">
           <section className="card" aria-live="polite">
             <div className="row">
-              <span className={tag[plan.status][0]}>{tag[plan.status][1]}</span>
+              {validRoute ? (
+                <span className={tag[plan.status][0]}>{tag[plan.status][1]}</span>
+              ) : (
+                <span className="tag a">{T('ট্রেন বদলাতে হবে', 'Another train needed')}</span>
+              )}
             </div>
             <h2>{title}</h2>
-            {best && (
-              <div className="rail">
-                <div className="nd">
-                  <i />
-                  {stationName(fromStop.stationId, lang)}
-                </div>
-                {best.legs.map((leg, i) => (
-                  <RailLeg
-                    key={leg.toStation.id}
-                    seats={T(`${leg.availableCount} সিট`, `${leg.availableCount} seats`)}
-                    name={stationName(leg.toStation.id, lang)}
-                    hub={i < best.legs.length - 1}
-                  />
-                ))}
+            {sample && (
+              <div className="note a">
+                <Icon name="info" />
+                <div className="gr">{T('এগুলো নমুনা সংখ্যা, আসল সিট নয়।', 'These are sample numbers, not real seats.')}</div>
+                <button type="button" className="b3" onClick={clearSeats}>
+                  {T('মুছুন', 'Clear')}
+                </button>
               </div>
             )}
-            <p>
-              {best
-                ? T(
-                    `কমপক্ষে ${best.bottleneckSeats}টি সিট · ভাড়া ${totalFare}/জন।`,
-                    `At least ${best.bottleneckSeats} seats · fare ${totalFare} per person.`,
-                  ) +
-                  (best.legs.length > 1
+            {validRoute ? (
+              <RouteOptions train={train} rows={rows} drafts={drafts} need={qty} bestHub={best ? (best.hubStation?.id ?? 'direct') : null} />
+            ) : (
+              <div className="net">
+                <p>
+                  {otherTrains.length
                     ? T(
-                        ' দুই টিকিটে একই বগি বা পাশাপাশি সিট নিশ্চিত নয়, পোর্টালে বগি মিলিয়ে কিনুন।',
-                        ' Two tickets do not guarantee the same coach, so match coaches on the portal.',
+                        `${stationName(fromStop.stationId, 'bn')} থেকে ${stationName(toStop.stationId, 'bn')} এই ট্রেনগুলো যায়। একটি বাছুন:`,
+                        `These trains go from ${stationName(fromStop.stationId, 'en')} to ${stationName(toStop.stationId, 'en')}. Choose one:`,
                       )
-                    : '')
-                : T(
-                    'পোর্টালে দেখে পাওয়া সংখ্যা বসান। তথ্য অজানা বা পুরোনো হলে app ধরে নেয় না যে সিট নেই।',
-                    'Enter the counts you see on the portal. Unknown or old data is never treated as “no seats”.',
-                  )}
-            </p>
+                    : T('এই দিকে সরাসরি কোনো আন্তঃনগর ট্রেন নেই।', 'No direct intercity train runs this way.')}
+                </p>
+                <div className="chips wrap">
+                  {otherTrains.map((t) => (
+                    <button key={t.number} type="button" className="chip" onClick={() => changeTrain(t.number)}>
+                      <b>{t.number}</b> {trainName(t, lang)} · {formatClock(getLegTimes(t, fromStop.stationId, toStop.stationId)?.departure)}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="b2"
+                  onClick={() => {
+                    setFromId(toStop.stationId);
+                    setToId(fromStop.stationId);
+                    clearSeats();
+                  }}
+                >
+                  <Icon name="swap" /> {T('উঠা-নামার স্টেশন অদলবদল করুন', 'Swap the two stations')}
+                </button>
+              </div>
+            )}
+            {validRoute && (
+              <p>
+                {best
+                  ? T(
+                      `কমপক্ষে ${best.bottleneckSeats}টি সিট · ভাড়া ${totalFare}/জন।`,
+                      `At least ${best.bottleneckSeats} seats · fare ${totalFare} per person.`,
+                    ) +
+                    (best.legs.length > 1
+                      ? T(
+                          ' দুই টিকিটে একই বগি বা পাশাপাশি সিট নিশ্চিত নয়, পোর্টালে বগি মিলিয়ে কিনুন।',
+                          ' Two tickets do not guarantee the same coach, so match coaches on the portal.',
+                        )
+                      : '')
+                  : T(
+                      'পোর্টালে দেখে পাওয়া সংখ্যা বসান। তথ্য অজানা বা পুরোনো হলে app ধরে নেয় না যে সিট নেই।',
+                      'Enter the counts you see on the portal. Unknown or old data is never treated as “no seats”.',
+                    )}
+              </p>
+            )}
             {need.exceedsSingleId && (
               <div className="note a">
                 <Icon name="alert" />
@@ -368,79 +463,145 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
             )}
           </section>
 
-          <section className="card">
-            <div className="ph">
-              <h2>{T('হাব যাচাই টেবিল', 'Hub table')}</h2>
-              <p className="mu sm">
-                {trainLabel(train.number, lang)} · {classCode} · {formatDate(boardingDate)} ·{' '}
-                {T(`${1 + middleStops.length * 2}টি অংশ, প্রধান হাব সবার ওপরে`, `${1 + middleStops.length * 2} segments, main hubs first`)}
-              </p>
-            </div>
-            {rows.map(({ hub, legs }) => {
-              const isBest = best ? (best.hubStation?.id ?? null) === (hub?.stationId ?? null) : false;
-              return (
-                <div key={hub?.stationId ?? 'direct'} className={isBest ? 'hub best' : 'hub'}>
-                  <div className="row sb">
-                    <h3>
-                      {hub
-                        ? T(`${stationName(hub.stationId, 'bn')} হয়ে`, `Via ${stationName(hub.stationId, 'en')}`)
-                        : T('সরাসরি', 'Direct')}
-                    </h3>
-                    {hub && train.priorityHubIds.includes(hub.stationId) && (
-                      <span className="tag a">{T('প্রধান হাব', 'Main hub')}</span>
-                    )}
+          {validRoute && (
+            <section className="card">
+              <div className="ph">
+                <h2>{T('হাব যাচাই টেবিল', 'Hub table')}</h2>
+                <p className="mu sm">
+                  {trainLabel(train.number, lang)} · {classCode} · {formatDate(boardingDate)} ·{' '}
+                  {T(`${1 + middleStops.length * 2}টি অংশ, প্রধান হাব সবার ওপরে`, `${1 + middleStops.length * 2} segments, main hubs first`)}
+                </p>
+              </div>
+              {rows.map(({ hub, legs }) => {
+                const isBest = best ? (best.hubStation?.id ?? null) === (hub?.stationId ?? null) : false;
+                return (
+                  <div key={hub?.stationId ?? 'direct'} className={isBest ? 'hub best' : 'hub'}>
+                    <div className="row sb">
+                      <h3>
+                        {hub
+                          ? T(`${stationName(hub.stationId, 'bn')} হয়ে`, `Via ${stationName(hub.stationId, 'en')}`)
+                          : T('সরাসরি', 'Direct')}
+                      </h3>
+                      {hub && train.priorityHubIds.includes(hub.stationId) && (
+                        <span className="tag a">{T('প্রধান হাব', 'Main hub')}</span>
+                      )}
+                    </div>
+                    <div className="legs">
+                      {legs.map(([from, to]) => {
+                        const key = pairKey(from, to);
+                        return (
+                          <SegmentCell
+                            key={key}
+                            id={`seats-${key}`}
+                            name={`${stationName(from.stationId, lang)} → ${stationName(to.stationId, lang)}`}
+                            cell={drafts[key] ?? { state: 'UNKNOWN', count: 0 }}
+                            need={qty}
+                            portalUrl={buildOfficialPortalUrl(
+                              STATION_BY_ID[from.stationId],
+                              STATION_BY_ID[to.stationId],
+                              boardingDate,
+                              classCode,
+                            )}
+                            onChange={(patch) => updateCell(key, patch)}
+                          />
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="legs">
-                    {legs.map(([from, to]) => {
-                      const key = pairKey(from, to);
-                      return (
-                        <SegmentCell
-                          key={key}
-                          name={`${stationName(from.stationId, lang)} → ${stationName(to.stationId, lang)}`}
-                          cell={drafts[key] ?? { state: 'UNKNOWN', count: 0 }}
-                          need={qty}
-                          portalUrl={buildOfficialPortalUrl(
-                            STATION_BY_ID[from.stationId],
-                            STATION_BY_ID[to.stationId],
-                            boardingDate,
-                            classCode,
-                          )}
-                          onChange={(patch) => updateCell(key, patch)}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </section>
+                );
+              })}
+            </section>
+          )}
         </div>
       </div>
     </>
   );
 }
 
-function RailLeg({ seats, name, hub }: { seats: string; name: string; hub: boolean }) {
+/** Every way to make the journey, drawn to the time it takes. A part fills with colour once its seats are known. */
+function RouteOptions({
+  train,
+  rows,
+  drafts,
+  need,
+  bestHub,
+}: {
+  train: TrainDefinition;
+  rows: Array<{ hub: TrainStop | null; legs: TrainStop[][] }>;
+  drafts: Record<string, CellDraft>;
+  need: number;
+  bestHub: string | null;
+}) {
+  const { lang, T } = useUi();
+  const [start, end] = rows[0].legs[0];
+  const minutes = (from: TrainStop, to: TrainStop) => getLegTimes(train, from.stationId, to.stationId)?.minutes ?? 1;
+
   return (
-    <>
-      <div className="sgm">
-        <span>{seats}</span>
+    <div className="ways">
+      <div className="row sb">
+        <b>
+          {stationName(start.stationId, lang)} <span className="mu sm">{formatClock(start.departure ?? start.arrival)}</span>
+        </b>
+        <span className="mu sm">{formatDuration(minutes(start, end), T)}</span>
+        <b>
+          <span className="mu sm">{formatClock(end.arrival ?? end.departure)}</span> {stationName(end.stationId, lang)}
+        </b>
       </div>
-      <div className={hub ? 'nd h' : 'nd'}>
-        <i />
-        {name}
-      </div>
-    </>
+      {rows.map(({ hub, legs }) => (
+        <div key={hub?.stationId ?? 'direct'} className={bestHub === (hub?.stationId ?? 'direct') ? 'way best' : 'way'}>
+          <div className="sm">
+            {hub ? (
+              <>
+                {T(`${stationName(hub.stationId, 'bn')} হয়ে`, `Via ${stationName(hub.stationId, 'en')}`)}{' '}
+                <span className="mu">{formatClock(hub.arrival ?? hub.departure)}</span>
+              </>
+            ) : (
+              T('সরাসরি, এক টিকিটে', 'Direct, one ticket')
+            )}
+          </div>
+          <div className="way-l">
+            {legs.map(([from, to]) => {
+              const key = pairKey(from, to);
+              const cell = drafts[key];
+              const known = cell?.state === 'KNOWN';
+              const look = !known ? '' : cell.count >= need ? ' ok' : cell.count > 0 ? ' few' : ' none';
+              const name = `${stationName(from.stationId, lang)} → ${stationName(to.stationId, lang)}`;
+              const seats = known ? T(`${cell.count} সিট`, `${cell.count} seats`) : T('সিট কত?', 'Seats?');
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  className={`way-s${look}`}
+                  style={{ flexGrow: minutes(from, to) }}
+                  aria-label={`${name}: ${seats}`}
+                  onClick={() => document.getElementById(`seats-${key}`)?.focus()}
+                >
+                  {seats}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+      <p className="mu sm">
+        {T(
+          'দাগের দৈর্ঘ্য মানে সময়। কোনো অংশে চাপুন, নিচের টেবিলে সিট সংখ্যা বসান। সবুজ: যথেষ্ট, হলুদ: কম, লাল: নেই।',
+          'Length shows travel time. Tap a part to enter its seats below. Green: enough, yellow: too few, red: none.',
+        )}
+      </p>
+    </div>
   );
 }
 
 function SegmentCell({
+  id,
   name,
   cell,
   need,
   portalUrl,
   onChange,
 }: {
+  id: string;
   name: string;
   cell: CellDraft;
   need: number;
@@ -465,6 +626,7 @@ function SegmentCell({
           <option value="ERROR">{T('ত্রুটি', 'Error')}</option>
         </select>
         <input
+          id={id}
           className="in num"
           type="number"
           inputMode="numeric"

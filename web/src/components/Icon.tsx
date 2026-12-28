@@ -109,7 +109,7 @@ const PATHS = {
   ),
   offline: <path d="M3 3l18 18M8.5 15.5a5 5 0 0 1 6 -.5M5 12a10 10 0 0 1 4.5-2.6M14 9.2A10 10 0 0 1 19 12M12 19v.01" />,
   seat: <path d="M7 4v9h10M7 13l-1 4h11a2 2 0 0 0 0-4M8 17v3M16 17v3" />,
-  spark: <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16v4M17 18h4" />,
+  chevron: <path d="M9 5l7 7-7 7" />,
   puzzle: <path d="M4 8h4a2.2 2.2 0 1 1 4 0h4v4a2.2 2.2 0 1 1 0 4v4H4z" />,
   play: <path d="M7 4.5v15l12-7.5z" />,
   stop: <rect x="6" y="6" width="12" height="12" rx="2" />,

@@ -103,7 +103,7 @@ export function buildRailFacts(question: string, earlierQuestions: string[] = []
       `Stops: ${train.stops.map((s) => `${STATION_BY_ID[s.stationId]?.nameEn ?? s.stationId} ${s.departure ?? s.arrival}`).join(' > ')}.`,
     );
     lines.push(
-      `Coaches from the engine: ${train.coaches.map((c, i) => `#${i} ${c.code} (${c.classCode})`).join(', ')}. Front third is near the engine; the rake can be reversed.`,
+      `Coaches from the engine: ${train.coaches.map((c, i) => `#${i} ${c.code} (${c.classCode})`).join(', ')}. Front third is near the engine; the rake can be reversed. This is the usual layout, not checked for this train or day: say so when you use it.`,
     );
   }
 

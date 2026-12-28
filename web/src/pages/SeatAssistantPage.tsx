@@ -4,7 +4,8 @@ import { findTrainsBetween, STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shar
 import type { SeatClassCode } from '../../../shared/types';
 import { Inp, Seg, Sel, Tgl } from '../components/fields';
 import { Icon } from '../components/Icon';
-import { classOptions, formatDate, seatCoaches, stationName, trainLabel, trainName, type Option } from '../lib/format';
+import { Pick } from '../components/Pick';
+import { classOptions, coachOptions, formatDate, seatCoaches, stationName, trainLabel, trainName, type Option } from '../lib/format';
 import { loadSeatPrefs, sampleSeats, saveSeatPrefs, seatNumber, type SeatPrefs } from '../lib/seat-prefs';
 import { useUi, type Jump } from '../lib/ui';
 
@@ -49,7 +50,7 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
   const releaseDate = prefs.releaseDate || openingDhaka.slice(0, 10);
 
   const coaches = seatCoaches(train ?? trains[0] ?? TRAIN_BY_NUMBER['705']);
-  const coach = coaches.some((c) => c.code === prefs.coach) ? prefs.coach : 'auto';
+  const coach = prefs.coach || 'auto';
   const shownCoach =
     coach !== 'auto'
       ? coach
@@ -343,12 +344,14 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
 
           <section className="card">
             <h2>{T('বগি', 'Coach')}</h2>
-            <Sel
+            <Pick
               label={T('বগি', 'Coach')}
+              placeholder="Auto"
+              allowOther
               value={coach}
               options={[
                 { value: 'auto', label: T('Auto · সাধারণ বগি', 'Auto · regular coaches') },
-                ...coaches.map((c) => ({ value: c.code, label: `${c.code} · ${c.classCode}` })),
+                ...coachOptions(train ?? trains[0]),
               ]}
               onChange={(v) => set({ coach: v })}
             />

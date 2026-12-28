@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { BD_TRAIN_TRACKING_PLAY_URL, buildOfficial16318SmsUri } from '../../../shared/booking-window';
-import { SEAT_CLASS_LABELS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
+import { SEAT_CLASS_LABELS, TRAIN_BY_NUMBER } from '../../../shared/br-data';
 import { formatClock } from '../../../shared/clock';
 import { getStationBoardEntries, locateCoachOnPlatform, type StationBoardEntry } from '../../../shared/station-board';
-import type { CoachPosition, FamilyCheckin } from '../../../shared/types';
+import type { CoachPosition, FamilyCheckin, TrainDefinition } from '../../../shared/types';
 import { Clock } from '../components/Clock';
 import { Inp, Seg, Sel } from '../components/fields';
 import { Icon } from '../components/Icon';
+import { Pick } from '../components/Pick';
 import { api } from '../lib/api';
 import {
   errorText,
   formatDuration,
-  pickCoach,
   shareOnWhatsApp,
   stationName,
   stationOptions,
@@ -20,6 +20,7 @@ import {
   trainName,
   trainOptions,
 } from '../lib/format';
+import { loadLastTrain, saveLastTrain } from '../lib/storage';
 import { useUi, type Jump } from '../lib/ui';
 
 const ROWS_SHOWN = 7;
@@ -44,18 +45,18 @@ function byRelevance(a: StationBoardEntry, b: StationBoardEntry): number {
 }
 
 export function StationBoardPage({ jump }: { jump: Jump }) {
-  const { lang, T, online, say } = useUi();
-  const [trainNumber, setTrainNumber] = useState(jump.train ?? '705');
-  const train = TRAIN_BY_NUMBER[trainNumber] ?? TRAINS[0];
-  const [coachCode, setCoachCode] = useState(() => jump.coach ?? pickCoach(train, 'CHA'));
-  const [stationId, setStationId] = useState('dhaka');
+  const { lang, T, online, say, trip } = useUi();
+  const [trainNumber, setTrainNumber] = useState(() => jump.train ?? loadLastTrain());
+  const train: TrainDefinition | undefined = TRAIN_BY_NUMBER[trainNumber];
+  const [coachCode, setCoachCode] = useState(jump.coach ?? '');
+  const [stationId, setStationId] = useState(trip.from);
   const [windowMinutes, setWindowMinutes] = useState(180);
   const [showAll, setShowAll] = useState(false);
   const [now, setNow] = useState(dhakaNow);
 
   const [checkins, setCheckins] = useState<FamilyCheckin[]>([]);
-  const [rideTrain, setRideTrain] = useState(train.number);
-  const [rideStation, setRideStation] = useState(train.stops[1]?.stationId ?? train.stops[0].stationId);
+  const [rideTrain, setRideTrain] = useState(trainNumber);
+  const [rideStation, setRideStation] = useState(train?.stops[0].stationId ?? '');
   const [delay, setDelay] = useState(0);
   const [note, setNote] = useState('');
   const [sending, setSending] = useState(false);
@@ -77,7 +78,7 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
     () => getStationBoardEntries(stationId, now.minutes, now.dow, windowMinutes).sort(byRelevance),
     [stationId, now, windowMinutes],
   );
-  const location = locateCoachOnPlatform(train, coachCode);
+  const location = train && locateCoachOnPlatform(train, coachCode);
 
   // Keep the chosen coach visible in the sideways strip, without moving the page itself
   const rakeRef = useRef<HTMLDivElement>(null);
@@ -86,7 +87,7 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
     const chosen = rake?.querySelector<HTMLElement>('.cc.on');
     if (rake && chosen) rake.scrollLeft = chosen.offsetLeft - rake.offsetLeft - (rake.clientWidth - chosen.offsetWidth) / 2;
   }, [train, coachCode]);
-  const rideDefinition = TRAIN_BY_NUMBER[rideTrain] ?? TRAINS[0];
+  const rideDefinition: TrainDefinition | undefined = TRAIN_BY_NUMBER[rideTrain];
   const delayText = delay > 0 ? T(`${delay} মিনিট দেরি`, `${delay} min late`) : T('সময়মতো', 'on time');
 
   function coachLabel(c: CoachPosition): string {
@@ -101,12 +102,12 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
 
   function coachOption(c: CoachPosition) {
     const label = lang === 'bn' ? c.labelBn : c.classCode in SEAT_CLASS_LABELS ? SEAT_CLASS_LABELS[c.classCode as keyof typeof SEAT_CLASS_LABELS].en : coachLabel(c);
-    return { value: c.code, label: `${c.code} · ${label}` };
+    return { value: c.code, label: `${c.code} · ${label}`, search: `${c.labelBn} ${c.classCode}` };
   }
 
   function changeTrain(number: string) {
+    saveLastTrain(number);
     setTrainNumber(number);
-    setCoachCode(pickCoach(TRAIN_BY_NUMBER[number], coachCode));
   }
 
   function changeRide(number: string) {
@@ -119,6 +120,10 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
     e.preventDefault();
     if (!online) {
       say(T('অবস্থান জানাতে ইন্টারনেট আর লগইন লাগবে।', 'Sharing your position needs the internet and a signed-in account.'));
+      return;
+    }
+    if (!rideDefinition) {
+      say(T('আগে ট্রেন বাছুন।', 'Choose the train first.'));
       return;
     }
     setSending(true);
@@ -154,37 +159,63 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
       <section className="card">
         <div className="ph">
           <h2>{T('আপনার বগি কোথায় থামবে', 'Where your coach stops')}</h2>
-          <p className="mu sm">{train.rakeType}</p>
+          <p className="mu sm">
+            {train?.rakeType ?? T('ট্রেন আর টিকিটে লেখা বগি বাছুন।', 'Choose your train and the coach printed on your ticket.')}
+          </p>
         </div>
         <div className="g2">
-          <Sel wide label={T('ট্রেন', 'Train')} value={train.number} options={trainOptions(lang)} onChange={changeTrain} />
-          <Sel
+          <Pick
             wide
-            label={T('আপনার বগি', 'Your coach')}
-            value={coachCode}
-            options={train.coaches.filter((c) => c.classCode !== 'ENGINE').map(coachOption)}
-            onChange={setCoachCode}
+            label={T('ট্রেন', 'Train')}
+            placeholder={T('ট্রেন বাছুন', 'Choose a train')}
+            value={trainNumber}
+            options={trainOptions(lang, trip.from, trip.to)}
+            onChange={changeTrain}
           />
+          {train && (
+            <Pick
+              wide
+              allowOther
+              label={T('আপনার বগি', 'Your coach')}
+              placeholder={T('বগি বাছুন', 'Choose a coach')}
+              value={coachCode}
+              options={train.coaches.filter((c) => c.classCode !== 'ENGINE').map(coachOption)}
+              onChange={setCoachCode}
+            />
+          )}
         </div>
-        <div className="rake" ref={rakeRef}>
-          {train.coaches.map((c) => {
-            const engine = c.classCode === 'ENGINE';
-            return (
-              <button
-                key={c.code}
-                type="button"
-                className={`cc${engine ? ' lo' : ''}${c.code === coachCode ? ' on' : ''}`}
-                aria-pressed={c.code === coachCode}
-                disabled={engine}
-                style={engine ? { opacity: 1 } : undefined}
-                onClick={() => setCoachCode(c.code)}
-              >
-                <b>{engine ? coachLabel(c) : c.code}</b>
-                {engine ? '' : coachLabel(c)}
-              </button>
-            );
-          })}
-        </div>
+        {train && (
+          <div className="rake" ref={rakeRef}>
+            {train.coaches.map((c) => {
+              const engine = c.classCode === 'ENGINE';
+              return (
+                <button
+                  key={c.code}
+                  type="button"
+                  className={`cc${engine ? ' lo' : ''}${c.code === coachCode ? ' on' : ''}`}
+                  aria-pressed={c.code === coachCode}
+                  disabled={engine}
+                  style={engine ? { opacity: 1 } : undefined}
+                  onClick={() => setCoachCode(c.code)}
+                >
+                  <b>{engine ? coachLabel(c) : c.code}</b>
+                  {engine ? '' : coachLabel(c)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {train && coachCode && !location && (
+          <div className="note a">
+            <Icon name="info" />
+            <div>
+              {T(
+                `${coachCode} বগির জায়গা app-এর জানা নেই। স্টেশনের display বা coach-এর গায়ের লেখা দেখে নিন।`,
+                `The app does not know where coach ${coachCode} stops. Check the station display or the letters on the coach.`,
+              )}
+            </div>
+          </div>
+        )}
         {location && (
           <>
             <div className="plat">
@@ -211,6 +242,12 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
                     `Number ${location.positionFromEngine} from the engine, ${location.totalCoaches} in total. Trains are sometimes reversed, so check which end the engine is on.`,
                   )}
                 </div>
+                <div>
+                  {T(
+                    'এটা বগির সাধারণ সাজানো। এই ট্রেনে আজ আলাদা হতে পারে।',
+                    'This is the usual order of coaches. It can differ on this train today.',
+                  )}
+                </div>
               </div>
             </div>
           </>
@@ -223,7 +260,7 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
             <h2>{T('স্টেশন বোর্ড', 'Station board')}</h2>
             <span className="tag num">{T(`ঢাকা সময় ${now.label}`, `Dhaka time ${now.label}`)}</span>
           </div>
-          <Sel label={T('স্টেশন', 'Station')} value={stationId} options={stationOptions(lang)} onChange={setStationId} />
+          <Pick label={T('স্টেশন', 'Station')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={stationId} options={stationOptions(lang)} onChange={setStationId} />
           <Seg
             label={T('সময়সীমা', 'Time range')}
             value={windowMinutes}
@@ -268,14 +305,23 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
             </div>
             <form className="net" onSubmit={sendCheckin}>
               <div className="g2">
-                <Sel wide label={T('ট্রেন', 'Train')} value={rideTrain} options={trainOptions(lang)} onChange={changeRide} />
-                <Sel
+                <Pick
                   wide
-                  label={T('এখন যে স্টেশনে', 'Station now')}
-                  value={rideStation}
-                  options={stopOptions(rideDefinition, lang, [], true)}
-                  onChange={setRideStation}
+                  label={T('ট্রেন', 'Train')}
+                  placeholder={T('ট্রেন বাছুন', 'Choose a train')}
+                  value={rideTrain}
+                  options={trainOptions(lang, trip.from, trip.to)}
+                  onChange={changeRide}
                 />
+                {rideDefinition && (
+                  <Sel
+                    wide
+                    label={T('এখন যে স্টেশনে', 'Station now')}
+                    value={rideStation}
+                    options={stopOptions(rideDefinition, lang, [], true)}
+                    onChange={setRideStation}
+                  />
+                )}
               </div>
               <Seg
                 label={T('কত মিনিট দেরি', 'Minutes late')}
@@ -309,7 +355,7 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
               <button type="submit" className="b1" disabled={sending}>
                 <Icon name="share" /> {T('পরিবারকে জানান', 'Tell the family')}
               </button>
-              <button type="button" className="b2" onClick={() => shareOnWhatsApp(checkinText)}>
+              <button type="button" className="b2" disabled={!rideDefinition} onClick={() => shareOnWhatsApp(checkinText)}>
                 <Icon name="whatsapp" /> {T('WhatsApp-এ পাঠান', 'Send on WhatsApp')}
               </button>
             </form>
@@ -343,9 +389,11 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
               </div>
             )}
             <div className="g2">
-              <a className="b2" href={buildOfficial16318SmsUri(rideTrain)}>
-                <Icon name="message" /> 16318 SMS
-              </a>
+              {rideDefinition && (
+                <a className="b2" href={buildOfficial16318SmsUri(rideTrain)}>
+                  <Icon name="message" /> 16318 SMS
+                </a>
+              )}
               <a className="b2" href={BD_TRAIN_TRACKING_PLAY_URL} target="_blank" rel="noopener noreferrer">
                 <Icon name="external" /> BD Train Tracking
               </a>
