@@ -776,8 +776,7 @@
 .wy-s input:focus-visible {
   border-radius: 8px;
 }
-.main.book > .note,
-.main.book > .banner {
+.main.book > .note {
   margin-block: 10px;
 }
 .idc-c {

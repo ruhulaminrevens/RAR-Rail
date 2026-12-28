@@ -1,6 +1,5 @@
 import { namesOfStation, namesOfStops, SEAT_CLASS_LABELS, STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
 import { formatClock } from '../../../shared/clock';
-import { ANY_COACH } from '../../../shared/planner';
 import { getLegTimes } from '../../../shared/rail-facts';
 import type { CoachPosition, PlanTier, SeatClassCode, TrainDefinition, UserRole } from '../../../shared/types';
 import type { Lang, Translate } from '../i18n';
@@ -124,8 +123,6 @@ export function pickCoach(train: TrainDefinition, wanted: string, cls?: string):
 
 export const coachOptions = (train: TrainDefinition | undefined): Option[] =>
   (train ? seatCoaches(train) : []).map((c) => ({ value: c.code, label: `${c.code} · ${c.classCode}`, search: c.labelBn }));
-
-export const coachName = (code: string, T: Translate): string => (code === ANY_COACH ? T('যেকোনো বগি', 'any coach') : T(`বগি ${code}`, `coach ${code}`));
 
 /** Minutes after midnight, also past the first day, as a clock time. */
 export function clockAt(minutes: number): string {

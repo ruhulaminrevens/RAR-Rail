@@ -4,6 +4,7 @@ import { isExtensionLink, readExtensionLink } from '../../shared/extension-link'
 import type { AccountInfo } from '../../shared/account';
 import type { PublicUser, RouteNotice } from '../../shared/types';
 import { AppMenu } from './components/AppMenu';
+import { lazyPage } from './components/LazyPage';
 import { AuthGate } from './components/AuthGate';
 import { Avatar } from './components/Avatar';
 import { Icon, type IconName } from './components/Icon';
@@ -25,11 +26,13 @@ import { refreshTimetable } from './lib/timetable';
 import { applyColorScheme, getStoredColorScheme, syncColorSchemeAcrossTabs, type ColorSchemePref } from './lib/theme';
 import { PAGE_KEYS, UiContext, type Jump, type PageKey, type Trip, type Ui } from './lib/ui';
 import { endSplash } from './lib/splash';
-import { AdminPage } from './pages/AdminPage';
 import { BookPage } from './pages/BookPage';
-import { LiveTrainPage } from './pages/LiveTrainPage';
-import { SettingsPage } from './pages/SettingsPage';
-import { TicketVaultPage } from './pages/TicketVaultPage';
+
+const LiveTrainPage = lazyPage(() => import('./pages/LiveTrainPage').then((m) => m.LiveTrainPage));
+const TicketVaultPage = lazyPage(() => import('./pages/TicketVaultPage').then((m) => m.TicketVaultPage));
+const SettingsPage = lazyPage(() => import('./pages/SettingsPage').then((m) => m.SettingsPage));
+const AdminPage = lazyPage(() => import('./pages/AdminPage').then((m) => m.AdminPage));
+const LAZY = { board: LiveTrainPage, vault: TicketVaultPage, settings: SettingsPage, admin: AdminPage };
 
 const PAGES: Array<{ key: PageKey; icon: IconName; bn: string; en: string }> = [
   { key: 'home', icon: 'ticket', bn: 'বুকিং', en: 'Book' },
@@ -186,6 +189,13 @@ export function App() {
     if (authChecked) endSplash();
   }, [authChecked]);
 
+  // The other pages are fetched once the first one stands, so they open at once later
+  useEffect(() => {
+    if (!authChecked) return;
+    const timer = window.setTimeout(() => Object.values(LAZY).forEach((page) => page.ready().catch(() => {})), 1500);
+    return () => window.clearTimeout(timer);
+  }, [authChecked]);
+
   const approvedId = user?.status === 'approved' ? user.id : null;
   useEffect(() => {
     if (approvedId) refreshPush().catch(() => {});
@@ -233,10 +243,14 @@ export function App() {
   }, []);
 
   const go = useCallback((next: PageKey, jump: Jump = {}) => {
-    glide('page', () => {
-      setPage(next);
-      setVisit((prev) => ({ n: prev.n + 1, jump }));
-    });
+    const show = () =>
+      glide('page', () => {
+        setPage(next);
+        setVisit((prev) => ({ n: prev.n + 1, jump }));
+      });
+    const page = LAZY[next as keyof typeof LAZY];
+    if (!page || page.isReady()) show();
+    else page.ready().then(show, show);
   }, []);
 
   // A browser extension opens the app with the held seats or with the seat counts of a search page.
@@ -413,66 +427,66 @@ export function App() {
             )}
           </div>
         </header>
-            <main className={current === 'home' ? 'main book' : 'main'} key={`${current}-${visit.n}-${timesVersion}`}>
-              {share.train && (
-                <div className="note g mid">
-                  <Icon name="pin" />
-                  <div className="gr">
-                    <b>{T(`${share.train} থেকে আপনার location যাচ্ছে`, `Sharing your location from ${share.train}`)}</b>
-                  </div>
-                  <button type="button" className="b3" onClick={share.stop}>
-                    {T('বন্ধ করুন', 'Stop')}
-                  </button>
+        <main className={current === 'home' ? 'main book' : 'main'} key={`${current}-${visit.n}-${timesVersion}`}>
+          {share.train && (
+            <div className="note g mid">
+              <Icon name="pin" />
+              <div className="gr">
+                <b>{T(`${share.train} থেকে আপনার location যাচ্ছে`, `Sharing your location from ${share.train}`)}</b>
+              </div>
+              <button type="button" className="b3" onClick={share.stop}>
+                {T('বন্ধ করুন', 'Stop')}
+              </button>
+            </div>
+          )}
+          {current === 'home' && <NoticeBanner notices={notices} />}
+          {!synced && (
+            <div className="note">
+              <Icon name="offline" />
+              <div className="gr">
+                <b>
+                  {needsLogin ? T('ইন্টারনেট আছে, কিন্তু login করা নেই', 'You are online but not signed in') : T('অফলাইন প্ল্যানার চলছে', 'Offline planner')}
+                </b>
+                <div>
+                  {needsLogin
+                    ? T(
+                        'এখন শুধু সেভ করা সময়সূচি দেখা যাচ্ছে। Login করলে এলার্ট, sync আর RAR AI চালু হবে।',
+                        'Only the saved timetable is shown. Sign in for alerts, sync and RAR AI.',
+                      )
+                    : T(
+                        'ট্রেন, সময়, বগি আর সেভ করা টিকিট দেখা যাবে। এলার্ট, sync আর RAR AI ইন্টারনেট এলে নিজে চালু হবে।',
+                        'Trains, times, coaches and saved tickets still work. Alerts, sync and RAR AI come back with the internet.',
+                      )}
                 </div>
+              </div>
+              {needsLogin && (
+                <button type="button" className="b1" onClick={() => setOfflineMode(false)}>
+                  {T('Login করুন', 'Sign in')}
+                </button>
               )}
-              {current === 'home' && <NoticeBanner notices={notices} />}
-              {!synced && (
-                <div className="note">
-                  <Icon name="offline" />
-                  <div className="gr">
-                    <b>
-                      {needsLogin ? T('ইন্টারনেট আছে, কিন্তু login করা নেই', 'You are online but not signed in') : T('অফলাইন প্ল্যানার চলছে', 'Offline planner')}
-                    </b>
-                    <div>
-                      {needsLogin
-                        ? T(
-                            'এখন শুধু সেভ করা সময়সূচি দেখা যাচ্ছে। Login করলে এলার্ট, sync আর RAR AI চালু হবে।',
-                            'Only the saved timetable is shown. Sign in for alerts, sync and RAR AI.',
-                          )
-                        : T(
-                            'ট্রেন, সময়, বগি আর সেভ করা টিকিট দেখা যাবে। এলার্ট, sync আর RAR AI ইন্টারনেট এলে নিজে চালু হবে।',
-                            'Trains, times, coaches and saved tickets still work. Alerts, sync and RAR AI come back with the internet.',
-                          )}
-                    </div>
-                  </div>
-                  {needsLogin && (
-                    <button type="button" className="b1" onClick={() => setOfflineMode(false)}>
-                      {T('Login করুন', 'Sign in')}
-                    </button>
-                  )}
-                </div>
-              )}
+            </div>
+          )}
 
-              {current === 'home' && <BookPage jump={visit.jump} />}
-              {current === 'board' && <LiveTrainPage jump={visit.jump} />}
-              {current === 'vault' && <TicketVaultPage jump={visit.jump} />}
-              {current === 'admin' && user && <AdminPage currentUser={user} />}
-              {current === 'settings' && (
-                <SettingsPage
-                  pageNames={PAGES}
-                  account={account}
-                  onAccountChange={loadAccount}
-                  lock={lock}
-                  onChangeLang={changeLang}
-                  theme={theme}
-                  onChangeTheme={changeTheme}
-                  onUserUpdated={setUser}
-                  onSync={syncNow}
-                  onLogout={handleLogout}
-                  onExitOfflineMode={() => setOfflineMode(false)}
-                />
-              )}
-            </main>
+          {current === 'home' && <BookPage jump={visit.jump} />}
+          {current === 'board' && <LiveTrainPage jump={visit.jump} />}
+          {current === 'vault' && <TicketVaultPage jump={visit.jump} />}
+          {current === 'admin' && user && <AdminPage currentUser={user} />}
+          {current === 'settings' && (
+            <SettingsPage
+              pageNames={PAGES}
+              account={account}
+              onAccountChange={loadAccount}
+              lock={lock}
+              onChangeLang={changeLang}
+              theme={theme}
+              onChangeTheme={changeTheme}
+              onUserUpdated={setUser}
+              onSync={syncNow}
+              onLogout={handleLogout}
+              onExitOfflineMode={() => setOfflineMode(false)}
+            />
+          )}
+        </main>
 
         {menuOpen && (
           <AppMenu

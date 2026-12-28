@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { MAX_IDS_AT_ONCE } from '../../../shared/family-launch';
+import { canRun as canStart, MAX_WAIT_MS } from '../../../shared/run-windows';
 import { buildOfficialPortalUrl, calculateBookingWindow } from '../../../shared/booking-window';
+import { formatClock } from '../../../shared/clock';
 import { formatFare, STATION_BY_ID } from '../../../shared/br-data';
-import { withExtensionSettings } from '../../../shared/extension-link';
+import { withExtensionSettings, type ExtensionSettings } from '../../../shared/extension-link';
 import type { GroupBookingPlan, SeatClassCode, TripWatch } from '../../../shared/types';
 import { JourneyBar } from '../components/book/JourneyBar';
 import { Pass } from '../components/book/Pass';
@@ -14,9 +17,11 @@ import { TrainStep } from '../components/book/TrainStep';
 import { countsFromExtension, type SeatBook } from '../components/book/Ways';
 import { Icon } from '../components/Icon';
 import { api } from '../lib/api';
-import { planIds, SLOT_IDS, suggestBackups, suggestTrain, trainsOnRoute, wayFare, type BookStep, type IdPlan } from '../lib/booking';
-import { useExampleRun } from '../lib/family-run';
-import { className, errorText, seatCoaches, shareOnWhatsApp, stationName, trainLabel, trainName } from '../lib/format';
+import { peoplePerId, planIds, SLOT_IDS, suggestBackups, suggestTrain, trainsOnRoute, wayFare, type BookStep, type IdPlan } from '../lib/booking';
+import { familyStage, findPlan, ownName } from '../lib/family-run';
+import { openFloating } from '../lib/run-windows';
+import { useFamilyRun } from '../lib/use-family-run';
+import { className, errorText, formatDate, seatCoaches, shareOnWhatsApp, stationName, trainLabel, trainName } from '../lib/format';
 import { glide } from '../lib/motion';
 import { loadSeatPrefs, saveSeatPrefs, type SeatPrefs } from '../lib/seat-prefs';
 import { loadLocalGroupPlans, loadSeatCounts, saveLocalGroupPlans } from '../lib/storage';
@@ -36,6 +41,9 @@ export function BookPage({ jump }: { jump: Jump }) {
   const [ownBackups, setOwnBackups] = useState<[string, string] | null>(null);
   const [book, setBook] = useState<SeatBook>(() => countsFromExtension(loadSeatCounts()));
   const [names, setNames] = useState<string[]>([]);
+  const [sending, setSending] = useState(false);
+  const [floating, setFloating] = useState<Window | null>(null);
+  useEffect(() => () => floating?.close(), [floating]);
   const [title, setTitle] = useState('');
   // Coaches chosen for single IDs; the others follow the seat rules
   const [ownCoach, setOwnCoach] = useState<Record<number, string>>({});
@@ -65,14 +73,16 @@ export function BookPage({ jump }: { jump: Jump }) {
 
   const stops = [trip.from, ...(via ? [via] : []), trip.to];
   const codes = train ? seatCoaches(train).filter((c) => c.classCode === cls).map((c) => c.code) : [];
-  const wanted = prefs.coach !== 'auto' ? prefs.coach : prefs.coachFirst.split(',')[0].trim();
-  const ids = planIds(trip.seats, stops.length - 1, codes, wanted).map((id) => ({ ...id, coach: codes.includes(ownCoach[id.index]) ? ownCoach[id.index] : id.coach }));
-  const shares = ids.map((i) => i.seats);
-  const coach = wanted || ids[0]?.coach || codes[0] || 'KA';
-  const run = useExampleRun(
-    shares,
-    ids.map((id) => id.coach || coach),
-  );
+  // A saved booking keeps the way its people were shared out
+  const broken = via !== null;
+  const saved = train && findPlan(plans, { train: train.number, from: stops[0], to: stops[1], date: trip.date, cls, shares: broken ? peoplePerId(trip.seats, 2) : trip.seats });
+  const shares = saved?.slots.map((s) => s.seatCount) ?? peoplePerId(trip.seats, stops.length - 1);
+  // The rest of the family starts next to seats that are bought already
+  const near = saved?.slots.find((s) => s.status === 'booked' && s.bookedCoach && codes.includes(s.bookedCoach))?.bookedCoach ?? '';
+  const wanted = prefs.coach !== 'auto' ? prefs.coach : prefs.coachFirst.split(',')[0].trim() || near;
+  const ids = planIds(shares, codes, wanted, shares.map((_, i) => ownCoach[i] ?? saved?.slots[i].targetCoach));
+  const coach = wanted || ids[0]?.coach || codes[0] || '';
+  const run = useFamilyRun({ train, stops, date: trip.date, cls, ids, names, title, plans, setPlans, online, watch: step !== 'way' });
 
   const fare = train ? wayFare(train, stops, cls) : null;
   const total = formatFare(fare && { ...fare, amount: fare.amount * trip.seats });
@@ -83,7 +93,14 @@ export function BookPage({ jump }: { jump: Jump }) {
   const watch = watches.find((w) => w.journeyDate === trip.date && w.fromStationId === trip.from && w.toStationId === trip.to && (!train || w.trainNumber === train.number));
   const portalUrl = buildOfficialPortalUrl(STATION_BY_ID[trip.from], STATION_BY_ID[trip.to], trip.date, cls);
 
-  const stage = run.ids.some((r) => r.stage === 'searching') ? 'searching' : run.ids.every((r) => r.stage === 'paid') ? 'paid' : run.ids.some((r) => r.stage === 'held' || r.stage === 'paid') ? 'held' : run.ids[0].stage;
+  // When a Run set now starts: at the sale, or at the time written in the seat rules
+  const startAt = prefs.releaseDate ? Date.parse(`${prefs.releaseDate}T${prefs.releaseTime}:00+06:00`) : Date.parse(opening.opensAtIso);
+  const waits = startAt > Date.now();
+  const tooEarly = startAt - Date.now() > MAX_WAIT_MS;
+  const startDhaka = new Date(startAt + DHAKA_MS).toISOString();
+  const startsAt = formatClock(startDhaka.slice(11, 16));
+  const stage = familyStage(run.runs);
+  const runnable = run.runs.flatMap((r, i) => (r.stage !== 'paid' && canStart(r.status) ? [i] : [])).slice(0, MAX_IDS_AT_ONCE);
 
   const order: BookStep[] = ['way', 'run', 'ticket'];
   const show = (next: BookStep) => glide(order.indexOf(next) < order.indexOf(step) ? 'back' : 'next', () => setStep(next));
@@ -116,29 +133,74 @@ export function BookPage({ jump }: { jump: Jump }) {
     }
   }
 
-  /** The same settings the extension reads today, for one ID and the first part of the way. */
-  const linkFor = (id: IdPlan) =>
-    withExtensionSettings(buildOfficialPortalUrl(STATION_BY_ID[stops[0]], STATION_BY_ID[stops[1]], trip.date, cls), {
+  /** What the extension of one ID does, the same by link and by Run. */
+  const settingsFor = (id: IdPlan, lane: ExtensionSettings['lane']): ExtensionSettings => {
+    const { want } = run.runs[id.index];
+    const count = want || id.seats;
+    return {
       train: train?.number ?? '',
       slot: SLOT_IDS[slot] ?? '06-12',
       backups: via ? [] : backups.filter(Boolean).map((b) => b.split(' ') as [string, string]),
-      count: id.seats,
-      min: prefs.minSeats === 'exact' ? id.seats : Math.min(id.seats, Number(prefs.minSeats)),
+      count,
+      min: prefs.minSeats === 'all' ? count : prefs.minSeats === 'pairs' ? (count === 4 ? 2 : count) : Math.min(count, Number(prefs.minSeats)),
       comfort: prefs.comfort,
       sameRows: prefs.comfort === 'strict',
       flex: prefs.comfort === 'flexible',
       coach: prefs.coach,
-      first: ownCoach[id.index] || prefs.coachFirst || id.coach,
+      first: ownCoach[id.index] || !prefs.coachFirst ? id.first.join(', ') : prefs.coachFirst,
       skip: prefs.coachSkip,
       xtr: prefs.xtr,
-      release: opening.isOpenNow ? null : prefs.releaseDate ? { date: prefs.releaseDate, time: prefs.releaseTime } : release,
+      release: waits ? { date: startDhaka.slice(0, 10), time: startDhaka.slice(11, 16) } : null,
       retry: prefs.retry,
       every: Number(prefs.retryEvery),
       limit: Number(prefs.retryLimit),
       sound: prefs.sound,
-      pairs: id.seats === 4,
-      lane: ids.length > 1 ? [id.index % 4, Math.min(4, ids.length)] : null,
-    });
+      pairs: count === 4,
+      lane,
+    };
+  };
+  const portalOf = (leg: number) => buildOfficialPortalUrl(STATION_BY_ID[stops[leg]], STATION_BY_ID[stops[leg + 1]], trip.date, cls);
+  const linkFor = (id: IdPlan) =>
+    withExtensionSettings(portalOf(run.runs[id.index].leg), settingsFor(id, ids.length > 1 ? [id.index % MAX_IDS_AT_ONCE, Math.min(MAX_IDS_AT_ONCE, ids.length)] : null));
+
+  async function start(chosen: number[]) {
+    setSending(true);
+    // Has to come first: the browser opens the small window only as the direct answer to a click
+    const small = floating ?? (await openFloating(110 + ids.length * 74));
+    if (small && small !== floating) {
+      small.addEventListener('pagehide', () => setFloating(null));
+      setFloating(small);
+    }
+    try {
+      await run.start(
+        chosen,
+        (_, leg) => ({ from: STATION_BY_ID[stops[leg]].portalName, to: STATION_BY_ID[stops[leg + 1]].portalName, date: trip.date, className: cls }),
+        (i, lane) => settingsFor(ids[i], lane),
+        waits ? startAt : null,
+      );
+    } catch {
+      say(T('Run পাঠানো যায়নি। Internet দেখে আবার চাপুন।', 'The Run was not sent. Check the internet and press again.'));
+    }
+    setSending(false);
+  }
+
+  const stop = () => void run.stop().catch(() => say(T('Stop পাঠানো যায়নি। Railway window-তে Stop চাপুন।', 'Stop was not sent. Press Stop in the railway window.')));
+
+  async function linkWindow(i: number) {
+    try {
+      await navigator.clipboard.writeText(`${portalOf(0)}#rarlink=${await run.link(i)}`);
+      say(T(`Link copy হয়েছে। ID ${i + 1}-এর Chrome window-তে paste করে “যুক্ত করুন” চাপুন।`, `Link copied. Paste it in the Chrome window of ID ${i + 1} and press যুক্ত করুন there.`));
+    } catch {
+      say(T('Link তৈরি বা copy করা যায়নি। আবার চাপুন।', 'The link could not be made or copied. Try again.'));
+    }
+  }
+
+  async function savePlan() {
+    setSending(true);
+    await run.savePlans();
+    setSending(false);
+    say(T('প্ল্যান সেভ হয়েছে। প্রথম page-এর নিচে পাবেন।', 'The plan is saved. It is at the bottom of the first page.'));
+  }
 
   const copyLink = (id: IdPlan) =>
     (navigator.clipboard?.writeText(linkFor(id)) ?? Promise.reject(new Error('no clipboard'))).then(
@@ -150,7 +212,7 @@ export function BookPage({ jump }: { jump: Jump }) {
     shareOnWhatsApp(
       [
         ...(title.trim() ? [title.trim()] : []),
-        `${names[id.index] || `ID ${id.index + 1}`}: ${T(`${id.seats} সিট`, `${id.seats} seats`)}`,
+        `${names[id.index] || ownName(run.slots[id.index]) || `ID ${id.index + 1}`}: ${T(`${id.seats} সিট`, `${id.seats} seats`)}`,
         `${train ? trainLabel(train.number, lang) : T('যেকোনো ট্রেন', 'Any train')}, ${className(cls, lang)}`,
         `${T('টিকিট খুলবে', 'Tickets open')}: ${opening.opensAtDhakaLabel}`,
         linkFor(id),
@@ -165,6 +227,8 @@ export function BookPage({ jump }: { jump: Jump }) {
   const at = steps.findIndex(([key]) => key === step);
   // The train at the top of the page moves as the booking does
   const speed = step === 'way' ? 1 : step === 'ticket' || stage === 'held' || stage === 'paid' ? 0 : stage === 'searching' ? 3.2 : 0.35;
+  // Run can be set from a day before the sale
+  const startDay = formatDate(new Date(startAt - MAX_WAIT_MS + DHAKA_MS).toISOString().slice(0, 10));
   const canRun = trains.length > 0 && !opening.isPastJourney && (!chosen || chosen.runs);
 
   const action =
@@ -173,27 +237,30 @@ export function BookPage({ jump }: { jump: Jump }) {
         {canRun ? T('পরের ধাপ: Run', 'Next: Run') : T('এই দিনে চলে না, অন্য ট্রেন বাছুন', 'Does not run that day')}
       </button>
     ) : step === 'run' ? (
-      stage === 'held' || stage === 'paid' ? (
+      stage === 'searching' || stage === 'armed' ? (
+        <button type="button" className="cta stop" onClick={stop}>
+          <Icon name="stop" size={18} /> {stage === 'armed' ? T('Run বাতিল', 'Cancel the Run') : T('সব থামান', 'Stop all')}
+        </button>
+      ) : stage === 'paid' || (stage === 'held' && !runnable.length) ? (
         <button type="button" className="cta" onClick={() => show('ticket')}>
           {T('পরের ধাপ: টিকিট', 'Next: Tickets')}
         </button>
-      ) : stage === 'searching' ? (
-        <button type="button" className="cta stop" onClick={run.stop}>
-          <Icon name="stop" size={18} /> {T('সব থামান', 'Stop all')}
+      ) : tooEarly && !run.saved && train ? (
+        <button type="button" className="cta" disabled={sending} onClick={() => void savePlan()}>
+          <Icon name="check" size={18} /> {T('প্ল্যান সেভ করুন', 'Save the plan')}
         </button>
-      ) : stage === 'armed' ? (
-        <>
-          <button type="button" className="cta" onClick={run.start}>
-            <Icon name="play" size={18} /> {T('নমুনা: সময় হলে কী হয়', 'Example: when the time comes')}
-          </button>
-          <button type="button" className="b3" onClick={run.stop}>
-            {T('Run বাতিল', 'Cancel the run')}
-          </button>
-        </>
       ) : (
-        <button type="button" className="cta" onClick={opening.isOpenNow ? run.start : run.arm}>
-          <Icon name={opening.isOpenNow ? 'play' : 'timer'} size={18} />
-          {opening.isOpenNow ? T(`${ids.length}টি ID এখনই Run`, `Run ${ids.length} IDs now`) : T(`${opening.opensAtDhakaLabel.split(' · ')[1]}-এ Run ঠিক রাখুন`, `Set the run for ${opening.opensAtDhakaLabel.split(' · ')[1]}`)}
+        <button type="button" className="cta" disabled={!runnable.length || sending || tooEarly || !online} onClick={() => void start(runnable)}>
+          <Icon name={waits ? 'timer' : 'play'} size={18} />
+          {tooEarly
+            ? T(`Run ${startDay} থেকে`, `Run from ${startDay}`)
+            : !runnable.length
+              ? run.runs.some((r) => r.status === 'offline')
+                ? T('PC-তে window খুলুন', 'Open a window on the PC')
+                : T('আগে window যুক্ত করুন', 'Link a window first')
+              : waits
+                ? T(`${startsAt}-এ Run`, `Run at ${startsAt}`)
+                : T(`${runnable.length}টি ID-তে Run`, `Run ${runnable.length} ${runnable.length === 1 ? 'ID' : 'IDs'}`)}
         </button>
       )
     ) : (
@@ -235,7 +302,15 @@ export function BookPage({ jump }: { jump: Jump }) {
                 coaches={codes}
                 title={title}
                 onTitle={setTitle}
-                onCoach={(i, code) => setOwnCoach((prev) => ({ ...prev, [i]: code }))}
+                onCoach={(i, code) => {
+                  setOwnCoach((prev) => ({ ...prev, [i]: code }));
+                  run.changeId(i, { targetCoach: code });
+                }}
+                startsAt={startsAt}
+                floating={floating}
+                onLink={(i) => void linkWindow(i)}
+                onAgain={(i) => void start([i])}
+                onStop={stop}
                 legs={stops.slice(1).map((to, i) => `${stationName(stops[i], lang)} → ${stationName(to, lang)}`)}
                 prefs={prefs}
                 portalUrl={portalUrl}
@@ -246,7 +321,7 @@ export function BookPage({ jump }: { jump: Jump }) {
               />
             )}
             {step === 'ticket' && (train ?? trains[0]) && (
-              <TicketStep key={shares.join()} plans={ids} names={names} run={run} train={train ?? trains[0].train} cls={cls} stops={stops} fare={fare?.amount ?? 0} onSaved={() => go('vault')} />
+              <TicketStep key={shares.join()} plans={ids} names={ids.map((_, i) => names[i] || ownName(run.slots[i]))} runs={run.runs} train={train ?? trains[0].train} cls={cls} stops={stops} fare={fare?.amount ?? 0} onSaved={() => go('vault')} />
             )}
           </div>
           <Pass item={chosen} zone={zone} cls={cls} hub={via} shares={shares} total={total} bought={step === 'ticket'} watched={Boolean(watch)} onWatch={() => void toggleWatch()}>

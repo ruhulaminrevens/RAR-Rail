@@ -2,7 +2,7 @@ import { useState, type ChangeEvent } from 'react';
 import type { SeatClassCode, TrainDefinition } from '../../../../shared/types';
 import { getLegTimes } from '../../../../shared/rail-facts';
 import type { IdPlan } from '../../lib/booking';
-import type { FamilyRun } from '../../lib/family-run';
+import type { IdRun } from '../../lib/family-run';
 import { api } from '../../lib/api';
 import { stationName } from '../../lib/format';
 import { loadVaultTickets, saveVaultTickets } from '../../lib/storage';
@@ -20,7 +20,7 @@ interface Draft {
 interface Props {
   plans: IdPlan[];
   names: string[];
-  run: FamilyRun;
+  runs: IdRun[];
   train: TrainDefinition;
   cls: SeatClassCode;
   /** Station ids in travel order: two, or three when the journey is broken. */
@@ -30,7 +30,7 @@ interface Props {
 }
 
 /** One line for each ticket. Coach and seats are already there when the run held them. */
-export function TicketStep({ plans, names, run, train, cls, stops, fare, onSaved }: Props) {
+export function TicketStep({ plans, names, runs, train, cls, stops, fare, onSaved }: Props) {
   const { lang, T, trip, online, say } = useUi();
   const parts = stops.slice(1).map((to, i) => [stops[i], to] as const);
   const [typed, setTyped] = useState<Record<string, Partial<Draft>>>({});
@@ -40,10 +40,10 @@ export function TicketStep({ plans, names, run, train, cls, stops, fare, onSaved
   const rows = plans.flatMap((plan, i) =>
     parts.map(([from, to], k) => {
       const key = `${i}-${k}`;
-      const held = run.ids[i];
+      const got = runs[i].legs[k];
       const draft: Draft = {
-        coach: k === 0 ? held.coach : '',
-        seats: k === 0 ? held.seats.join(', ') : '',
+        coach: got.coach,
+        seats: got.seats.join(', '),
         pnr: '',
         fare: fare ? String(Math.round((fare * plan.seats) / parts.length)) : '',
         ...typed[key],

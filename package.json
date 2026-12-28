@@ -1,7 +1,7 @@
 {
   "name": "rar-rail",
   "private": true,
-  "version": "1.5.0",
+  "version": "2.0.0",
   "type": "module",
   "description": "RAR Rail — Bangladesh Railway Family Hub (rail.freebangla.com): 7-Day Drop Sniper, Smart Split-Journey Matrix, Station Board ±1h, Coach Guide, 8-Seat Group Booking War-Room, Offline Vault & Admin Approval",
   "engines": {

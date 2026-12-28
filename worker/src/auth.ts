@@ -121,6 +121,11 @@ export async function getAuthenticatedUser(request: Request, env: Env): Promise<
   return mapDbUser(row);
 }
 
+export async function getUserById(env: Env, id: string): Promise<PublicUser | null> {
+  const row = await env.DB.prepare('SELECT * FROM users WHERE id = ? LIMIT 1').bind(id).first<DbUserRow>();
+  return row && mapDbUser(row);
+}
+
 export function isPlanActive(user: PublicUser): boolean {
   if (user.status !== 'approved') return false;
   if (user.role === 'admin' || user.planTier === 'family_free') return true;

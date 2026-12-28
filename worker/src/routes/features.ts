@@ -1,6 +1,6 @@
 import { calculateBookingWindow } from '../../../shared/booking-window';
 import { STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shared/br-data';
-import { ANY_COACH, buildDefaultGroupSlots, isValidTrainRoute, MAX_GROUP_SEATS } from '../../../shared/planner';
+import { ANY_COACH, buildDefaultGroupSlots, isValidTrainRoute, MAX_GROUP_SEATS, MAX_TICKETS_PER_ID } from '../../../shared/planner';
 import type { PublicUser, SeatClassCode } from '../../../shared/types';
 import { json } from '../auth';
 import type { Env } from '../env';
@@ -248,6 +248,15 @@ export async function handleListGroupPlans(user: PublicUser, env: Env): Promise<
   return json({ plans });
 }
 
+/** Each ID buys 1 to 4 seats, and together they buy every seat. */
+function sharesFit(ids: unknown, totalSeats: number): boolean {
+  return (
+    Array.isArray(ids) &&
+    ids.every((id) => Number.isInteger(id?.seats) && id.seats >= 1 && id.seats <= MAX_TICKETS_PER_ID && (id.coach === undefined || (typeof id.coach === 'string' && id.coach.length <= 12))) &&
+    ids.reduce((sum, id) => sum + id.seats, 0) === totalSeats
+  );
+}
+
 export async function handleCreateGroupPlan(user: PublicUser, request: Request, env: Env): Promise<Response> {
   let body: {
     title?: string;
@@ -259,6 +268,8 @@ export async function handleCreateGroupPlan(user: PublicUser, request: Request, 
     totalSeats?: number;
     targetCoach?: string;
     assigneeNames?: string[];
+    /** Seats and coach of each ID, when the app has shared them out itself. */
+    ids?: Array<{ seats: number; coach?: string }>;
     notes?: string;
   };
   try {
@@ -277,11 +288,17 @@ export async function handleCreateGroupPlan(user: PublicUser, request: Request, 
     return json({ error: 'INVALID_ROUTE', message: `Train ${train.number} does not run on this route.` }, 422);
   }
 
+  if (body.ids && !sharesFit(body.ids, totalSeats)) {
+    return json({ error: 'VALIDATION_ERROR', message: 'The IDs do not add up to the number of seats.' }, 422);
+  }
+
   const planId = crypto.randomUUID();
   const nowIso = new Date().toISOString();
   const title = (body.title ?? '').trim() || `Family ${totalSeats}-Seat Plan (${train.nameEn})`;
   const defaultCoach = body.targetCoach?.trim().toUpperCase() || ANY_COACH;
-  const generatedSlots = buildDefaultGroupSlots(totalSeats, defaultCoach);
+  const generatedSlots = body.ids
+    ? body.ids.map((id, i) => ({ slotIndex: i + 1, assigneeName: `Family ID #${i + 1}`, seatCount: id.seats, targetCoach: id.coach?.trim().toUpperCase() || ANY_COACH }))
+    : buildDefaultGroupSlots(totalSeats, defaultCoach);
 
   const statements: D1PreparedStatement[] = [
     env.DB.prepare(
@@ -392,8 +409,8 @@ export async function handleUpdateGroupSlot(
      SET assignee_name = COALESCE(?, assignee_name),
          target_coach = COALESCE(?, target_coach),
          status = COALESCE(?, status),
-         booked_coach = ?,
-         booked_seats = ?,
+         booked_coach = CASE WHEN ? THEN ? ELSE booked_coach END,
+         booked_seats = CASE WHEN ? THEN ? ELSE booked_seats END,
          updated_at = ?
      WHERE id = ? AND plan_id = ?`,
   )
@@ -401,7 +418,10 @@ export async function handleUpdateGroupSlot(
       body.assigneeName?.trim() || null,
       body.targetCoach?.trim().toUpperCase() || null,
       body.status ?? null,
+      // Only a change that names the booking may clear it
+      body.bookedCoach === undefined ? 0 : 1,
       body.bookedCoach ?? null,
+      body.bookedSeats === undefined ? 0 : 1,
       body.bookedSeats ?? null,
       nowIso,
       slotId,

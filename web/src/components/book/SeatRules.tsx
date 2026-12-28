@@ -18,9 +18,10 @@ interface Props {
 export function SeatRules({ prefs, train, release, onChange, onClose }: Props) {
   const { T } = useUi();
   const fewer: Option[] = [
-    { value: 'exact', label: T('নেবে না, সব সিট লাগবে', 'No, every seat is needed') },
+    { value: 'pairs', label: T('4টি না মিললে 2+2 জোড়ায়', '2+2 in pairs when 4 are not free') },
     { value: '3', label: T('কমপক্ষে 3টি নেবে', 'Take at least 3') },
     { value: '2', label: T('কমপক্ষে 2টি, জোড়ায়', 'Take at least 2, as a pair') },
+    { value: 'all', label: T('নেবে না, সব সিট লাগবে', 'No, every seat is needed') },
   ];
   const comfort = {
     strict: T('শুধু একই বা পাশের সারি। না মিললে নেবে না।', 'Only the same or the next row, otherwise nothing.'),

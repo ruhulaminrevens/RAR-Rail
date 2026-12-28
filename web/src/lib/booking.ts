@@ -80,12 +80,15 @@ export interface IdPlan {
   seats: number;
   /** Coach it looks in first, or empty. */
   coach: string;
+  /** Every coach of the class, in the order it looks. */
+  first: string[];
   /** IDs search four at a time; the rest follow in the next round. */
   round: number;
 }
 
-export function planIds(people: number, legs: number, coaches: string[], wanted: string): IdPlan[] {
-  const shares = peoplePerId(people, legs);
+/** `own` names the coach chosen for single IDs; the others start at `wanted`, or each in a different coach. */
+export function planIds(shares: number[], coaches: string[], wanted: string, own: Array<string | undefined> = []): IdPlan[] {
+  const coachOf = (i: number) => (own[i] && coaches.includes(own[i]) ? own[i] : '');
   return shares.map((seats, i) => {
     const round = Math.floor(i / MAX_IDS_AT_ONCE);
     const slots = shares.slice(round * MAX_IDS_AT_ONCE, (round + 1) * MAX_IDS_AT_ONCE).map(
@@ -95,14 +98,15 @@ export function planIds(people: number, legs: number, coaches: string[], wanted:
         slotIndex: k + 1,
         assigneeName: '',
         seatCount,
-        targetCoach: wanted || ANY_COACH,
+        targetCoach: coachOf(round * MAX_IDS_AT_ONCE + k) || wanted || ANY_COACH,
         status: 'ready',
         bookedCoach: null,
         bookedSeats: null,
         updatedAt: '',
       }),
     );
-    return { index: i, seats, round, coach: launchIds(slots, coaches)[i % MAX_IDS_AT_ONCE]?.first[0] ?? '' };
+    const first = launchIds(slots, coaches)[i % MAX_IDS_AT_ONCE]?.first ?? [];
+    return { index: i, seats, round, coach: first[0] ?? '', first };
   });
 }
 

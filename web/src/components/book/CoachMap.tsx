@@ -5,10 +5,13 @@ const COLUMNS = 11;
 const ROWS = 5;
 
 /** The coach from above: two seats, the aisle, three seats. Each ID's held seats have that ID's colour. */
-export function CoachMap({ coach, runs }: { coach: string; runs: IdRun[] }) {
+export function CoachMap({ coach, leg, runs }: { coach: string; leg: number; runs: IdRun[] }) {
   const { T } = useUi();
   const owner = new Map<number, number>();
-  runs.forEach((run, i) => run.seats.forEach((seat) => owner.set(seat, i)));
+  runs.forEach((run, i) => {
+    const got = run.legs[leg];
+    if (got?.coach.split('/').includes(coach)) got.seats.forEach((seat) => owner.set(seat, i));
+  });
   const busy = runs.some((r) => r.stage === 'searching');
   const list = [...owner.keys()].join(', ');
   return (

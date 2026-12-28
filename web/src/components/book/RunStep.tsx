@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { RUN_EXTENSION_VERSION, type RunStatus } from '../../../../shared/run-windows';
 import type { IdPlan } from '../../lib/booking';
-import type { FamilyRun, RunStage } from '../../lib/family-run';
+import { ownName, type Got, type RunStage } from '../../lib/family-run';
 import type { SeatPrefs } from '../../lib/seat-prefs';
+import type { FamilyRun } from '../../lib/use-family-run';
 import { useUi } from '../../lib/ui';
 import { Icon } from '../Icon';
 import { CoachMap } from './CoachMap';
@@ -18,28 +21,44 @@ interface Props {
   legs: string[];
   prefs: SeatPrefs;
   portalUrl: string;
+  /** When a Run set now would start, as text. Empty when tickets are on sale. */
+  startsAt: string;
+  /** The small window that stays above the railway windows. */
+  floating: Window | null;
   onTitle: (title: string) => void;
   onCoach: (index: number, coach: string) => void;
   onName: (index: number, name: string) => void;
   onRules: () => void;
   onCopy: (plan: IdPlan) => void;
   onShare: (plan: IdPlan) => void;
+  onLink: (index: number) => void;
+  onAgain: (index: number) => void;
+  onStop: () => void;
 }
 
 const ORDER: RunStage[] = ['ready', 'armed', 'searching', 'held', 'paid'];
+/** Statuses where the window's own words tell the person what to do or what is happening. */
+const WITH_MESSAGE: RunStatus[] = ['running', 'paused', 'user', 'failed'];
 
-export function RunStep({ plans, names, run, coach, coaches, legs, title, prefs, portalUrl, onTitle, onCoach, onName, onRules, onCopy, onShare }: Props) {
-  const { T, go } = useUi();
+export function RunStep({ plans, names, run, coach, coaches, legs, title, prefs, portalUrl, startsAt, floating, onTitle, onCoach, onName, onRules, onCopy, onShare, onLink, onAgain, onStop }: Props) {
+  const { lang, T, go, online } = useUi();
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   // The ID whose seats are being typed in by hand
   const [byHand, setByHand] = useState<number | null>(null);
-  const stage: Record<RunStage, string> = {
+  const status: Record<RunStatus, string> = {
+    unlinked: T('Window যুক্ত নেই', 'Window not linked'),
+    offline: T('Window বন্ধ', 'Window closed'),
     ready: T('প্রস্তুত', 'Ready'),
-    armed: T('সময়ের অপেক্ষায়', 'Waiting for the time'),
-    searching: T('সিট খুঁজছে', 'Searching'),
+    user: T('আপনার কাজ বাকি', 'Needs you'),
+    sending: T('পাঠানো হচ্ছে', 'Sending'),
+    waiting: T(`${startsAt}-এ শুরু হবে`, `Starts at ${startsAt}`),
+    missed: T('Window সাড়া দেয়নি', 'The window did not answer'),
+    running: T('সিট খুঁজছে', 'Searching'),
+    paused: T('বিরতিতে', 'Paused'),
     held: T('সিট ধরা হয়েছে', 'Seats held'),
-    paid: T('টিকিট হয়েছে', 'Ticket bought'),
-    none: T('সিট মেলেনি', 'No seats'),
+    stopped: T('থামানো হয়েছে', 'Stopped'),
+    failed: T('থেমে গেছে', 'Ended'),
+    other: T('অন্য কাজে ব্যস্ত', 'Busy with something else'),
   };
   const checklist: Array<[string, string]> = [
     ['login', T('প্রতিটি window-তে সদস্য নিজে login করেছেন', 'Each member has signed in to their own window')],
@@ -48,11 +67,30 @@ export function RunStep({ plans, names, run, coach, coaches, legs, title, prefs,
   ];
   const comfort = { strict: 'Strict', balanced: 'Balanced', flexible: 'Flexible' }[prefs.comfort];
   const waves = Math.max(...plans.map((p) => p.round)) + 1;
+  const place = (got: Got) => [got.coach && T(`বগি ${got.coach}`, `coach ${got.coach}`), got.seats.length && T(`সিট ${got.seats.join(', ')}`, `seats ${got.seats.join(', ')}`)].filter(Boolean).join(', ');
+
+  const heading = (i: number) => (run.runs[i].stage === 'paid' ? T('টিকিট হয়েছে', 'Ticket bought') : status[run.runs[i].status]);
+  const detail = (i: number) => {
+    const at = run.runs[i];
+    const part = legs.length > 1 && at.stage !== 'paid' ? `${legs[at.leg]}: ` : '';
+    if (at.stage === 'paid') return at.legs.map(place).filter(Boolean).join('; ');
+    if (at.stage === 'held') return `${part}${place(at.legs[at.leg])}. ${T('এখন ওই window-তে OTP আর payment দিন', 'Now do the OTP and payment in that window')}`;
+    if (WITH_MESSAGE.includes(at.status) && at.message) return at.message;
+    if (at.want < plans[i].seats) return `${part}${place(at.legs[at.leg])}. ${T(`বাকি ${at.want} সিট`, `${at.want} seats left`)}`;
+    const first = plans[i].coach || coach;
+    return `${part}${first ? T(`আগে বগি ${first}`, `coach ${first} first`) : T('যেকোনো বগি', 'any coach')}`;
+  };
+
+  // One picture for each coach where the family has seats
+  const leg = Math.min(...run.runs.map((r) => r.leg));
+  const taken = [...new Set(run.runs.flatMap((r) => r.legs[leg].coach.split('/')).filter(Boolean))];
 
   return (
     <>
       <section className="card">
-        <CoachMap coach={coach} runs={run.ids} />
+        {(taken.length ? taken : [coach]).map((code) => (
+          <CoachMap key={code} coach={code} leg={leg} runs={run.runs} />
+        ))}
         <div className="rule-l">
           <span className="gr">
             <b>{T('সিটের নিয়ম', 'Seat rules')}</b>
@@ -70,11 +108,16 @@ export function RunStep({ plans, names, run, coach, coaches, legs, title, prefs,
       <div className="row sb ids-h">
         <h2>{T(`${plans.length}টি ID একসাথে`, `${plans.length} ${plans.length === 1 ? 'ID' : 'IDs together'}`)}</h2>
         {waves > 1 && <span className="mu sm">{T(`একবারে 4টি, তাই ${waves} দফায়`, `Four at a time, so ${waves} rounds`)}</span>}
-        <input id="trip-name" className="idc-n" value={title} maxLength={60} placeholder={T('Trip-এর নাম', 'Trip name')} aria-label={T('Trip-এর নাম', 'Trip name')} onChange={(e) => onTitle(e.target.value)} />
+        {/* The name belongs to the saved plan, so it is asked before the first Run */}
+        {!run.saved && (
+          <input id="trip-name" className="idc-n" value={title} maxLength={60} placeholder={T('Trip-এর নাম', 'Trip name')} aria-label={T('Trip-এর নাম', 'Trip name')} onChange={(e) => onTitle(e.target.value)} />
+        )}
       </div>
+      {!online && <p className="note">{T('Internet আর login ছাড়া Run চলে না। Link পাঠানো আর হাতে লেখা চলবে।', 'A Run needs the internet and a signed-in account. Links and typing seats in still work.')}</p>}
+      {online && !run.reached && <p className="note">{T('Server-এ পৌঁছানো যাচ্ছে না, তাই অবস্থা পুরোনো হতে পারে।', 'The server is not answering, so this may be out of date.')}</p>}
       <div className="ids">
         {plans.map((plan, i) => {
-          const at = run.ids[i];
+          const at = run.runs[i];
           const step = ORDER.indexOf(at.stage);
           return (
             <article key={plan.index} className={`idc p${i % 4} ${at.stage}`}>
@@ -84,28 +127,37 @@ export function RunStep({ plans, names, run, coach, coaches, legs, title, prefs,
                   <input
                     id={`id-name-${i}`}
                     className="idc-n"
-                    value={names[i] ?? ''}
+                    value={names[i] ?? ownName(run.slots[i])}
                     maxLength={40}
                     placeholder={T(`ID ${i + 1}, কার?`, `ID ${i + 1}, whose?`)}
                     aria-label={T(`ID ${i + 1} কার`, `Owner of ID ${i + 1}`)}
                     onChange={(e) => onName(i, e.target.value)}
+                    onBlur={() => names[i]?.trim() && run.changeId(i, { assigneeName: names[i].trim() })}
                   />
                   <p className="idc-t">
-                    <b role="status">{stage[at.stage]}</b>{' '}
-                    <span className="mu sm">
-                      {at.seats.length > 0
-                        ? T(`বগি ${at.coach}, সিট ${at.seats.join(', ')}`, `Coach ${at.coach}, seats ${at.seats.join(', ')}`)
-                        : legs.length > 1
-                          ? legs.join(T(', তারপর ', ', then '))
-                          : T(`আগে বগি ${plan.coach || coach}`, `Coach ${plan.coach || coach} first`)}
-                    </span>
+                    <b role="status">{heading(i)}</b> <span className="mu sm">{detail(i)}</span>
                   </p>
                 </div>
+                {online && at.stage === 'ready' && !['unlinked', 'other'].includes(at.status) && (
+                  <button type="button" className="ib" onClick={() => void run.unlink(i).catch(() => {})} aria-label={T(`ID ${i + 1}-এর window বিচ্ছিন্ন করুন`, `Disconnect the window of ID ${i + 1}`)} title={T('Window বিচ্ছিন্ন করুন', 'Disconnect the window')}>
+                    <Icon name="x" size={18} />
+                  </button>
+                )}
               </div>
-              {at.stage === 'held' ? (
-                <button type="button" className="b1" onClick={() => run.markPaid(i)}>
-                  <Icon name="check" size={18} /> {T('Payment হয়েছে', 'Paid')}
+              {online && at.stage === 'ready' && at.status === 'unlinked' && byHand !== i && (
+                <button type="button" className="b2" onClick={() => onLink(i)}>
+                  <Icon name="puzzle" size={18} /> {T('Railway window যুক্ত করুন', 'Link the railway window')}
                 </button>
+              )}
+              {at.stage === 'held' ? (
+                <div className="row">
+                  <button type="button" className="b1 gr" onClick={() => void run.paid(i)}>
+                    <Icon name="check" size={18} /> {T('Payment হয়েছে', 'Paid')}
+                  </button>
+                  <button type="button" className="ib" onClick={() => onAgain(i)} aria-label={T(`ID ${i + 1}-তে আবার খুঁজুন`, `Search again with ID ${i + 1}`)} title={T('আবার খুঁজুন', 'Search again')}>
+                    <Icon name="refresh" size={18} />
+                  </button>
+                </div>
               ) : at.stage === 'paid' ? (
                 <span className="stamp">{T('টিকিট হয়েছে', 'Bought')}</span>
               ) : byHand === i ? (
@@ -114,7 +166,7 @@ export function RunStep({ plans, names, run, coach, coaches, legs, title, prefs,
                   coach={plan.coach || coach}
                   onCancel={() => setByHand(null)}
                   onSave={(c, seats) => {
-                    run.setBought(i, c, seats);
+                    void run.buy(i, { coach: c, seats });
                     setByHand(null);
                   }}
                 />
@@ -162,6 +214,14 @@ export function RunStep({ plans, names, run, coach, coaches, legs, title, prefs,
             </label>
           ))}
         </div>
+        {online && run.runs.some((r) => r.status === 'unlinked' && r.stage === 'ready') && (
+          <p className="sm">
+            {T(
+              `প্রতিটি ID-র জন্য আলাদা Chrome profile-এ extension ${RUN_EXTENSION_VERSION} বা নতুন লাগবে। Window যুক্ত করা একবারই।`,
+              `Each ID needs its own Chrome profile with extension ${RUN_EXTENSION_VERSION} or newer. A window is linked only once.`,
+            )}
+          </p>
+        )}
         <p className="mu sm">
           {T(
             'Login, OTP, CAPTCHA, যাত্রীর তথ্য আর payment সবসময় আপনি নিজে করবেন। শুধু পরিবারের নিজের ID, তাঁদের সম্মতিতে। সিট পাওয়ার নিশ্চয়তা নেই, আর এক PC থেকে কয়েকটি ID চালালে পোর্টাল আটকাতে পারে।',
@@ -169,8 +229,37 @@ export function RunStep({ plans, names, run, coach, coaches, legs, title, prefs,
           )}
         </p>
       </section>
+      {floating && (
+        <Floating to={floating}>
+          <div className="rr run-float" lang={lang}>
+            <ul className="lids">
+              {plans.map((plan, i) => (
+                <li key={plan.index}>
+                  <div className="gr">
+                    <b>
+                      {names[i] || ownName(run.slots[i]) || `ID ${i + 1}`}: {heading(i)}
+                    </b>
+                    <div className="mu sm run-msg">{detail(i)}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="b2" disabled={!run.runs.some((r) => r.stage === 'searching' || r.stage === 'armed')} onClick={onStop}>
+              <Icon name="stop" size={18} /> {T('সব থামান', 'Stop all')}
+            </button>
+          </div>
+        </Floating>
+      )}
     </>
   );
+}
+
+/** Draws into the small window, which has the same colours and theme as the page. */
+function Floating({ to, children }: { to: Window; children: React.ReactNode }) {
+  useEffect(() => {
+    to.document.documentElement.dataset.look = document.documentElement.dataset.look;
+  }, [to]);
+  return createPortal(children, to.document.body);
 }
 
 /** How far one ID is, drawn around its number of seats. It turns while the search runs. */

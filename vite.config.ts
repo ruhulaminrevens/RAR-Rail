@@ -70,6 +70,12 @@ export default defineConfig({
     outDir: 'dist/client',
     emptyOutDir: true,
     target: 'es2022',
+    rollupOptions: {
+      output: {
+        // Names of their own, so that the big map code stays out of the offline copy and React is kept over updates
+        manualChunks: (id) => (/node_modules\/maplibre-gl/.test(id) ? 'maplibre' : /node_modules\/(react|react-dom|scheduler)\//.test(id) ? 'react' : undefined),
+      },
+    },
   },
   server: {
     port: 5173,

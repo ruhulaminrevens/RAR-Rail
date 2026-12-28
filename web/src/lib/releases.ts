@@ -1,18 +1,22 @@
 /** What changed, newest first. The first entry belongs to the version in package.json. */
 export const RELEASES: ReadonlyArray<{ version: string; bn: string[]; en: string[] }> = [
   {
-    version: '1.5.0',
+    version: '2.0.0',
     bn: [
-      'লাইভ ট্রেন page নতুন: আসল map-এ সব ট্রেন সময়সূচি ধরে চলে',
-      'পরের স্টেশনের countdown, আর “ট্রেনের সাথে চলুন”',
-      'Slider টেনে বা চালিয়ে দিনের যেকোনো সময়ের ট্রেন দেখা যায়',
-      '3D-তে ট্রেন চলে, কেউ location না পাঠালেও',
+      'পুরো app নতুন: এক পথে বুকিং, ট্রেন থেকে Run, Run থেকে টিকিট',
+      'এক Run button-এ পরিবারের সব ID একসাথে সিট খোঁজে, কোন ID কী পেল app-এই দেখা যায়',
+      'Run সিট ধরলে notification',
+      'লাইভ ট্রেন: আসল map-এ সব ট্রেন চলে, পরের স্টেশনের countdown আর 3D',
+      'তিনটা রঙ: গোলাপি, আকাশ, স্লেট। সেটিংস থেকে বদলানো যায়',
+      'সব feature এক menu-তে, খুঁজেও পাওয়া যায়',
     ],
     en: [
-      'A new Live trains page: every train moves on a real map by the timetable',
-      'A countdown to the next stop, and Ride along',
-      'Drag or play the slider to see the trains of any time of the day',
-      'The 3D train moves, also when nobody shares a location',
+      'The whole app is new: one path from the train to the Run to the tickets',
+      'One Run button searches with all family IDs together, and the app shows what each one got',
+      'A notification when a Run holds seats',
+      'Live trains: every train moves on a real map, with a countdown to the next stop and 3D',
+      'Three colour looks in Settings: Rose, Sky and Slate',
+      'All features in one menu that can be searched',
     ],
   },
   {
