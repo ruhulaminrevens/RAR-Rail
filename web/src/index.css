@@ -1515,3 +1515,33 @@ body {
     grid-column: 1 / -1;
   }
 }
+
+/* Group size: minus, the number itself, plus */
+.stepper {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) 48px;
+  gap: 8px;
+}
+.stepper .ib {
+  width: 48px;
+  height: 48px;
+}
+.f .stepper input {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 700;
+  appearance: textfield;
+}
+.stepper input::-webkit-inner-spin-button {
+  display: none;
+}
+.sizes {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.sizes .chip {
+  justify-content: center;
+  text-align: center;
+  padding-inline: 0;
+}

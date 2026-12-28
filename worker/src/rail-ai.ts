@@ -6,7 +6,7 @@ import type { Env } from './env';
 const DEFAULT_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const MODEL_TIMEOUT_MS = 20_000;
 
-const APP_GUIDE = `Pages in the app: স্নাইপার (Sniper: countdown to ticket opening, train search, save an alert), ব্রেক জার্নি (Split journey: two tickets through a hub station when direct seats are gone), সিট সহকারী (Seat assistant: seat preferences and the two browser extensions), বোর্ড ও বগি (Station board, coach position on the platform, family check-in), গ্রুপ বুকিং (Group of 5-16 seats split over several IDs), টিকিট ভল্ট (Ticket vault, stored only on the phone), সেটিংস (Settings: Telegram and phone notifications).
+const APP_GUIDE = `Pages in the app: স্নাইপার (Sniper: countdown to ticket opening, train search, save an alert), ব্রেক জার্নি (Split journey: two tickets through a hub station when direct seats are gone), সিট সহকারী (Seat assistant: seat preferences and the two browser extensions), বোর্ড ও বগি (Station board, coach position on the platform, family check-in), গ্রুপ বুকিং (any group size up to 60 seats, split over several IDs), টিকিট ভল্ট (Ticket vault, stored only on the phone), সেটিংস (Settings: Telegram and phone notifications).
 Rules: one ID can buy at most 4 tickets per journey. Tickets are bought only on the official portal eticket.railway.gov.bd by the user; login, OTP, CAPTCHA and payment are always done by the user. Running status by SMS: send "TR <train number>" to 16318.`;
 
 function systemPrompt(facts: string, lang: 'bn' | 'en'): string {

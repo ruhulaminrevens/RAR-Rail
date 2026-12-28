@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { addDaysToIsoDate, buildOfficialPortalUrl, getDhakaTodayIso } from '../../../shared/booking-window';
 import { STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shared/br-data';
-import { buildDefaultGroupSlots, isValidTrainRoute } from '../../../shared/planner';
+import { buildDefaultGroupSlots, isValidTrainRoute, MAX_GROUP_SEATS, splitGroupSeats } from '../../../shared/planner';
 import type { GroupBookingPlan, GroupBookingSlot, SeatClassCode } from '../../../shared/types';
 import { Inp, Sel } from '../components/fields';
 import { Icon } from '../components/Icon';
@@ -32,7 +32,7 @@ export function GroupBookingPage() {
   const [toId, setToId] = useState('santahar');
   const [journeyDate, setJourneyDate] = useState(() => addDaysToIsoDate(getDhakaTodayIso(), 7));
   const [classCode, setClassCode] = useState<SeatClassCode>('SNIGDHA');
-  const [totalSeats, setTotalSeats] = useState(8);
+  const [totalSeats, setTotalSeats] = useState(5);
   const [targetCoach, setTargetCoach] = useState(() => pickCoach(train, 'CHA', 'SNIGDHA'));
 
   function store(next: GroupBookingPlan[]) {
@@ -140,8 +140,8 @@ export function GroupBookingPage() {
         <h1>{T('ফ্যামিলি গ্রুপ বুকিং', 'Family group booking')}</h1>
         <p className="mu">
           {T(
-            'এক ID-তে সর্বোচ্চ 4 সিট। তাই 5–16 জনের পরিবার 2–4টি ID-তে ভাগ হয়ে একই বগি টার্গেট করে।',
-            'One ID can buy 4 seats at most, so a family of 5–16 splits over 2–4 IDs and aims for the same coach.',
+            'এক ID-তে সর্বোচ্চ 4 সিট। তাই বড় পরিবার কয়েকটি ID-তে ভাগ হয়ে একই বগি টার্গেট করে।',
+            'One ID can buy 4 seats at most, so a bigger family splits over several IDs and aims for the same coach.',
           )}
         </p>
       </div>
@@ -157,10 +157,7 @@ export function GroupBookingPage() {
             placeholder={T('ঈদ ফ্যামিলি ট্রিপ', 'Eid family trip')}
           />
           <Sel label={T('ট্রেন', 'Train')} value={trainNumber} options={trainOptions(lang)} onChange={changeTrain} />
-          <label className="f">
-            <span>{T(`মোট সিট: ${totalSeats}`, `Total seats: ${totalSeats}`)}</span>
-            <input type="range" min={1} max={16} value={totalSeats} style={{ padding: 0 }} onChange={(e) => setTotalSeats(Number(e.target.value))} />
-          </label>
+          <SeatCount value={totalSeats} onChange={setTotalSeats} />
           <div className="g2">
             <Sel label={T('যাত্রা শুরু', 'From')} value={fromId} options={stopOptions(train, lang)} onChange={setFromId} />
             <Sel label={T('গন্তব্য', 'To')} value={toId} options={stopOptions(train, lang)} onChange={setToId} />
@@ -204,6 +201,70 @@ export function GroupBookingPage() {
         </div>
       </div>
     </>
+  );
+}
+
+const QUICK_SIZES = [5, 6, 7, 8, 10, 14, 18];
+
+/** Any group size: step by one, type it, or tap a common size. Shows the split over IDs right away. */
+function SeatCount({ value, onChange }: { value: number; onChange: (seats: number) => void }) {
+  const { T } = useUi();
+  // What is being typed; it may be empty for a moment
+  const [draft, setDraft] = useState<string | null>(null);
+  const clamp = (n: number) => Math.max(1, Math.min(MAX_GROUP_SEATS, n));
+  const split = splitGroupSeats(value);
+
+  function set(seats: number) {
+    setDraft(null);
+    onChange(clamp(seats));
+  }
+
+  return (
+    <div className="f">
+      <span id="group-seats">{T('মোট কত সিট লাগবে', 'How many seats in total')}</span>
+      <div className="stepper">
+        <button type="button" className="ib" onClick={() => set(value - 1)} disabled={value <= 1} aria-label={T('একটি কমান', 'One fewer')}>
+          <Icon name="minus" />
+        </button>
+        <input
+          aria-labelledby="group-seats"
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={MAX_GROUP_SEATS}
+          value={draft ?? value}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            const typed = Math.floor(Number(e.target.value));
+            if (typed >= 1) onChange(clamp(typed));
+          }}
+          onBlur={() => setDraft(null)}
+        />
+        <button
+          type="button"
+          className="ib"
+          onClick={() => set(value + 1)}
+          disabled={value >= MAX_GROUP_SEATS}
+          aria-label={T('একটি বাড়ান', 'One more')}
+        >
+          <Icon name="plus" />
+        </button>
+      </div>
+      <div className="sizes">
+        {QUICK_SIZES.map((n) => (
+          <button key={n} type="button" className={n === value ? 'chip on' : 'chip'} aria-pressed={n === value} onClick={() => set(n)}>
+            {n}
+          </button>
+        ))}
+      </div>
+      <div className="note g" role="status">
+        <Icon name="users" />
+        <div>
+          <b>{T(`${split.length}টি ID লাগবে`, `${split.length} ${split.length === 1 ? 'ID' : 'IDs'} needed`)}</b>
+          <div>{split.join(' + ')}</div>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -379,7 +440,7 @@ function SlotCard({
             <Icon name="external" /> {T('পোর্টাল', 'Portal')}
           </a>
           <button type="button" className="b2" onClick={onSeatAssistant}>
-            <Icon name="seat" /> {T('সিট সহকারী', 'Seats')}
+            <Icon name="seat" /> {T('সিট', 'Seats')}
           </button>
         </div>
       )}

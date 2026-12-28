@@ -64,6 +64,7 @@ const PATHS = {
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   x: <path d="M6 6l12 12M18 6L6 18" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
   alert: <path d="M12 4L2.5 20h19zM12 10v4M12 17v.01" />,
   info: (
     <>

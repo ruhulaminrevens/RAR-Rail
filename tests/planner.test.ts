@@ -4,8 +4,10 @@ import {
   buildDefaultGroupSlots,
   calculateTicketNeed,
   isValidTrainRoute,
+  MAX_GROUP_SEATS,
   planSplitJourney,
   resolveOriginDateForBoarding,
+  splitGroupSeats,
 } from '../shared/planner';
 import type { SeatObservation } from '../shared/types';
 
@@ -124,7 +126,19 @@ describe('Smart Split-Journey Matrix Engine', () => {
     const slots8 = buildDefaultGroupSlots(8, 'CHA');
     expect(slots8.map((s) => s.seatCount)).toEqual([4, 4]);
     const slots10 = buildDefaultGroupSlots(10, 'CHA');
-    expect(slots10.map((s) => s.seatCount)).toEqual([4, 4, 2]);
+    expect(slots10.map((s) => s.seatCount)).toEqual([4, 3, 3]);
+  });
+
+  it('shares any group size evenly, over as few IDs as possible', () => {
+    const sizes = [1, 5, 6, 7, 14, 18].map((seats) => splitGroupSeats(seats).join('+'));
+    expect(sizes).toEqual(['1', '3+2', '3+3', '4+3', '4+4+3+3', '4+4+4+3+3']);
+    for (let seats = 1; seats <= MAX_GROUP_SEATS; seats++) {
+      const slots = splitGroupSeats(seats);
+      expect(slots.reduce((a, b) => a + b)).toBe(seats);
+      expect(slots).toHaveLength(Math.ceil(seats / 4));
+      expect(Math.max(...slots)).toBeLessThanOrEqual(4);
+    }
+    expect(splitGroupSeats(999)).toHaveLength(15);
   });
 });
 
