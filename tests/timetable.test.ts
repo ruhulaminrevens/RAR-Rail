@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findTrainsBetween, namesOfStation, namesOfStops, STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../shared/br-data';
+import { findTrainsBetween, namesOfStation, namesOfStops, quoteFare, STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../shared/br-data';
 import { extractStationsInOrder, extractTrainFromQuery } from '../shared/nl-query';
 import { searchOptions } from '../shared/search';
 
@@ -16,7 +16,7 @@ const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.sl
 
 describe('Timetable', () => {
   it('has every portal train, each stop later and farther than the one before', () => {
-    expect(TRAINS.length).toBeGreaterThanOrEqual(137);
+    expect(TRAINS.length).toBeGreaterThanOrEqual(148);
     for (const train of TRAINS) {
       let last = -1;
       let km = -1;
@@ -50,6 +50,22 @@ describe('Timetable', () => {
   });
 });
 
+describe('Portal classes and fares', () => {
+  it('gives each train the classes and fares the portal sells on it', () => {
+    expect(TRAIN_BY_NUMBER['749'].classes).toEqual(['F_SEAT', 'F_CHAIR', 'S_CHAIR', 'SHOVAN']);
+    expect(TRAIN_BY_NUMBER['777'].classes).not.toContain('SNIGDHA');
+    // The same route costs more on a non-stop train
+    expect(quoteFare(TRAIN_BY_NUMBER['722'], 'dhaka', 'coxs_bazar', 'S_CHAIR')).toEqual({ amount: 685, official: true });
+    expect(quoteFare(TRAIN_BY_NUMBER['816'], 'dhaka', 'coxs_bazar', 'S_CHAIR')).toEqual({ amount: 754, official: true });
+  });
+
+  it('has the Rajbari, Bhatiapara and Goalanda commuters', () => {
+    expect(findTrainsBetween('kushtia', 'goalanda_ghat').map((t) => t.number)).toEqual(['139']);
+    expect(findTrainsBetween('kalukhali', 'bhatiapara_ghat').map((t) => t.number)).toEqual(['103']);
+    expect(findTrainsBetween('rajbari', 'bhanga').map((t) => t.number)).toEqual(expect.arrayContaining(['101', '105']));
+  });
+});
+
 describe('Station and train search', () => {
   const first = (query: string) => searchOptions(stationList, query)[0]?.value;
   it.each([
@@ -71,6 +87,9 @@ describe('Station and train search', () => {
     ['হিলি', 'hili'],
     ['পাবনা', 'pabna'],
     ['tongi', 'tongi'],
+    ['গোয়ালন্দ ঘাট', 'goalanda_ghat'],
+    ['kushtia', 'kushtia'],
+    ['vatiapara', 'bhatiapara_ghat'],
   ])('finds %s', (query, id) => expect(first(query)).toBe(id));
 
   it('finds every station by its own English and Bangla name', () => {

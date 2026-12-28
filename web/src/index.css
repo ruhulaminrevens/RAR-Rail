@@ -2072,3 +2072,10 @@ ol.how .bt {
     min-height: 36px;
   }
 }
+/* Four classes stay on one line instead of leaving one alone below */
+.fares:has(> :nth-child(4):last-child) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.fares:has(> :nth-child(4):last-child) .fare {
+  padding-inline: 2px;
+}

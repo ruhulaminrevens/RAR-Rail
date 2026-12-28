@@ -1,8 +1,9 @@
+import { PORTAL_FARES } from './fares';
 import { searchOptions } from './search';
 import { MORE_STATIONS, TIMETABLE } from './timetable';
 import type { CoachPosition, RailwayZone, SeatClassCode, Station, TrainDefinition, TrainStop } from './types';
 
-export const DATASET_REVISION = '2026.12-portal-v5';
+export const DATASET_REVISION = '2026.12-portal-v6';
 
 export const SEAT_CLASS_LABELS: Record<SeatClassCode, { en: string; bn: string }> = {
   AC_B: { en: 'AC Berth', bn: 'এসি বার্থ' },
@@ -10,6 +11,7 @@ export const SEAT_CLASS_LABELS: Record<SeatClassCode, { en: string; bn: string }
   SNIGDHA: { en: 'Snigdha (AC Chair)', bn: 'স্নিগ্ধা (এসি চেয়ার)' },
   F_BERTH: { en: 'First Berth', bn: 'ফার্স্ট বার্থ' },
   F_SEAT: { en: 'First Seat', bn: 'ফার্স্ট সিট' },
+  F_CHAIR: { en: 'First Chair', bn: 'ফার্স্ট চেয়ার' },
   S_CHAIR: { en: 'Shovan Chair', bn: 'শোভন চেয়ার' },
   SHOVAN: { en: 'Shovan', bn: 'শোভন' },
   SHULOV: { en: 'Shulov', bn: 'সুলভ' },
@@ -163,6 +165,7 @@ const INDICATIVE_RATES: Record<SeatClassCode, number> = {
   SNIGDHA: 2.35,
   F_BERTH: 2.5,
   F_SEAT: 1.7,
+  F_CHAIR: 1.7,
   S_CHAIR: 1.22,
   SHOVAN: 1.0,
   SHULOV: 0.72,
@@ -178,6 +181,7 @@ const BRIDGE_FACTOR: Record<SeatClassCode, number> = {
   SNIGDHA: 909 / 280 / 2.35,
   F_BERTH: 1.4,
   F_SEAT: 1.4,
+  F_CHAIR: 1.4,
   S_CHAIR: 475 / 280 / 1.22,
   SHOVAN: 1.4,
   SHULOV: 1.4,
@@ -186,7 +190,7 @@ const DHAKA_SIDE = new Set(['dhaka', 'biman_bandar', 'joydebpur', 'tangail', 'ib
 
 /**
  * numbers | English | Bangla | zone | classes | rake | break stations to try first
- * Rows without a rake were added from the portal's train list, which shows no classes: theirs are the usual ones.
+ * The classes here only count for trains the portal sold no ticket for on the days it was read; see fares.ts.
  */
 const TRAIN_INFO = `
 705,706|Ekota Express|একতা এক্সপ্রেস|west|AC_B,AC_S,SNIGDHA,S_CHAIR|PT INKA (Indonesian Broad Gauge)|tangail,ullapara,natore,santahar,joypurhat,parbatipur
@@ -231,12 +235,15 @@ const TRAIN_INFO = `
 813|Cox's Bazar Express|কক্সবাজার এক্সপ্রেস|east|AC_S,SNIGDHA,S_CHAIR|Korean Modern Intercity|biman_bandar,chattogram
 815|Parjatak Express|পর্যটক এক্সপ্রেস|east|AC_B,SNIGDHA,S_CHAIR|Korean Modern Day Intercity|biman_bandar,chattogram
 41,42|Kanchan Commuter|কাঞ্চন কমিউটার|west|SHOVAN||
-57,58,77,78|Rajshahi Commuter|রাজশাহী কমিউটার|west|S_CHAIR,SHOVAN||
+57,58,77,78|Rajshahi Commuter|রাজশাহী কমিউটার|west|F_SEAT,S_CHAIR,SHOVAN||
 61,62|Lalmoni Commuter|লালমনি কমিউটার|west|SHOVAN||
 65,66|Burimari Commuter|বুড়িমারী কমিউটার|west|SHOVAN||
 110|Chapainawabganj Shuttle|চাঁপাইনবাবগঞ্জ শাটল|west|SHOVAN||
 125,126|Punarbhaba Commuter|পুনর্ভবা কমিউটার|west|SHOVAN||
 127,128|Mallika Commuter|মল্লিকা কমিউটার|west|SHOVAN||
+101,102,105,106|Rajbari Commuter|রাজবাড়ী কমিউটার|west|SHOVAN||
+103,104|Bhatiapara Commuter|ভাটিয়াপাড়া কমিউটার|west|SHOVAN||
+137,138,139,140,141|Goalanda Commuter|গোয়ালন্দ কমিউটার|west|SHOVAN||
 135,136|Ovijatri Commuter|অভিযাত্রী কমিউটার|west|SHOVAN||
 713,714|Korotoa Express|করতোয়া এক্সপ্রেস|west|S_CHAIR,SNIGDHA||
 717,718|Jayentika Express|জয়ন্তিকা এক্সপ্রেস|east|AC_S,SNIGDHA,S_CHAIR||
@@ -288,6 +295,19 @@ function readStops(cell: string): TrainStop[] {
   });
 }
 
+/** Train number to route to class to fare, as read from the portal. */
+const FARES_BY_TRAIN = new Map<string, Record<string, Partial<Record<SeatClassCode, number>>>>();
+for (const [route, numbers, fareCell] of rows(PORTAL_FARES)) {
+  const fares = Object.fromEntries(list(fareCell).map((f) => [f.split(' ')[0], Number(f.split(' ')[1])]));
+  for (const number of list(numbers)) FARES_BY_TRAIN.set(number, { ...FARES_BY_TRAIN.get(number), [route]: fares });
+}
+
+/** Every class the portal sold on this train, in the usual order; undefined when it sold none. */
+function classesOnPortal(number: string): SeatClassCode[] | undefined {
+  const sold = Object.values(FARES_BY_TRAIN.get(number) ?? {}).flatMap(Object.keys);
+  return sold.length ? (Object.keys(SEAT_CLASS_LABELS) as SeatClassCode[]).filter((c) => sold.includes(c)) : undefined;
+}
+
 function readTrains(): TrainDefinition[] {
   const infoOf = new Map(rows(TRAIN_INFO).flatMap((info) => list(info[0]).map((number) => [number, info] as const)));
   const trains = rows(TIMETABLE).map(([number, offDay, stopsCell]): TrainDefinition => {
@@ -295,7 +315,7 @@ function readTrains(): TrainDefinition[] {
     if (!info) throw new Error(`No details for train ${number}`);
     const [, nameEn, nameBn, zoneCell, classCell, rake, hubs] = info;
     const zone = zoneCell as RailwayZone;
-    const classes = list(classCell) as SeatClassCode[];
+    const classes = classesOnPortal(number) ?? (list(classCell) as SeatClassCode[]);
     const stops = readStops(stopsCell);
     const between = stops.slice(1, -1).map((s) => s.stationId);
     const commuter = Number(number) < 700;
@@ -311,7 +331,7 @@ function readTrains(): TrainDefinition[] {
       priorityHubIds: hubs ? list(hubs).filter((id) => between.includes(id)) : between.filter((id) => STATION_BY_ID[id].isMajorHub).slice(0, 6),
       stops,
       // The order of a commuter train's coaches is not known, so none is shown
-      coaches: commuter ? [] : rake ? standard : standard.filter((c) => !(c.classCode in SEAT_CLASS_LABELS) || classes.includes(c.classCode as SeatClassCode)),
+      coaches: commuter ? [] : standard.filter((c) => !(c.classCode in SEAT_CLASS_LABELS) || classes.includes(c.classCode as SeatClassCode)),
       indicativeBasePerKm: INDICATIVE_RATES,
     };
   });
@@ -348,11 +368,9 @@ export function findTrainsBetween(fromStationId: string, toStationId: string): T
   });
 }
 
-/** Fares read from the official portal. Everything else in the app is an estimate and is shown with "~". */
+/** Portal fares that are the same on every train of a route. A fare that is neither here nor in fares.ts is an estimate and is shown with "~". */
 const OFFICIAL_FARES: Record<string, Partial<Record<SeatClassCode, number>>> = {
   'dhaka>santahar': { S_CHAIR: 475, SNIGDHA: 909, AC_S: 1087 },
-  'dhaka>coxs_bazar': { S_CHAIR: 754, SNIGDHA: 1443, AC_S: 1728, AC_B: 2644 },
-  'coxs_bazar>dhaka': { S_CHAIR: 754, SNIGDHA: 1443, AC_S: 1728, AC_B: 2644 },
 };
 
 export function quoteFare(
@@ -361,7 +379,8 @@ export function quoteFare(
   toStationId: string,
   classCode: SeatClassCode,
 ): { amount: number; official: boolean } | null {
-  const official = OFFICIAL_FARES[`${fromStationId}>${toStationId}`]?.[classCode];
+  const route = `${fromStationId}>${toStationId}`;
+  const official = FARES_BY_TRAIN.get(train.number)?.[route]?.[classCode] ?? OFFICIAL_FARES[route]?.[classCode];
   if (official) return { amount: official, official: true };
   const from = train.stops.find((s) => s.stationId === fromStationId);
   const to = train.stops.find((s) => s.stationId === toStationId);
