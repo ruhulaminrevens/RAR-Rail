@@ -4,6 +4,7 @@ import { DATASET_REVISION } from '../../../shared/br-data';
 import type { BillingConfig, PaymentMethod, PaymentRequest, PublicUser } from '../../../shared/types';
 import { AppDataCard } from '../components/AppDataCard';
 import { Avatar } from '../components/Avatar';
+import { ExtensionCard } from '../components/ExtensionCard';
 import { CardHead } from '../components/CardHead';
 import { Inp, Seg, Sel } from '../components/fields';
 import { Icon, type IconName } from '../components/Icon';
@@ -50,6 +51,7 @@ export function SettingsPage(props: SettingsPageProps) {
     ['set-alerts', 'bell', T('এলার্ট', 'Alerts')],
     ...(signedIn ? [['set-security', 'shield', 'Security'] as [string, IconName, string]] : []),
     ['set-app', 'download', T('App ও data', 'App and data')],
+    ['set-extension', 'puzzle', 'Extension'],
     ['set-account', 'users', T('অ্যাকাউন্ট', 'Account')],
   ];
 
@@ -153,6 +155,10 @@ export function SettingsPage(props: SettingsPageProps) {
             )}
           </section>
         </div>
+      </div>
+
+      <div id="set-extension">
+        <ExtensionCard />
       </div>
     </>
   );

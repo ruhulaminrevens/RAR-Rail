@@ -97,7 +97,10 @@ export function stopOptions(train: TrainDefinition | undefined, lang: Lang, keep
 }
 
 export const classOptions = (lang: Lang, codes = Object.keys(SEAT_CLASS_LABELS) as SeatClassCode[]): Option[] =>
-  codes.map((code) => ({ value: code, label: `${code} · ${SEAT_CLASS_LABELS[code][lang]}` }));
+  codes.map((code) => ({ value: code, label: SEAT_CLASS_LABELS[code][lang] }));
+
+/** The class in one or two words, without the explanation in brackets. */
+export const className = (code: SeatClassCode, lang: Lang): string => SEAT_CLASS_LABELS[code][lang].replace(/ \(.*\)/, '');
 
 export function roleName(role: UserRole, T: Translate): string {
   return { admin: T('অ্যাডমিন', 'Admin'), family: T('পরিবার', 'Family'), user: T('সদস্য', 'Member') }[role];

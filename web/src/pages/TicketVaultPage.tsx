@@ -10,6 +10,7 @@ import { Icon } from '../components/Icon';
 import { Pick } from '../components/Pick';
 import { api } from '../lib/api';
 import {
+  className,
   classOptions,
   formatDate,
   formatDuration,
@@ -50,6 +51,7 @@ export function TicketVaultPage({ jump }: { jump: Jump }) {
   }));
   const [importing, setImporting] = useState(false);
   const [importNote, setImportNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [typing, setTyping] = useState(Boolean(jump.heldSeats));
   const set = (patch: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...patch }));
   const train: TrainDefinition | undefined = TRAIN_BY_NUMBER[form.trainNumber];
 
@@ -96,6 +98,7 @@ export function TicketVaultPage({ jump }: { jump: Jump }) {
       });
     } finally {
       setImporting(false);
+      setTyping(true);
       input.value = '';
     }
   }
@@ -196,35 +199,31 @@ export function TicketVaultPage({ jump }: { jump: Jump }) {
         </div>
       </div>
 
-      <div className="cols c2">
-        <div className="col">
-          <section className="card">
-            <div className="row">
-              <span className="mark">
-                <Icon name="file" />
-              </span>
-              <h2>{T('e-Ticket PDF ইমপোর্ট', 'Import an e-Ticket PDF')}</h2>
-            </div>
-            <p className="mu sm">
-              {T(
-                'ট্রেন, তারিখ, বগি, সিট, PNR ও ভাড়া নিজে বসে যাবে। না পড়া গেলে হাতে লিখুন।',
-                'Train, date, coach, seats, PNR and fare are filled in for you. If not, type them.',
-              )}
-            </p>
-            <label className="b1 file">
-              <Icon name="download" /> {importing ? T('পড়া হচ্ছে', 'Reading') : T('PDF বাছাই করুন', 'Choose a PDF')}
-              <input type="file" accept="application/pdf,.pdf" disabled={importing} onChange={importPdf} />
-            </label>
-            {importNote && (
-              <div className={importNote.ok ? 'note g' : 'note a'} role="status">
-                <Icon name={importNote.ok ? 'check' : 'alert'} />
-                <div>{importNote.text}</div>
-              </div>
-            )}
-          </section>
-
-          <form className="card" onSubmit={addTicket}>
-            <h2>{T('টিকিটের তথ্য', 'Ticket details')}</h2>
+      <section className="card">
+        <div className="row tk-add">
+          <span className="mark">
+            <Icon name="file" />
+          </span>
+          <div className="gr">
+            <h2>{T('নতুন টিকিট', 'New ticket')}</h2>
+            <p className="mu sm">{T('PDF দিলে তথ্য নিজে বসে যাবে।', 'A PDF fills in the details.')}</p>
+          </div>
+          <label className="b1 file">
+            <Icon name="download" /> {importing ? T('পড়া হচ্ছে', 'Reading') : T('PDF বাছাই করুন', 'Choose a PDF')}
+            <input type="file" accept="application/pdf,.pdf" disabled={importing} onChange={importPdf} />
+          </label>
+          <button type="button" className="b2" aria-expanded={typing} onClick={() => setTyping(!typing)}>
+            <Icon name={typing ? 'x' : 'edit'} /> {typing ? T('বন্ধ করুন', 'Close') : T('হাতে লিখুন', 'Type it in')}
+          </button>
+        </div>
+        {importNote && (
+          <div className={importNote.ok ? 'note g' : 'note a'} role="status">
+            <Icon name={importNote.ok ? 'check' : 'alert'} />
+            <div>{importNote.text}</div>
+          </div>
+        )}
+        {typing && (
+          <form className="tk-form" onSubmit={addTicket}>
             {jump.heldSeats && (
               <div className="note g">
                 <Icon name="check" />
@@ -244,12 +243,11 @@ export function TicketVaultPage({ jump }: { jump: Jump }) {
               options={trainOptions(lang, form.fromId, form.toId)}
               onChange={(trainNumber) => set({ trainNumber })}
             />
-            <div className="g2">
+            <div className="tkc-f">
               <Pick kind="station" label={T('যাত্রা শুরু', 'From')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={form.fromId} options={stopOptions(train, lang, [form.fromId])} onChange={(fromId) => set({ fromId })} />
               <Pick kind="station" label={T('গন্তব্য', 'To')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={form.toId} options={stopOptions(train, lang, [form.toId])} onChange={(toId) => set({ toId })} />
-              <Inp className="wide" label={T('তারিখ', 'Date')} type="date" required value={form.journeyDate} onChange={(journeyDate) => set({ journeyDate })} />
+              <Inp label={T('তারিখ', 'Date')} type="date" required value={form.journeyDate} onChange={(journeyDate) => set({ journeyDate })} />
               <Sel
-                wide
                 label={T('শ্রেণি', 'Class')}
                 value={form.classCode}
                 options={classOptions(lang)}
@@ -282,18 +280,14 @@ export function TicketVaultPage({ jump }: { jump: Jump }) {
               {T('ভল্টে সেভ করুন', 'Save to the vault')}
             </button>
           </form>
-        </div>
+        )}
+      </section>
 
-        <div className="col">
-          {tickets.length === 0 && (
-            <div className="card">
-              <p className="mu">{T('এখনো কোনো টিকিট সেভ করা নেই।', 'No tickets saved yet.')}</p>
-            </div>
-          )}
-          {tickets.map((ticket) => (
-            <TicketPass key={ticket.id} ticket={ticket} onDelete={() => deleteTicket(ticket.id)} />
-          ))}
-        </div>
+      {tickets.length === 0 && <p className="mu">{T('এখনো কোনো টিকিট সেভ করা নেই।', 'No tickets saved yet.')}</p>}
+      <div className="tk-l">
+        {tickets.map((ticket) => (
+          <TicketPass key={ticket.id} ticket={ticket} onDelete={() => deleteTicket(ticket.id)} />
+        ))}
       </div>
     </>
   );
@@ -314,7 +308,7 @@ function TicketPass({ ticket, onDelete }: { ticket: LocalVaultTicket; onDelete: 
         trainLabel(ticket.trainNumber, lang),
         `${from} → ${to}`,
         `${formatDate(ticket.journeyDate, lang)} · ${formatClock(ticket.departureTime)}`,
-        `${T('বগি', 'Coach')}: ${ticket.coach} · ${T('সিট', 'Seats')}: ${ticket.seats} · ${ticket.classCode}`,
+        `${T('বগি', 'Coach')}: ${ticket.coach} · ${T('সিট', 'Seats')}: ${ticket.seats} · ${className(ticket.classCode, lang)}`,
         `${T('ভাড়া', 'Fare')}: ৳${ticket.fareBdt} (${T(`${ticket.passengerCount} জন`, `${ticket.passengerCount} people`)})`,
       ].join('\n'),
     );
@@ -363,7 +357,7 @@ function TicketPass({ ticket, onDelete }: { ticket: LocalVaultTicket; onDelete: 
           </div>
           <div>
             <span>{T('শ্রেণি', 'Class')}</span>
-            <b>{ticket.classCode}</b>
+            <b>{className(ticket.classCode, lang)}</b>
           </div>
           <div>
             <span>PNR</span>

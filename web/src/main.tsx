@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './index.css';
 import './scene.css';
+import './book.css';
 import { watchForUpdates } from './lib/app-update';
 import { applySavedTimetable } from './lib/timetable';
 

@@ -24,24 +24,19 @@ import { applyColorScheme, getStoredColorScheme, syncColorSchemeAcrossTabs, type
 import { PAGE_KEYS, UiContext, type Jump, type PageKey, type Trip, type Ui } from './lib/ui';
 import { endSplash } from './lib/splash';
 import { AdminPage } from './pages/AdminPage';
-import { GroupBookingPage } from './pages/GroupBookingPage';
-import { HomePage } from './pages/HomePage';
+import { BookPage } from './pages/BookPage';
 import { LiveTrainPage } from './pages/LiveTrainPage';
-import { SeatAssistantPage } from './pages/SeatAssistantPage';
 import { SettingsPage } from './pages/SettingsPage';
-import { SplitMatrixPage } from './pages/SplitMatrixPage';
 import { TicketVaultPage } from './pages/TicketVaultPage';
 
-const PAGES: Array<{ key: PageKey; icon: IconName; bn: string; en: string; tab?: boolean }> = [
-  { key: 'home', icon: 'timer', bn: 'স্নাইপার', en: 'Sniper', tab: true },
-  { key: 'split', icon: 'split', bn: 'ব্রেক জার্নি', en: 'Split', tab: true },
-  { key: 'seat', icon: 'seat', bn: 'সিট সহকারী', en: 'Seats', tab: true },
-  { key: 'board', icon: 'pin', bn: 'লাইভ ট্রেন', en: 'Live trains', tab: true },
-  { key: 'group', icon: 'users', bn: 'গ্রুপ বুকিং', en: 'Group' },
-  { key: 'vault', icon: 'ticket', bn: 'টিকিট ভল্ট', en: 'Ticket vault' },
+const PAGES: Array<{ key: PageKey; icon: IconName; bn: string; en: string }> = [
+  { key: 'home', icon: 'ticket', bn: 'বুকিং', en: 'Book' },
+  { key: 'board', icon: 'pin', bn: 'লাইভ ট্রেন', en: 'Live trains' },
+  { key: 'vault', icon: 'file', bn: 'আমার টিকিট', en: 'My tickets' },
   { key: 'settings', icon: 'settings', bn: 'সেটিংস', en: 'Settings' },
-  { key: 'admin', icon: 'shield', bn: 'অ্যাডমিন', en: 'Admin' },
 ];
+/** The booking steps used to be pages of their own; old links and saved start pages still open the flow. */
+const PAGE_OF: Partial<Record<PageKey, PageKey>> = { split: 'home', seat: 'home', group: 'home' };
 
 /** Telegram passes the signed Mini App login data in the URL fragment. */
 function readTelegramInitData(): string | null {
@@ -80,7 +75,6 @@ export function App() {
   const [notices, setNotices] = useState<RouteNotice[]>([]);
   // Goes up when new train times arrive, so the open page is drawn again with them
   const [timesVersion, setTimesVersion] = useState(0);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
@@ -234,7 +228,6 @@ export function App() {
   const go = useCallback((next: PageKey, jump: Jump = {}) => {
     setPage(next);
     setVisit((prev) => ({ n: prev.n + 1, jump }));
-    setMoreOpen(false);
   }, []);
 
   // A browser extension opens the app with the held seats or with the seat counts of a search page.
@@ -368,84 +361,49 @@ export function App() {
     );
   }
 
-  const items = PAGES.filter((p) => p.key !== 'admin' || user?.role === 'admin');
-  const current = items.some((p) => p.key === page) ? page : 'home';
+  const wanted = PAGE_OF[page] ?? page;
+  const current = wanted === 'admin' && user?.role !== 'admin' ? 'settings' : wanted;
+  const lit = current === 'admin' ? 'settings' : current;
   const synced = isOnline && !offlineMode;
 
   return (
     <UiContext.Provider value={ui}>
       <div className="rr">
-        <div className="shell">
-          <aside className="side">
+        <header className="tb1">
+          <div className="tb1-in">
             <div className="brand">
               <span className="mark">
                 <Icon name="train" />
               </span>
               RAR Rail
             </div>
-            <nav aria-label={T('প্রধান মেনু', 'Main menu')}>
-              {items.map((p) => (
-                <button
-                  key={p.key}
-                  type="button"
-                  className={p.key === current ? 'on' : ''}
-                  aria-current={p.key === current ? 'page' : undefined}
-                  onClick={() => go(p.key)}
-                >
-                  <span className={`ni ${p.key}`}>
-                    <Icon name={p.icon} size={19} />
-                  </span>
-                  <span className="gr">{T(p.bn, p.en)}</span>
+            <nav className="nav" aria-label={T('প্রধান মেনু', 'Main menu')}>
+              {PAGES.map((p) => (
+                <button key={p.key} type="button" className={p.key === lit ? 'on' : ''} aria-current={p.key === lit ? 'page' : undefined} onClick={() => go(p.key)}>
+                  <Icon name={p.icon} size={20} />
+                  {T(p.bn, p.en)}
                 </button>
               ))}
             </nav>
-            <div className="me row">
-              {user ? (
+            <span className="gr" />
+            <span className="sync" role="status" title={synced ? T('সিঙ্ক আছে', 'Synced') : T('অফলাইন', 'Offline')}>
+              <span className={synced ? 'dot' : 'dot w'} />
+              <span>{synced ? T('সিঙ্ক আছে', 'Synced') : T('অফলাইন', 'Offline')}</span>
+            </span>
+            <button type="button" className="ib" onClick={() => changeTheme(dark ? 'light' : 'dark')} aria-label={dark ? T('লাইট থিম', 'Light theme') : T('ডার্ক থিম', 'Dark theme')}>
+              <Icon name={dark ? 'sun' : 'moon'} />
+            </button>
+            <button type="button" className="ib" onClick={() => changeLang(lang === 'bn' ? 'en' : 'bn')} aria-label={lang === 'bn' ? 'Switch to English' : 'বাংলায় দেখুন'}>
+              {lang === 'bn' ? 'EN' : 'বাং'}
+            </button>
+            {user && (
+              <button type="button" className="tb1-me" onClick={() => go('settings')} aria-label={T('অ্যাকাউন্ট', 'Account')} title={`${user.name} · ${roleName(user.role, T)} · ${planName(user.planTier)}`}>
                 <Avatar name={user.name} photo={account?.photo} />
-              ) : (
-                <span className="mark">
-                  <Icon name="offline" />
-                </span>
-              )}
-              <div className="gr">
-                <b>{user ? user.name : T('অফলাইন প্ল্যানার', 'Offline planner')}</b>
-                <div className="mu sm">{user ? `${roleName(user.role, T)} · ${planName(user.planTier)}` : T('সেভ করা সময়সূচি', 'Saved timetable')}</div>
-              </div>
-            </div>
-          </aside>
-
-          <div style={{ minWidth: 0 }}>
-            <header className="top">
-              <div className="brand">
-                <span className="mark">
-                  <Icon name="train" />
-                </span>
-                RAR Rail
-              </div>
-              <span className="gr" />
-              <span className="sync" role="status" title={synced ? T('সিঙ্ক আছে', 'Synced') : T('অফলাইন', 'Offline')}>
-                <span className={synced ? 'dot' : 'dot w'} />
-                <span>{synced ? T('সিঙ্ক আছে', 'Synced') : T('অফলাইন', 'Offline')}</span>
-              </span>
-              <button
-                type="button"
-                className="ib"
-                onClick={() => changeTheme(dark ? 'light' : 'dark')}
-                aria-label={dark ? T('লাইট থিম', 'Light theme') : T('ডার্ক থিম', 'Dark theme')}
-              >
-                <Icon name={dark ? 'sun' : 'moon'} />
               </button>
-              <button
-                type="button"
-                className="ib"
-                onClick={() => changeLang(lang === 'bn' ? 'en' : 'bn')}
-                aria-label={lang === 'bn' ? 'Switch to English' : 'বাংলায় দেখুন'}
-              >
-                {lang === 'bn' ? 'EN' : 'বাং'}
-              </button>
-            </header>
-
-            <main className="main" key={`${current}-${visit.n}-${timesVersion}`}>
+            )}
+          </div>
+        </header>
+            <main className={current === 'home' ? 'main book' : 'main'} key={`${current}-${visit.n}-${timesVersion}`}>
               {share.train && (
                 <div className="note g mid">
                   <Icon name="pin" />
@@ -485,11 +443,8 @@ export function App() {
                 </div>
               )}
 
-              {current === 'home' && <HomePage />}
-              {current === 'split' && <SplitMatrixPage jump={visit.jump} />}
-              {current === 'seat' && <SeatAssistantPage jump={visit.jump} />}
+              {current === 'home' && <BookPage jump={visit.jump} />}
               {current === 'board' && <LiveTrainPage jump={visit.jump} />}
-              {current === 'group' && <GroupBookingPage />}
               {current === 'vault' && <TicketVaultPage jump={visit.jump} />}
               {current === 'admin' && user && <AdminPage currentUser={user} />}
               {current === 'settings' && (
@@ -508,60 +463,15 @@ export function App() {
                 />
               )}
             </main>
-          </div>
-        </div>
 
-        {!chatOpen && !moreOpen && (
+        {!chatOpen && (
           <button type="button" className={botAway ? 'fab away' : 'fab'} onClick={() => setChatOpen(true)} aria-label={T('RAR AI-কে জিজ্ঞাসা করুন', 'Ask RAR AI')}>
             <Robot size={50} />
           </button>
         )}
 
         <UpdatePrompt T={T} />
-        <div className="bot">
-          {moreOpen && (
-            <div className="more" id="more-menu">
-              {items
-                .filter((p) => !p.tab)
-                .map((p) => (
-                  <button key={p.key} type="button" className="b2" onClick={() => go(p.key)}>
-                    <span className={`ni ${p.key}`}>
-                      <Icon name={p.icon} size={19} />
-                    </span>
-                    {T(p.bn, p.en)}
-                  </button>
-                ))}
-            </div>
-          )}
-          <nav className="nav" aria-label={T('নিচের মেনু', 'Bottom menu')}>
-            {items
-              .filter((p) => p.tab)
-              .map((p) => (
-                <button
-                  key={p.key}
-                  type="button"
-                  className={p.key === current && !moreOpen ? 'on' : ''}
-                  aria-current={p.key === current ? 'page' : undefined}
-                  onClick={() => go(p.key)}
-                >
-                  <Icon name={p.icon} size={22} />
-                  {T(p.bn, p.en)}
-                </button>
-              ))}
-            <button
-              type="button"
-              className={moreOpen || !items.find((p) => p.key === current)?.tab ? 'on' : ''}
-              aria-expanded={moreOpen}
-              aria-controls="more-menu"
-              onClick={() => setMoreOpen((open) => !open)}
-            >
-              <Icon name="menu" size={22} />
-              {T('আরও', 'More')}
-            </button>
-          </nav>
-        </div>
-
-        {chatOpen && <RailChat chat={chat} pageName={PAGES.find((p) => p.key === current)?.bn ?? ''} onClose={closeChat} />}
+        {chatOpen && <RailChat chat={chat} pageName={PAGES.find((p) => p.key === lit)?.bn ?? ''} onClose={closeChat} />}
         <div className="toast" role="status">
           {toast}
         </div>
