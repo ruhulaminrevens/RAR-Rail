@@ -105,8 +105,8 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
   ];
   const minOptions: Option[] = [
     { value: 'exact', label: T('নেবে না, পুরো সংখ্যাই লাগবে', 'No, all seats are needed') },
-    ...(trip.seats > 3 ? [{ value: '3', label: T('কমপক্ষে ৩টি', 'At least 3') }] : []),
-    ...(trip.seats > 2 ? [{ value: '2', label: T('কমপক্ষে ২টি', 'At least 2') }] : []),
+    ...(trip.seats > 3 ? [{ value: '3', label: T('কমপক্ষে 3টি', 'At least 3') }] : []),
+    ...(trip.seats > 2 ? [{ value: '2', label: T('কমপক্ষে 2টি', 'At least 2') }] : []),
   ];
   const minSeats = minOptions.some((o) => o.value === prefs.minSeats) ? prefs.minSeats : 'exact';
   const pairOptions: Option[] = [
@@ -257,11 +257,11 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
             <details className="fold">
               <summary>{T('Backup ট্রেন ও class', 'Backup train and class')}</summary>
               <div className="net">
-                <Sel label={T('২য় পছন্দ', '2nd choice')} value={prefs.backup1} options={backups} onChange={(v) => set({ backup1: v })} />
-                <Sel label={T('৩য় পছন্দ', '3rd choice')} value={prefs.backup2} options={backups} onChange={(v) => set({ backup2: v })} />
+                <Sel label={T('2য় পছন্দ', '2nd choice')} value={prefs.backup1} options={backups} onChange={(v) => set({ backup1: v })} />
+                <Sel label={T('3য় পছন্দ', '3rd choice')} value={prefs.backup2} options={backups} onChange={(v) => set({ backup2: v })} />
                 <p className="mu sm">
                   {T(
-                    'প্রথমটায় না পেলে একই ফলাফলে ২য়, তারপর ৩য় দেখে। কোথাও না পেলে তবেই আবার Search।',
+                    'প্রথমটায় না পেলে একই ফলাফলে 2য়, তারপর 3য় দেখে। কোথাও না পেলে তবেই আবার Search।',
                     'If the first has no seats, the 2nd and then the 3rd are checked on the same results before a new search.',
                   )}
                 </p>
@@ -302,7 +302,7 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
               {
                 {
                   strict: T(
-                    'আরাম আগে: একদম সামনে-পেছনের সারি বাদ, ২ সিটে পাশাপাশি লাগবেই।',
+                    'আরাম আগে: একদম সামনে-পেছনের সারি বাদ, 2 সিটে পাশাপাশি লাগবেই।',
                     'Comfort first: skips the front and back rows, and two seats must be together.',
                   ),
                   balanced: T(
@@ -318,7 +318,7 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
             </p>
             {trip.seats === 2 && (
               <Sel
-                label={T('২টি সিটের পছন্দ (Assist 7.1.1)', 'For two seats (Assist 7.1.1)')}
+                label={T('2টি সিটের পছন্দ (Assist 7.1.1)', 'For two seats (Assist 7.1.1)')}
                 value={prefs.pair}
                 options={pairOptions}
                 onChange={(v) => set({ pair: v as SeatPrefs['pair'] })}
@@ -326,14 +326,14 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
             )}
             <Tgl
               label={T('শুধু একই বা পাশের সারি', 'Same or next row only')}
-              hint={T('৩–৪ সিটে দূরের সারি নেবে না', 'For 3–4 seats, no far-apart rows')}
+              hint={T('3–4 সিটে দূরের সারি নেবে না', 'For 3–4 seats, no far-apart rows')}
               checked={prefs.sameRows}
               onChange={(sameRows) => set({ sameRows })}
             />
             <Tgl
               label={T('সিট পাওয়ার সম্ভাবনা বাড়ান', 'Raise the chance of getting seats')}
               hint={T(
-                'সামনে বা পেছনের সারি শুধু জোড়া হলে; ৪ সিটে শেষে আলাদা সিট',
+                'সামনে বা পেছনের সারি শুধু জোড়া হলে; 4 সিটে শেষে আলাদা সিট',
                 'Front or back rows only as a pair; for 4 seats, separate seats as a last step',
               )}
               checked={prefs.flexSeats}

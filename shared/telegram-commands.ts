@@ -1,3 +1,4 @@
+import { formatClock } from './clock';
 import {
   addDaysToIsoDate,
   buildOfficialPortalUrl,
@@ -33,9 +34,9 @@ export function buildTelegramCommandReply(
       text:
         `🚆 <b>RAR Rail — বাংলাদেশ রেলওয়ে ফ্যামিলি হাব</b>\n\n` +
         `আপনার Telegram Chat ID: <code>${chatId}</code>\n` +
-        `<i>(অ্যাপের Settings → Telegram Chat ID-তে এটি সেভ করলে ২৪/৭ টিকিট ড্রপ অ্যালার্ট পাবেন।)</i>\n\n` +
+        `<i>(অ্যাপের Settings → Telegram Chat ID-তে এটি সেভ করলে 24/7 টিকিট ড্রপ অ্যালার্ট পাবেন।)</i>\n\n` +
         `<b>ব্যবহারযোগ্য কমান্ড:</b>\n` +
-        `• <code>/drop 705 2027-01-10</code> — ৭-দিনের টিকিট খোলার সময় ও ১-ট্যাপ লিংক\n` +
+        `• <code>/drop 705 2027-01-10</code> — 7-দিনের টিকিট খোলার সময় ও 1-ট্যাপ লিংক\n` +
         `• <code>/coach 705 CHA</code> — আপনার বগি প্ল্যাটফর্মের কোথায় থামবে\n` +
         `• <code>/board dhaka</code> — স্টেশন বোর্ড (আসন্ন ট্রেন)\n` +
         `• <code>/id</code> — আপনার Chat ID দেখুন\n\n` +
@@ -143,12 +144,12 @@ export function buildTelegramCommandReply(
 
     if (entries.length === 0) {
       return {
-        text: `🚉 <b>${station.nameBn} (${station.code}) স্টেশন বোর্ড (±৩ ঘণ্টা)</b>\nএই সময়ে কোনো নির্ধারিত আন্তঃনগর ট্রেন নেই।`,
+        text: `🚉 <b>${station.nameBn} (${station.code}) স্টেশন বোর্ড (±3 ঘণ্টা)</b>\nএই সময়ে কোনো নির্ধারিত আন্তঃনগর ট্রেন নেই।`,
       };
     }
 
     const lines = entries.map((e) => {
-      const time = e.departure ?? e.arrival ?? '—';
+      const time = formatClock(e.departure ?? e.arrival);
       const status = e.isOffDay
         ? '🔴 আজ বন্ধ'
         : e.deltaMinutes >= 0
@@ -158,7 +159,7 @@ export function buildTelegramCommandReply(
     });
 
     return {
-      text: `🚉 <b>${station.nameBn} (${station.code}) স্টেশন বোর্ড (±৩ ঘণ্টা)</b>\n\n${lines.join('\n')}`,
+      text: `🚉 <b>${station.nameBn} (${station.code}) স্টেশন বোর্ড (±3 ঘণ্টা)</b>\n\n${lines.join('\n')}`,
     };
   }
 

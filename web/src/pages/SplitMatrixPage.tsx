@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { addDaysToIsoDate, buildOfficialPortalUrl, getDhakaTodayIso } from '../../../shared/booking-window';
 import { formatFare, quoteFare, STATION_BY_ID, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
+import { formatClock } from '../../../shared/clock';
 import { calculateTicketNeed, MAX_TICKETS_PER_ID, planSplitJourney, resolveOriginDateForBoarding } from '../../../shared/planner';
 import { makeSampleExtensionSnapshot, parseExtensionSnapshot } from '../../../shared/snapshot';
 import type { ObservationState, PlannerResult, SeatClassCode, SeatObservation, TrainStop } from '../../../shared/types';
@@ -199,9 +200,10 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
             <h2>{T('যাত্রা ঠিক করুন', 'Your journey')}</h2>
             <Sel label={T('ট্রেন', 'Train')} value={train.number} options={trainOptions(lang)} onChange={changeTrain} />
             <div className="g2">
-              <Sel label={T('উঠবেন', 'Board at')} value={fromStop.stationId} options={stopOptions(train, lang, [], true)} onChange={setFromId} />
-              <Sel label={T('নামবেন', 'Get off at')} value={toStop.stationId} options={stopOptions(train, lang, [], true)} onChange={setToId} />
+              <Sel wide label={T('উঠবেন', 'Board at')} value={fromStop.stationId} options={stopOptions(train, lang, [], true)} onChange={setFromId} />
+              <Sel wide label={T('নামবেন', 'Get off at')} value={toStop.stationId} options={stopOptions(train, lang, [], true)} onChange={setToId} />
               <Inp
+                className="wide"
                 label={T('বোর্ডিং তারিখ', 'Boarding date')}
                 type="date"
                 required
@@ -213,6 +215,7 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
                 }}
               />
               <Sel
+                wide
                 label={T('শ্রেণি', 'Class')}
                 value={classCode}
                 options={classOptions(lang, train.classes)}
@@ -223,7 +226,7 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
               />
             </div>
             <Seg
-              label={T('প্রয়োজনীয় সিট (১–৪)', 'Seats needed (1–4)')}
+              label={T('প্রয়োজনীয় সিট (1–4)', 'Seats needed (1–4)')}
               value={qty}
               options={[
                 [1, '1'],
@@ -352,7 +355,7 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
                         {i + 1}. {stationName(leg.fromStation.id, lang)} → {stationName(leg.toStation.id, lang)}
                       </b>
                       <div className="mu sm">
-                        {leg.fromStop.departure ?? leg.fromStop.arrival} – {leg.toStop.arrival ?? leg.toStop.departure} ·{' '}
+                        {formatClock(leg.fromStop.departure ?? leg.fromStop.arrival)} – {formatClock(leg.toStop.arrival ?? leg.toStop.departure)} ·{' '}
                         {formatFare(legFares[i])} · {T(`খালি ${leg.availableCount} · কিনবেন ${qty}`, `${leg.availableCount} free · buy ${qty}`)}
                       </div>
                     </div>

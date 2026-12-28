@@ -1,12 +1,12 @@
 import type { ChatMessage, RailChatAnswer } from '../../shared/ai-chat';
 import { answerRailQuery } from '../../shared/nl-query';
-import { buildRailFacts, isGroundedAnswer } from '../../shared/rail-facts';
+import { buildRailFacts, isGroundedAnswer, toReadableAnswer } from '../../shared/rail-facts';
 import type { Env } from './env';
 
 const DEFAULT_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const MODEL_TIMEOUT_MS = 20_000;
 
-const APP_GUIDE = `Pages in the app: স্নাইপার (Sniper: countdown to ticket opening, train search, save an alert), ব্রেক জার্নি (Split journey: two tickets through a hub station when direct seats are gone), সিট সহকারী (Seat assistant: seat preferences and the two browser extensions), বোর্ড ও বগি (Station board, coach position on the platform, family check-in), ৮-সিট গ্রুপ (Group of 5-16 seats split over several IDs), টিকিট ভল্ট (Ticket vault, stored only on the phone), সেটিংস (Settings: Telegram and phone notifications).
+const APP_GUIDE = `Pages in the app: স্নাইপার (Sniper: countdown to ticket opening, train search, save an alert), ব্রেক জার্নি (Split journey: two tickets through a hub station when direct seats are gone), সিট সহকারী (Seat assistant: seat preferences and the two browser extensions), বোর্ড ও বগি (Station board, coach position on the platform, family check-in), গ্রুপ বুকিং (Group of 5-16 seats split over several IDs), টিকিট ভল্ট (Ticket vault, stored only on the phone), সেটিংস (Settings: Telegram and phone notifications).
 Rules: one ID can buy at most 4 tickets per journey. Tickets are bought only on the official portal eticket.railway.gov.bd by the user; login, OTP, CAPTCHA and payment are always done by the user. Running status by SMS: send "TR <train number>" to 16318.`;
 
 function systemPrompt(facts: string, lang: 'bn' | 'en'): string {
@@ -109,7 +109,7 @@ export async function answerWithRailAi(
     const answer = await askModel(env, [{ role: 'system', content: systemPrompt(facts, lang) }, ...messages]);
     if (!answer) return fallback('unavailable');
     if (!isGroundedAnswer(answer, `${facts}\n${APP_GUIDE}`, question)) return fallback('unchecked');
-    return { answer, source: 'ai', ...actions };
+    return { answer: toReadableAnswer(answer, facts), source: 'ai', ...actions };
   } catch (err) {
     console.error('RAR AI failed:', err instanceof Error ? err.message.slice(0, 200) : 'unknown');
     return fallback('unavailable');

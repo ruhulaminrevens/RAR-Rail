@@ -3,9 +3,9 @@ import { json } from '../auth';
 import type { Env } from '../env';
 
 const PRO_PLANS: BillingConfig['plans'] = [
-  { durationDays: 30, amountBdt: 99, labelBn: '১ মাস প্রো (৳৯৯)', labelEn: '1 Month Pro (৳99)' },
-  { durationDays: 90, amountBdt: 249, labelBn: '৩ মাস প্রো (৳২৪৯)', labelEn: '3 Months Pro (৳249)' },
-  { durationDays: 365, amountBdt: 799, labelBn: '১ বছর প্রো (৳৭৯৯)', labelEn: '1 Year Pro (৳799)' },
+  { durationDays: 30, amountBdt: 99, labelBn: '1 মাস প্রো (৳99)', labelEn: '1 Month Pro (৳99)' },
+  { durationDays: 90, amountBdt: 249, labelBn: '3 মাস প্রো (৳249)', labelEn: '3 Months Pro (৳249)' },
+  { durationDays: 365, amountBdt: 799, labelBn: '1 বছর প্রো (৳799)', labelEn: '1 Year Pro (৳799)' },
 ];
 
 export function getBillingConfig(env: Env): BillingConfig {

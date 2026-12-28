@@ -1,5 +1,6 @@
 import { SEAT_CLASS_LABELS, STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
-import type { CoachPosition, SeatClassCode, TrainDefinition } from '../../../shared/types';
+import { formatClock } from '../../../shared/clock';
+import type { CoachPosition, PlanTier, SeatClassCode, TrainDefinition, UserRole } from '../../../shared/types';
 import type { Lang, Translate } from '../i18n';
 import { ApiError } from './api';
 
@@ -58,7 +59,7 @@ export const stationOptions = (lang: Lang): Option[] =>
 export function stopOptions(train: TrainDefinition, lang: Lang, keep: string[] = [], withTime = false): Option[] {
   const onRoute = train.stops.map((s) => ({
     value: s.stationId,
-    label: stationName(s.stationId, lang) + (withTime ? ` (${s.departure ?? s.arrival})` : ''),
+    label: stationName(s.stationId, lang) + (withTime ? ` (${formatClock(s.departure ?? s.arrival)})` : ''),
   }));
   const extra = keep
     .filter((id, i) => keep.indexOf(id) === i && !train.stops.some((s) => s.stationId === id))
@@ -68,6 +69,14 @@ export function stopOptions(train: TrainDefinition, lang: Lang, keep: string[] =
 
 export const classOptions = (lang: Lang, codes = Object.keys(SEAT_CLASS_LABELS) as SeatClassCode[]): Option[] =>
   codes.map((code) => ({ value: code, label: `${code} · ${SEAT_CLASS_LABELS[code][lang]}` }));
+
+export function roleName(role: UserRole, T: Translate): string {
+  return { admin: T('অ্যাডমিন', 'Admin'), family: T('পরিবার', 'Family'), user: T('সদস্য', 'Member') }[role];
+}
+
+export function planName(plan: PlanTier): string {
+  return { family_free: 'Family Free', free: 'Free', pro: 'Pro' }[plan];
+}
 
 const NOT_SEATS = ['ENGINE', 'POWER', 'DINING', 'GUARD'];
 

@@ -1,8 +1,10 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { getDhakaTodayIso } from '../../../shared/booking-window';
 import { TRAIN_BY_NUMBER } from '../../../shared/br-data';
+import { formatClock } from '../../../shared/clock';
 import { getLegTimes } from '../../../shared/rail-facts';
 import type { LocalVaultTicket, SeatClassCode } from '../../../shared/types';
+import { Clock } from '../components/Clock';
 import { Inp, Sel } from '../components/fields';
 import { Icon } from '../components/Icon';
 import { api } from '../lib/api';
@@ -220,8 +222,9 @@ export function TicketVaultPage() {
             <div className="g2">
               <Sel label={T('যাত্রা শুরু', 'From')} value={form.fromId} options={stopOptions(train, lang, [form.fromId])} onChange={(fromId) => set({ fromId })} />
               <Sel label={T('গন্তব্য', 'To')} value={form.toId} options={stopOptions(train, lang, [form.toId])} onChange={(toId) => set({ toId })} />
-              <Inp label={T('তারিখ', 'Date')} type="date" required value={form.journeyDate} onChange={(journeyDate) => set({ journeyDate })} />
+              <Inp className="wide" label={T('তারিখ', 'Date')} type="date" required value={form.journeyDate} onChange={(journeyDate) => set({ journeyDate })} />
               <Sel
+                wide
                 label={T('শ্রেণি', 'Class')}
                 value={form.classCode}
                 options={classOptions(lang)}
@@ -285,7 +288,7 @@ function TicketPass({ ticket, onDelete }: { ticket: LocalVaultTicket; onDelete: 
       [
         trainLabel(ticket.trainNumber, lang),
         `${from} → ${to}`,
-        `${formatDate(ticket.journeyDate, lang)} · ${ticket.departureTime}`,
+        `${formatDate(ticket.journeyDate, lang)} · ${formatClock(ticket.departureTime)}`,
         `${T('বগি', 'Coach')}: ${ticket.coach} · ${T('সিট', 'Seats')}: ${ticket.seats} · ${ticket.classCode}`,
         `${T('ভাড়া', 'Fare')}: ৳${ticket.fareBdt} (${T(`${ticket.passengerCount} জন`, `${ticket.passengerCount} people`)})`,
       ].join('\n'),
@@ -311,12 +314,16 @@ function TicketPass({ ticket, onDelete }: { ticket: LocalVaultTicket; onDelete: 
         </div>
         <div className="tl">
           <div>
-            <b>{ticket.departureTime}</b>
+            <b>
+              <Clock time={ticket.departureTime} />
+            </b>
             <span className="mu sm">{from}</span>
           </div>
           <div className="ln">{leg && formatDuration(leg.minutes, T)}</div>
           <div style={{ textAlign: 'right' }}>
-            <b>{leg?.arrival ?? '–'}</b>
+            <b>
+              <Clock time={leg?.arrival} />
+            </b>
             <span className="mu sm">{to}</span>
           </div>
         </div>

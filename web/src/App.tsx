@@ -7,6 +7,7 @@ import { NoticeBanner } from './components/NoticeBanner';
 import { RailChat, useRailChat } from './components/RailChat';
 import type { Lang } from './i18n';
 import { api } from './lib/api';
+import { planName, roleName } from './lib/format';
 import { disablePush, refreshPush } from './lib/push';
 import { canUseOfflinePlanner, clearPrivateClientCache, loadLang, rememberApproval, saveLang } from './lib/storage';
 import { applyColorScheme, getStoredColorScheme, syncColorSchemeAcrossTabs, type ColorSchemePref } from './lib/theme';
@@ -25,7 +26,7 @@ const PAGES: Array<{ key: PageKey; icon: IconName; bn: string; en: string; tab?:
   { key: 'split', icon: 'split', bn: 'ব্রেক জার্নি', en: 'Split', tab: true },
   { key: 'seat', icon: 'seat', bn: 'সিট সহকারী', en: 'Seats', tab: true },
   { key: 'board', icon: 'board', bn: 'বোর্ড ও বগি', en: 'Board', tab: true },
-  { key: 'group', icon: 'users', bn: '৮-সিট গ্রুপ', en: '8-seat group' },
+  { key: 'group', icon: 'users', bn: 'গ্রুপ বুকিং', en: 'Group' },
   { key: 'vault', icon: 'ticket', bn: 'টিকিট ভল্ট', en: 'Ticket vault' },
   { key: 'settings', icon: 'settings', bn: 'সেটিংস', en: 'Settings' },
   { key: 'admin', icon: 'shield', bn: 'অ্যাডমিন', en: 'Admin' },
@@ -254,7 +255,7 @@ export function App() {
               <span className="mark">{user ? user.name.trim().charAt(0).toUpperCase() : <Icon name="offline" />}</span>
               <div className="gr">
                 <b>{user ? user.name : T('অফলাইন প্ল্যানার', 'Offline planner')}</b>
-                <div className="mu sm">{user ? describeAccount(user, T) : T('সেভ করা সময়সূচি', 'Saved timetable')}</div>
+                <div className="mu sm">{user ? `${roleName(user.role, T)} · ${planName(user.planTier)}` : T('সেভ করা সময়সূচি', 'Saved timetable')}</div>
               </div>
             </div>
           </aside>
@@ -353,7 +354,7 @@ export function App() {
                 <button
                   key={p.key}
                   type="button"
-                  className={p.key === current ? 'on' : ''}
+                  className={p.key === current && !moreOpen ? 'on' : ''}
                   aria-current={p.key === current ? 'page' : undefined}
                   onClick={() => go(p.key)}
                 >
@@ -381,10 +382,4 @@ export function App() {
       </div>
     </UiContext.Provider>
   );
-}
-
-function describeAccount(user: PublicUser, T: Ui['T']): string {
-  const role = { admin: T('অ্যাডমিন', 'Admin'), family: T('পরিবার', 'Family'), user: T('সদস্য', 'Member') }[user.role];
-  const plan = { family_free: 'Family Free', free: 'Free', pro: 'Pro' }[user.planTier];
-  return `${role} · ${plan}`;
 }

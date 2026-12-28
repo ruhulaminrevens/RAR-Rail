@@ -140,7 +140,7 @@ export function GroupBookingPage() {
         <h1>{T('ফ্যামিলি গ্রুপ বুকিং', 'Family group booking')}</h1>
         <p className="mu">
           {T(
-            'এক ID-তে সর্বোচ্চ ৪ সিট। তাই ৫–১৬ জনের পরিবার ২–৪টি ID-তে ভাগ হয়ে একই বগি টার্গেট করে।',
+            'এক ID-তে সর্বোচ্চ 4 সিট। তাই 5–16 জনের পরিবার 2–4টি ID-তে ভাগ হয়ে একই বগি টার্গেট করে।',
             'One ID can buy 4 seats at most, so a family of 5–16 splits over 2–4 IDs and aims for the same coach.',
           )}
         </p>
@@ -164,8 +164,9 @@ export function GroupBookingPage() {
           <div className="g2">
             <Sel label={T('যাত্রা শুরু', 'From')} value={fromId} options={stopOptions(train, lang)} onChange={setFromId} />
             <Sel label={T('গন্তব্য', 'To')} value={toId} options={stopOptions(train, lang)} onChange={setToId} />
-            <Inp label={T('তারিখ', 'Date')} type="date" required value={journeyDate} onChange={setJourneyDate} />
+            <Inp className="wide" label={T('তারিখ', 'Date')} type="date" required value={journeyDate} onChange={setJourneyDate} />
             <Sel
+              wide
               label={T('শ্রেণি', 'Class')}
               value={classCode}
               options={classOptions(lang, train.classes)}

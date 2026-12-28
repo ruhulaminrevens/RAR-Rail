@@ -14,7 +14,7 @@ export interface ChatEntry {
 }
 
 export const CHAT_EXAMPLES: Record<Lang, string[]> = {
-  bn: ['ঢাকা থেকে সান্তাহার ট্রেন', '৭০৫ এর CHA বগি কোথায়?', '৭৫৩ টিকিট কখন খুলবে?', 'ঢাকা স্টেশন বোর্ড'],
+  bn: ['ঢাকা থেকে সান্তাহার ট্রেন', '705 এর CHA বগি কোথায়?', '753 টিকিট কখন খুলবে?', 'ঢাকা স্টেশন বোর্ড'],
   en: ['Dhaka to Santahar trains', 'Where is coach CHA on 705?', 'When do tickets open for 753?', 'Dhaka station board'],
 };
 

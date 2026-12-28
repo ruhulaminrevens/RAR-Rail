@@ -1,3 +1,4 @@
+import { formatClock } from './clock';
 import {
   addDaysToIsoDate,
   buildOfficial16318SmsUri,
@@ -232,16 +233,16 @@ export function answerRailQuery(rawQuery: string, now: Date = new Date()): RailA
     const entries = getStationBoardEntries(st.id, mins, dow, 180).slice(0, 5);
     const summaryBn =
       entries.length > 0
-        ? entries.map((e) => `${e.trainNameBn} (${e.trainNumber}) ${e.departure ?? e.arrival}`).join(' · ')
-        : 'আগামী ৩ ঘণ্টায় নির্ধারিত আন্তঃনগর ট্রেন নেই';
+        ? entries.map((e) => `${e.trainNameBn} (${e.trainNumber}) ${formatClock(e.departure ?? e.arrival)}`).join(' · ')
+        : 'আগামী 3 ঘণ্টায় নির্ধারিত আন্তঃনগর ট্রেন নেই';
     const summaryEn =
       entries.length > 0
-        ? entries.map((e) => `${e.trainNameEn} (${e.trainNumber}) ${e.departure ?? e.arrival}`).join(' · ')
+        ? entries.map((e) => `${e.trainNameEn} (${e.trainNumber}) ${formatClock(e.departure ?? e.arrival)}`).join(' · ')
         : 'No scheduled intercity trains within ±3h';
 
     return {
       intent: 'STATION_BOARD',
-      answerBn: `${st.nameBn} স্টেশন বোর্ড (±৩ ঘণ্টা): ${summaryBn}।`,
+      answerBn: `${st.nameBn} স্টেশন বোর্ড (±3 ঘণ্টা): ${summaryBn}।`,
       answerEn: `${st.nameEn} Station Board (±3h): ${summaryEn}.`,
       suggestedAction: { tab: 'board' },
       asOf,
@@ -261,14 +262,14 @@ export function answerRailQuery(rawQuery: string, now: Date = new Date()): RailA
         .slice(0, 4)
         .map((tr) => {
           const dep = tr.stops.find((s) => s.stationId === fromSt.id)?.departure ?? '';
-          return `${tr.nameBn} (${tr.number}) ${dep}`;
+          return `${tr.nameBn} (${tr.number}) ${formatClock(dep)}`;
         })
         .join(', ');
       const topListEn = trains
         .slice(0, 4)
         .map((tr) => {
           const dep = tr.stops.find((s) => s.stationId === fromSt.id)?.departure ?? '';
-          return `${tr.nameEn} (${tr.number}) ${dep}`;
+          return `${tr.nameEn} (${tr.number}) ${formatClock(dep)}`;
         })
         .join(', ');
       const hubs = trains[0].priorityHubIds
@@ -305,7 +306,7 @@ export function answerRailQuery(rawQuery: string, now: Date = new Date()): RailA
   return {
     intent: 'UNKNOWN',
     answerBn:
-      'উদাহরণ হিসেবে জিজ্ঞাসা করুন: "ঢাকা থেকে সান্তাহার ট্রেন", "৭০৫ এর CHA বগি কোথায়?", "৭৫৩ টিকিট কখন খুলবে?", অথবা "ঢাকা স্টেশন বোর্ড"।',
+      'উদাহরণ হিসেবে জিজ্ঞাসা করুন: "ঢাকা থেকে সান্তাহার ট্রেন", "705 এর CHA বগি কোথায়?", "753 টিকিট কখন খুলবে?", অথবা "ঢাকা স্টেশন বোর্ড"।',
     answerEn:
       'Try asking: "Dhaka to Santahar trains", "Where is coach CHA on 705?", "When do tickets open for 753?", or "Dhaka station board".',
     asOf,

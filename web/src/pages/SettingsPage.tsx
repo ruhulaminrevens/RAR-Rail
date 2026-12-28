@@ -6,7 +6,7 @@ import { Icon } from '../components/Icon';
 import { NotifyCard } from '../components/NotifyCard';
 import type { Lang } from '../i18n';
 import { api } from '../lib/api';
-import { errorText } from '../lib/format';
+import { errorText, planName, roleName } from '../lib/format';
 import type { ColorSchemePref } from '../lib/theme';
 import { useUi } from '../lib/ui';
 
@@ -79,11 +79,11 @@ export function SettingsPage({ onChangeLang, theme, onChangeTheme, onUserUpdated
               {user && (
                 <>
                   <Fact label={T('নাম', 'Name')} value={user.name} />
-                  <Fact label={T('ইমেইল', 'Email')} value={user.email} />
-                  <Fact label="Role" value={user.role} />
+                  <Fact label={T('ইমেইল', 'Email')} value={user.email} wide />
+                  <Fact label="Role" value={roleName(user.role, T)} />
                   <Fact
                     label={T('প্ল্যান', 'Plan')}
-                    value={user.planTier + (user.planExpiresAt ? ` · ${user.planExpiresAt.slice(0, 10)}` : '')}
+                    value={planName(user.planTier) + (user.planExpiresAt ? ` · ${user.planExpiresAt.slice(0, 10)}` : '')}
                   />
                   <Fact label={T('এলার্টের সীমা', 'Alert limit')} value={String(user.maxActiveWatches)} />
                 </>
@@ -112,9 +112,9 @@ export function SettingsPage({ onChangeLang, theme, onChangeTheme, onUserUpdated
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function Fact({ label, value, wide }: { label: string; value: string; wide?: boolean }) {
   return (
-    <div>
+    <div className={wide ? 'wide' : undefined}>
       <span>{label}</span>
       <b>{value}</b>
     </div>
@@ -175,7 +175,7 @@ function ProCard({ user }: { user: PublicUser }) {
           {config.billingEnabled ? T('চালু', 'On') : T('এখন বন্ধ', 'Off for now')}
         </span>
       </div>
-      <p className="mu sm">{T('২৫টি এলার্ট, ৮-সিট গ্রুপ আর Telegram এলার্ট।', '25 alerts, 8-seat groups and Telegram alerts.')}</p>
+      <p className="mu sm">{T('25টি এলার্ট, গ্রুপ বুকিং আর Telegram এলার্ট।', '25 alerts, group plans and Telegram alerts.')}</p>
       <div className="kv">
         {numbers.length ? (
           numbers.map(([name, number]) => <Fact key={name} label={`${name} Send Money`} value={number ?? ''} />)
@@ -201,7 +201,7 @@ function ProCard({ user }: { user: PublicUser }) {
           onChange={setMethod}
         />
         <Inp
-          label={T('যে নম্বর থেকে পাঠিয়েছেন (শেষ ৪ ডিজিট)', 'Sender number (last 4 digits)')}
+          label={T('যে নম্বর থেকে পাঠিয়েছেন (শেষ 4 ডিজিট)', 'Sender number (last 4 digits)')}
           required
           inputMode="numeric"
           pattern="\d{4}"

@@ -3,6 +3,7 @@ import {
   calculateBookingWindow,
   getDhakaTodayIso,
 } from './booking-window';
+import { formatClock } from './clock';
 import { findTrainsBetween, formatFare, quoteFare, STATION_BY_ID } from './br-data';
 import {
   detectDateFromQuery,
@@ -140,4 +141,15 @@ export function isGroundedAnswer(answer: string, facts: string, question = ''): 
     if (!amounts.has((m[1] ?? m[2]).replace(/,/g, ''))) return false;
   }
   return true;
+}
+
+/**
+ * Writes the answer the way the rest of the app does: 12-hour times and one kind of digits.
+ * Only a 24-hour time taken from the facts is changed; one the model already wrote as 12-hour stays.
+ */
+export function toReadableAnswer(answer: string, facts: string): string {
+  const known = new Set(Array.from(facts.matchAll(/\b\d{2}:\d{2}\b(?!\s*[AP]M)/g), (m) => m[0]));
+  return normalizeBengaliDigits(answer).replace(/\b\d{2}:\d{2}\b(?!\s*[AP]\.?M)/gi, (time) =>
+    known.has(time) ? formatClock(time) : time,
+  );
 }

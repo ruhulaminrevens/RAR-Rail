@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { BD_TRAIN_TRACKING_PLAY_URL, buildOfficial16318SmsUri } from '../../../shared/booking-window';
 import { SEAT_CLASS_LABELS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
+import { formatClock } from '../../../shared/clock';
 import { getStationBoardEntries, locateCoachOnPlatform, type StationBoardEntry } from '../../../shared/station-board';
 import type { CoachPosition, FamilyCheckin } from '../../../shared/types';
+import { Clock } from '../components/Clock';
 import { Inp, Seg, Sel } from '../components/fields';
 import { Icon } from '../components/Icon';
 import { api } from '../lib/api';
@@ -29,7 +31,7 @@ function dhakaNow() {
   return {
     minutes: d.getUTCHours() * 60 + d.getUTCMinutes(),
     dow: d.getUTCDay(),
-    label: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`,
+    label: formatClock(`${d.getUTCHours()}:${pad(d.getUTCMinutes())}`),
   };
 }
 
@@ -76,6 +78,14 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
     [stationId, now, windowMinutes],
   );
   const location = locateCoachOnPlatform(train, coachCode);
+
+  // Keep the chosen coach visible in the sideways strip, without moving the page itself
+  const rakeRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const rake = rakeRef.current;
+    const chosen = rake?.querySelector<HTMLElement>('.cc.on');
+    if (rake && chosen) rake.scrollLeft = chosen.offsetLeft - rake.offsetLeft - (rake.clientWidth - chosen.offsetWidth) / 2;
+  }, [train, coachCode]);
   const rideDefinition = TRAIN_BY_NUMBER[rideTrain] ?? TRAINS[0];
   const delayText = delay > 0 ? T(`${delay} মিনিট দেরি`, `${delay} min late`) : T('সময়মতো', 'on time');
 
@@ -142,20 +152,21 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
       </div>
 
       <section className="card">
-        <div className="row sb">
+        <div className="ph">
           <h2>{T('আপনার বগি কোথায় থামবে', 'Where your coach stops')}</h2>
-          <span className="tag">{train.rakeType}</span>
+          <p className="mu sm">{train.rakeType}</p>
         </div>
         <div className="g2">
-          <Sel label={T('ট্রেন', 'Train')} value={train.number} options={trainOptions(lang)} onChange={changeTrain} />
+          <Sel wide label={T('ট্রেন', 'Train')} value={train.number} options={trainOptions(lang)} onChange={changeTrain} />
           <Sel
+            wide
             label={T('আপনার বগি', 'Your coach')}
             value={coachCode}
             options={train.coaches.filter((c) => c.classCode !== 'ENGINE').map(coachOption)}
             onChange={setCoachCode}
           />
         </div>
-        <div className="rake">
+        <div className="rake" ref={rakeRef}>
           {train.coaches.map((c) => {
             const engine = c.classCode === 'ENGINE';
             return (
@@ -217,8 +228,8 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
             label={T('সময়সীমা', 'Time range')}
             value={windowMinutes}
             options={[
-              [60, T('±১ ঘণ্টা', '±1 hour')],
-              [180, T('±৩ ঘণ্টা', '±3 hours')],
+              [60, T('±1 ঘণ্টা', '±1 hour')],
+              [180, T('±3 ঘণ্টা', '±3 hours')],
               [720, T('সারাদিন', 'Full day')],
             ]}
             onChange={setWindowMinutes}
@@ -226,7 +237,7 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
           {entries.length === 0 ? (
             <p className="mu">
               {T(
-                'এই সময়সীমায় কোনো নির্ধারিত ট্রেন নেই। ±৩ ঘণ্টা বা সারাদিন বেছে দেখুন।',
+                'এই সময়সীমায় কোনো নির্ধারিত ট্রেন নেই। ±3 ঘণ্টা বা সারাদিন বেছে দেখুন।',
                 'No scheduled train in this range. Try ±3 hours or the full day.',
               )}
             </p>
@@ -257,8 +268,9 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
             </div>
             <form className="net" onSubmit={sendCheckin}>
               <div className="g2">
-                <Sel label={T('ট্রেন', 'Train')} value={rideTrain} options={trainOptions(lang)} onChange={changeRide} />
+                <Sel wide label={T('ট্রেন', 'Train')} value={rideTrain} options={trainOptions(lang)} onChange={changeRide} />
                 <Sel
+                  wide
                   label={T('এখন যে স্টেশনে', 'Station now')}
                   value={rideStation}
                   options={stopOptions(rideDefinition, lang, [], true)}
@@ -364,8 +376,8 @@ function BoardRow({ entry }: { entry: StationBoardEntry }) {
   else tag = ['tag g', T(`${gap} পর`, `in ${gap}`)];
   return (
     <div className="li">
-      <b className="num" style={{ fontSize: 20, width: 56 }}>
-        {entry.departure ?? entry.arrival}
+      <b className="when">
+        <Clock time={entry.departure ?? entry.arrival} />
       </b>
       <div className="gr">
         <b>
@@ -373,7 +385,7 @@ function BoardRow({ entry }: { entry: StationBoardEntry }) {
         </b>
         <div className="mu sm">
           {stationName(stops[0].stationId, lang)} → {stationName(stops[stops.length - 1].stationId, lang)}
-          {entry.arrival && entry.departure && entry.arrival !== entry.departure && T(` · পৌঁছায় ${entry.arrival}`, ` · arrives ${entry.arrival}`)}
+          {entry.arrival && entry.departure && entry.arrival !== entry.departure && T(` · পৌঁছায় ${formatClock(entry.arrival)}`, ` · arrives ${formatClock(entry.arrival)}`)}
           {!entry.departure && T(' · শেষ স্টেশন', ' · last stop')}
         </div>
       </div>

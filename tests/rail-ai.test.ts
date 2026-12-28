@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildRailFacts, isGroundedAnswer } from '../shared/rail-facts';
+import { buildRailFacts, isGroundedAnswer, toReadableAnswer } from '../shared/rail-facts';
 import type { Env } from '../worker/src/env';
 import { answerWithRailAi, readModelText } from '../worker/src/rail-ai';
 import { cleanMessages } from '../worker/src/routes/ai-chat';
@@ -55,7 +55,7 @@ describe('Answer check', () => {
 describe('RAR AI', () => {
   it('returns the model answer in either response shape', async () => {
     const t = setup({ choices: [{ message: { content: 'একতা **10:15** এ ছাড়ে।' } }] });
-    expect(await ask(t.env, 'ঢাকা থেকে সান্তাহার ট্রেন')).toMatchObject({ source: 'ai', answer: 'একতা 10:15 এ ছাড়ে।' });
+    expect(await ask(t.env, 'ঢাকা থেকে সান্তাহার ট্রেন')).toMatchObject({ source: 'ai', answer: 'একতা 10:15 AM এ ছাড়ে।' });
     expect(readModelText({ response: ' ok ' })).toBe('ok');
   });
 
@@ -112,5 +112,15 @@ describe('RAR AI in Telegram', () => {
     expect(await send(t.env, 123, 'কোন ট্রেন ভালো?')).toBe('ভালো &lt;ট্রেন&gt;');
     expect(await send(t.env, 999, 'কোন ট্রেন ভালো?')).toContain('শুধু অনুমোদিত সদস্যদের জন্য');
     expect(t.run).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('toReadableAnswer', () => {
+  const facts = '757 departs 20:00, arrives 00:10; opens 3 Jan 2027 · 8:00 AM; 705 departs 10:15';
+  it('turns timetable times into 12-hour times with one kind of digits', () => {
+    expect(toReadableAnswer('৭৫৭ ছাড়ে ২০:০০, নামে 00:10', facts)).toBe('757 ছাড়ে 8:00 PM, নামে 12:10 AM');
+  });
+  it('leaves times alone that already say AM or PM, or are not in the facts', () => {
+    expect(toReadableAnswer('10:15 AM, 08:00 AM, 03:05', facts)).toBe('10:15 AM, 08:00 AM, 03:05');
   });
 });

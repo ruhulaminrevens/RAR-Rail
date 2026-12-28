@@ -1,14 +1,15 @@
 import { useState } from 'react';
+import { normalizeBengaliDigits } from '../../../shared/nl-query';
 import type { RouteNotice } from '../../../shared/types';
 import { useUi } from '../lib/ui';
 import { Icon } from './Icon';
 
 const FALLBACK_NOTICE: RouteNotice = {
   id: 'local-jan-2027-rule',
-  titleBn: '১ জানুয়ারি ২০২৭ থেকে ৭ দিন আগে টিকিট',
+  titleBn: '1 জানুয়ারি 2027 থেকে 7 দিন আগে টিকিট',
   titleEn: 'From 1 January 2027 tickets open 7 days ahead',
-  bodyBn: 'আন্তঃনগর ট্রেনের অগ্রিম টিকিট ১০ দিনের বদলে ৭ দিন আগে, সকাল ৮টায় খুলবে। স্ট্যান্ডিং টিকিটে কোচ নম্বর থাকবে।',
-  bodyEn: 'Intercity advance tickets open 7 days ahead instead of 10, at 08:00. Standing tickets will show a coach number.',
+  bodyBn: 'আন্তঃনগর ট্রেনের অগ্রিম টিকিট 10 দিনের বদলে 7 দিন আগে, সকাল 8টায় খুলবে। স্ট্যান্ডিং টিকিটে কোচ নম্বর থাকবে।',
+  bodyEn: 'Intercity advance tickets open 7 days ahead instead of 10, at 8 AM. Standing tickets will show a coach number.',
   severity: 'warning',
   active: true,
   createdAt: '2026-12-27T00:00:00.000Z',
@@ -26,8 +27,8 @@ export function NoticeBanner({ notices }: { notices: RouteNotice[] }) {
         <div key={notice.id} className={TONE[notice.severity]} role={notice.severity === 'critical' ? 'alert' : 'status'}>
           <Icon name={notice.severity === 'info' ? 'info' : 'alert'} />
           <div className="gr">
-            <b>{T(notice.titleBn, notice.titleEn)}</b>
-            <div>{T(notice.bodyBn, notice.bodyEn)}</div>
+            <b>{T(normalizeBengaliDigits(notice.titleBn), notice.titleEn)}</b>
+            <div>{T(normalizeBengaliDigits(notice.bodyBn), notice.bodyEn)}</div>
           </div>
           <button
             type="button"

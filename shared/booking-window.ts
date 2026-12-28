@@ -40,12 +40,12 @@ export function calculateBookingWindow(
   let advanceDays = 7;
   let releaseHourDhaka = 8;
   let ruleLabelEn = '7-Day Advance Rule (Effective Jan 1, 2027)';
-  let ruleLabelBn = '৭ দিনের অগ্রিম নিয়ম (১ জানুয়ারি ২০২৭ থেকে কার্যকর)';
+  let ruleLabelBn = '7 দিনের অগ্রিম নিয়ম (1 জানুয়ারি 2027 থেকে কার্যকর)';
 
   if (mode === 'force_10day') {
     advanceDays = 10;
     ruleLabelEn = '10-Day Advance Rule (Legacy)';
-    ruleLabelBn = '১০ দিনের অগ্রিম নিয়ম (পুরোনো)';
+    ruleLabelBn = '10 দিনের অগ্রিম নিয়ম (পুরোনো)';
   } else if (mode === 'eid_shift') {
     advanceDays = 10;
     releaseHourDhaka = zone === 'west' ? 8 : 14;
@@ -55,15 +55,15 @@ export function calculateBookingWindow(
         : 'Eid Shift · East Zone (02:00 PM Dhaka)';
     ruleLabelBn =
       zone === 'west'
-        ? 'ঈদ শিফট · পশ্চিমাঞ্চল (সকাল ৮:০০টা)'
-        : 'ঈদ শিফট · পূর্বাঞ্চল (দুপুর ২:০০টা)';
+        ? 'ঈদ শিফট · পশ্চিমাঞ্চল (সকাল 8:00টা)'
+        : 'ঈদ শিফট · পূর্বাঞ্চল (দুপুর 2:00টা)';
   } else if (mode === 'auto_jan2027_7day') {
     // Check whether the booking open moment falls before Jan 1, 2027 Dhaka time
     const effectiveNowMs = now.getTime();
     if (effectiveNowMs < JAN_1_2027_DHAKA_START_MS && journeyMidnightDhakaUtcMs < Date.UTC(2027, 0, 8, 0, 0, 0) - DHAKA_OFFSET_MS) {
       advanceDays = 10;
       ruleLabelEn = '10-Day Advance Rule (Switches to 7 Days on Jan 1, 2027)';
-      ruleLabelBn = '১০ দিনের নিয়ম (১ জানুয়ারি ২০২৭ থেকে ৭ দিন হবে)';
+      ruleLabelBn = '10 দিনের নিয়ম (1 জানুয়ারি 2027 থেকে 7 দিন হবে)';
     }
   }
 
@@ -78,7 +78,7 @@ export function calculateBookingWindow(
 
   const ampm = releaseHourDhaka >= 12 ? 'PM' : 'AM';
   const hour12 = releaseHourDhaka % 12 === 0 ? 12 : releaseHourDhaka % 12;
-  const opensAtDhakaLabel = `${String(od).padStart(2, '0')} ${MONTHS_SHORT[om - 1]} ${oy} · ${String(hour12).padStart(2, '0')}:00 ${ampm} BST`;
+  const opensAtDhakaLabel = `${od} ${MONTHS_SHORT[om - 1]} ${oy} · ${hour12}:00 ${ampm}`;
 
   return {
     journeyDate: journeyDateIso,

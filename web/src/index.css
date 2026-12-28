@@ -667,7 +667,7 @@ body {
 }
 .stops li {
   display: grid;
-  grid-template-columns: 52px 14px minmax(0,1fr);
+  grid-template-columns: 70px 14px minmax(0,1fr);
   gap: 10px;
   align-items: center;
   min-height: 32px;
@@ -685,7 +685,7 @@ body {
 .stops li:not(:last-child):after {
   content: "";
   position: absolute;
-  left: 67px;
+  left: 85px;
   top: 20px;
   height: 26px;
   width: 2px;
@@ -1111,6 +1111,7 @@ body {
 .nav {
   display: grid;
   grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: 4px;
   background: var(--sf);
   border-top: 1px solid var(--ln);
   padding: 5px 4px 7px;
@@ -1478,5 +1479,39 @@ body {
   .rr .fab {
     right: 28px;
     bottom: 28px;
+  }
+}
+
+/* Timetable times: the clock reads first, AM or PM after it */
+.ck {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.ck small {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mu);
+}
+.when {
+  flex: none;
+  width: 50px;
+  font-size: 20px;
+  line-height: 1.1;
+}
+.when small {
+  display: block;
+  margin-top: 2px;
+}
+.kv .wide {
+  grid-column: 1 / -1;
+}
+@media (max-width: 480px) {
+  .g2 .wide {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 900px) {
+  .cols .g2 .wide {
+    grid-column: 1 / -1;
   }
 }
