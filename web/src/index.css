@@ -2840,7 +2840,61 @@ ol.how .bt {
   .duo {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   }
+  /* Both columns end at the same height: the marked card of a column takes what is left */
+  .even {
+    align-items: stretch;
+  }
+  .even > .stack {
+    display: flex;
+    flex-direction: column;
+  }
+  .stack > .grow {
+    flex: 1 0 auto;
+  }
+  .grow:has(.ms) {
+    display: flex;
+    flex-direction: column;
+  }
+  .grow > .map {
+    flex: 1;
+    display: flex;
+    min-height: 380px;
+  }
+  .grow .ms {
+    flex: 1;
+    height: auto !important;
+    contain: size;
+  }
+  /* The map is always beside the list here */
+  .lv-seg .seg button:nth-child(2) {
+    display: none;
+  }
+  .hand {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: end;
+  }
+  .hand > * {
+    grid-column: span 2;
+  }
+  .hand > button {
+    grid-column: span 3;
+  }
+  .sc-map {
+    height: calc(100dvh - 290px);
+    min-height: 420px;
+  }
   .toph {
     grid-template-columns: minmax(0, 1fr) 380px;
   }
+}
+
+/* One column of a two-column page */
+.stack {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.hand .g2 > :only-child {
+  grid-column: 1 / -1;
 }

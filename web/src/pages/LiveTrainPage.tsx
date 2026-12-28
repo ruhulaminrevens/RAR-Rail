@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { TRAIN_BY_NUMBER } from '../../../shared/br-data';
 import { plannedPositions, plannedStops, positionAt, type LiveTrain, type PlannedPosition } from '../../../shared/live-train';
-import { FamilyCheckins } from '../components/live/FamilyCheckins';
+import type { FamilyCheckin } from '../../../shared/types';
+import { CheckinForm, FamilyPlaces } from '../components/live/FamilyCheckins';
 import { placeAt, RailMap, StationLabel } from '../components/live/RailMap';
 import { StationBoard } from '../components/live/StationBoard';
 import { TrainView, type TrainTab } from '../components/live/TrainView';
@@ -36,6 +37,7 @@ export function LiveTrainPage({ jump }: { jump: Jump }) {
   const [fresh, setFresh] = useState(30);
   const [allPlanned, setAllPlanned] = useState(false);
   const [picked, setPicked] = useState('');
+  const [checkins, setCheckins] = useState<FamilyCheckin[]>([]);
   const now = useNow();
   const { data } = usePolled(online && !open ? () => api.getLiveTrains() : null, 'live', REFRESH_MS);
 
@@ -45,6 +47,14 @@ export function LiveTrainPage({ jump }: { jump: Jump }) {
     const seen = new Set(shown.map((t) => t.trainNumber));
     return plannedPositions(now).filter((p) => !seen.has(p.train.number));
   }, [now, shown]);
+
+  useEffect(() => {
+    if (!online) return;
+    api
+      .getCheckins()
+      .then((res) => setCheckins(res.checkins))
+      .catch(() => {});
+  }, [online]);
 
   function openTrain(train: string, tab: TrainTab = 'stops') {
     saveLastTrain(train);
@@ -76,22 +86,24 @@ export function LiveTrainPage({ jump }: { jump: Jump }) {
           {T(`${shown.length}টি live`, `${shown.length} live`)}
         </span>
       </div>
-      <Seg
-        bare
-        label={T('কী দেখবেন', 'What to show')}
-        value={view}
-        options={[
-          ['list', T('তালিকা', 'List')],
-          ['map', T('ম্যাপ', 'Map')],
-          ['station', T('স্টেশন', 'Station')],
-        ]}
-        onChange={setView}
-      />
+      <div className="lv-seg">
+        <Seg
+          bare
+          label={T('কী দেখবেন', 'What to show')}
+          value={view}
+          options={[
+            ['list', T('তালিকা', 'List')],
+            ['map', T('ম্যাপ', 'Map')],
+            ['station', T('স্টেশন', 'Station')],
+          ]}
+          onChange={setView}
+        />
+      </div>
 
-      {view === 'station' ? (
-        <StationBoard lives={lives} nowMs={now} onOpen={openTrain} />
-      ) : (
-        <div className="cols duo">
+      <div className="cols duo even">
+        {view === 'station' ? (
+          <StationBoard lives={lives} nowMs={now} onOpen={openTrain} />
+        ) : (
           <section className={view === 'list' ? 'card' : 'card beside'}>
             <Pick
               kind="train"
@@ -120,8 +132,14 @@ export function LiveTrainPage({ jump }: { jump: Jump }) {
             {shown.length === 0 ? (
               <p className="mu">
                 {online
-                  ? T('এই সময়ের মধ্যে কেউ location পাঠায়নি। ট্রেনে থাকলে ট্রেনটি খুলে “আমি এই ট্রেনে আছি” চালু করুন।', 'Nobody has shared a location in this time. If you are on a train, open it and switch on “I am on this train”.')
-                  : T('Live দেখতে ইন্টারনেট আর login লাগবে। নিচের হিসাব offline-এও চলে।', 'Live trains need the internet and a signed-in account. The estimates below work offline.')}
+                  ? T(
+                      'এই সময়ের মধ্যে কেউ location পাঠায়নি। ট্রেনে থাকলে ট্রেনটি খুলে “আমি এই ট্রেনে আছি” চালু করুন।',
+                      'Nobody has shared a location in this time. If you are on a train, open it and switch on “I am on this train”.',
+                    )
+                  : T(
+                      'Live দেখতে ইন্টারনেট আর login লাগবে। নিচের হিসাব offline-এও চলে।',
+                      'Live trains need the internet and a signed-in account. The estimates below work offline.',
+                    )}
               </p>
             ) : (
               <div>
@@ -148,7 +166,9 @@ export function LiveTrainPage({ jump }: { jump: Jump }) {
               </button>
             )}
           </section>
-          <section className={view === 'map' ? 'card' : 'card beside'}>
+        )}
+        <div className="stack">
+          <section className={view === 'map' ? 'card grow' : 'card grow beside'}>
             <CountryMap lives={shown} planned={planned} picked={picked} onPick={setPicked} />
             <div className="key">
               <span>
@@ -162,10 +182,10 @@ export function LiveTrainPage({ jump }: { jump: Jump }) {
             </div>
             <PickedRow lives={shown} planned={planned} picked={picked} onOpen={openTrain} />
           </section>
+          <FamilyPlaces checkins={checkins} />
         </div>
-      )}
-
-      <FamilyCheckins />
+      </div>
+      <CheckinForm onSent={(checkin) => setCheckins((all) => [checkin, ...all])} />
     </>
   );
 }
@@ -222,7 +242,12 @@ function PlannedRow({ planned, onOpen }: { planned: PlannedPosition; onOpen: (tr
       <span className="no">{train.number}</span>
       <span className="gr">
         <b>{trainName(train, lang)}</b>
-        <span className="mu sm">{T(`${stationName(before.stationId, lang)} আর ${stationName(next.stationId, lang)} স্টেশনের মাঝে`, `Between ${stationName(before.stationId, lang)} and ${stationName(next.stationId, lang)}`)}</span>
+        <span className="mu sm">
+          {T(
+            `${stationName(before.stationId, lang)} আর ${stationName(next.stationId, lang)} স্টেশনের মাঝে`,
+            `Between ${stationName(before.stationId, lang)} and ${stationName(next.stationId, lang)}`,
+          )}
+        </span>
       </span>
       <span className="mu sm num">{Math.round((km / plan[plan.length - 1].km) * 100)}%</span>
     </button>

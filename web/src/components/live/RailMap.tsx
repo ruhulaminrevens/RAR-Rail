@@ -38,7 +38,7 @@ export function StationLabel({ id, className = '' }: { id: string; className?: s
 }
 
 /** The railway of the country. `fit` is what should fill the frame at first; otherwise the whole country does. */
-export function RailMap({ height, route, fit, focus, children }: { height: number; route?: GeoPoint[]; fit?: GeoPoint[]; focus?: GeoPoint | null; children: (view: MapScale) => ReactNode }) {
+export function RailMap({ height: phoneHeight, route, fit, focus, children }: { height: number; route?: GeoPoint[]; fit?: GeoPoint[]; focus?: GeoPoint | null; children: (view: MapScale) => ReactNode }) {
   const { T } = useUi();
   const network = useMemo(
     () =>
@@ -58,11 +58,16 @@ export function RailMap({ height, route, fit, focus, children }: { height: numbe
   }, [fit]);
   const [zoom, setZoom] = useState<number | null>(null);
   const [width, setWidth] = useState(0);
+  // On a wide screen the map fills its column, see .grow in index.css
+  const [height, setHeight] = useState(phoneHeight);
 
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    const observer = new ResizeObserver(([entry]) => {
+      setWidth(entry.contentRect.width);
+      setHeight(entry.contentRect.height);
+    });
     observer.observe(frame);
     return () => observer.disconnect();
   }, []);
@@ -102,7 +107,7 @@ export function RailMap({ height, route, fit, focus, children }: { height: numbe
 
   return (
     <div className="map">
-      <div className="ms" style={{ height }} ref={frameRef}>
+      <div className="ms" style={{ height: phoneHeight }} ref={frameRef}>
         <div className="mi" style={{ width: mapWidth, height: (mapWidth * MAP_H) / MAP_W }}>
           <svg className="base" viewBox={`0 0 ${MAP_W} ${MAP_H}`} aria-hidden="true">
             <path className="m-land" d={LAND} />

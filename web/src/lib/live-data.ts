@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 /** The time, renewed twice a minute. */
 export function useNow(): number {
@@ -41,4 +41,18 @@ export function usePolled<V>(load: (() => Promise<V>) | null, key: string, every
 
   // An answer about another train is never shown as this one's
   return { data: held?.key === key ? held.data : null, reload, set };
+}
+
+const WIDE = '(min-width: 960px)';
+
+/** True on a screen wide enough for two columns, the same limit as in index.css. */
+export function useWide(): boolean {
+  return useSyncExternalStore(
+    (changed) => {
+      const query = window.matchMedia(WIDE);
+      query.addEventListener('change', changed);
+      return () => query.removeEventListener('change', changed);
+    },
+    () => window.matchMedia(WIDE).matches,
+  );
 }
