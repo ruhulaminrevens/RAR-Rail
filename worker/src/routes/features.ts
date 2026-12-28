@@ -1,6 +1,6 @@
 import { calculateBookingWindow } from '../../../shared/booking-window';
 import { STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shared/br-data';
-import { buildDefaultGroupSlots } from '../../../shared/planner';
+import { buildDefaultGroupSlots, isValidTrainRoute } from '../../../shared/planner';
 import type { PublicUser, SeatClassCode } from '../../../shared/types';
 import { json } from '../auth';
 import type { Env } from '../env';
@@ -99,6 +99,10 @@ export async function handleCreateWatch(user: PublicUser, request: Request, env:
 
   if (!train || !fromStation || !toStation || !/^\d{4}-\d{2}-\d{2}$/.test(journeyDate) || qty < 1 || qty > 4) {
     return json({ error: 'VALIDATION_ERROR', message: 'Invalid train, station, date, or seat qty (1-4).' }, 422);
+  }
+
+  if (!isValidTrainRoute(train, fromStation.id, toStation.id)) {
+    return json({ error: 'INVALID_ROUTE', message: `Train ${train.number} does not run from ${fromStation.nameEn} to ${toStation.nameEn}.` }, 422);
   }
 
   const activeCountRow = await env.DB.prepare(
@@ -259,6 +263,10 @@ export async function handleCreateGroupPlan(user: PublicUser, request: Request, 
   const train = body.trainNumber ? TRAIN_BY_NUMBER[body.trainNumber] : undefined;
   if (!train || !body.fromStationId || !body.toStationId || !body.journeyDate) {
     return json({ error: 'VALIDATION_ERROR', message: 'Train, route, and journey date are required.' }, 422);
+  }
+
+  if (!isValidTrainRoute(train, body.fromStationId, body.toStationId)) {
+    return json({ error: 'INVALID_ROUTE', message: `Train ${train.number} does not run on this route.` }, 422);
   }
 
   const planId = crypto.randomUUID();

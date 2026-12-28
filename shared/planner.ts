@@ -57,6 +57,29 @@ export function resolveOriginDateForBoarding(
   return { originDateIso, runsOnOriginDate, boardingDayOffset: offset };
 }
 
+/** Bangladesh Railway: at most 4 tickets per journey with one registered ID. */
+export const MAX_TICKETS_PER_ID = 4;
+
+/**
+ * Every leg of a split journey needs its own ticket per passenger, so 4 passengers on 2 legs need 8 tickets.
+ * `idsNeeded` is the safe count: it assumes both legs share one ID's per-journey limit.
+ */
+export function calculateTicketNeed(
+  legCount: number,
+  passengers: number,
+): { totalTickets: number; idsNeeded: number; exceedsSingleId: boolean } {
+  const totalTickets = legCount * passengers;
+  const idsNeeded = Math.ceil(totalTickets / MAX_TICKETS_PER_ID);
+  return { totalTickets, idsNeeded, exceedsSingleId: idsNeeded > 1 };
+}
+
+/** True when the train stops at both stations, in that travel direction. */
+export function isValidTrainRoute(train: TrainDefinition, fromStationId: string, toStationId: string): boolean {
+  const from = train.stops.find((s) => s.stationId === fromStationId);
+  const to = train.stops.find((s) => s.stationId === toStationId);
+  return Boolean(from && to && from.seq < to.seq);
+}
+
 /**
  * Pure 1-Break Split-Journey Planner (1–4 seats per NID account rule).
  * Priority order:

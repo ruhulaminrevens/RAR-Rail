@@ -42,17 +42,17 @@ npx wrangler secret put TELEGRAM_BOT_TOKEN
 
 ## 4. Connect Custom Domain `rail.freebangla.com`
 
-1. Add `freebangla.com` to your free Cloudflare account (point Hostinger nameservers to Cloudflare — takes ~5 minutes, keeps existing Hostinger web/email records intact).
-2. In `wrangler.jsonc`, uncomment:
-   ```jsonc
-   "routes": [
-     { "pattern": "rail.freebangla.com", "custom_domain": true }
-   ]
-   ```
-3. Deploy:
+1. Save a copy of every DNS record currently in Hostinger (website, `www`, email MX/SPF/DKIM/DMARC). If DNSSEC is on, turn it off first and wait for the old DS record to expire (usually 24-48 hours).
+2. In Cloudflare, choose **Onboard a domain** -> `freebangla.com` -> Free plan. The automatic scan can miss records, so compare it with your saved copy and add anything missing. Keep existing records **DNS only**.
+3. Delete the old `rail` record in Cloudflare DNS (the Worker creates its own; an existing CNAME blocks it).
+4. In Hostinger, replace the nameservers with the two Cloudflare gives you. This can take up to 24 hours. Wait until the zone shows **Active**.
+5. `wrangler.jsonc` already attaches `rail.freebangla.com`. Once the zone is active, deploy (a deploy before that fails):
    ```bash
    npm run deploy
    ```
+
+To roll back, restore the previous nameservers in Hostinger.
+
 Cloudflare automatically issues free SSL for `https://rail.freebangla.com` and serves both the PWA and `/api/*` from the same origin!
 
 ## 5. Optional Telegram Bot & Mini App Setup

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { addDaysToIsoDate, buildOfficialPortalUrl, getDhakaTodayIso } from '../../../shared/booking-window';
 import { STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
-import { buildDefaultGroupSlots } from '../../../shared/planner';
+import { buildDefaultGroupSlots, isValidTrainRoute } from '../../../shared/planner';
 import type { GroupBookingPlan, PublicUser, SeatClassCode } from '../../../shared/types';
 import type { Lang } from '../i18n';
 import { api } from '../lib/api';
@@ -39,6 +39,15 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
   async function handleCreatePlan(e: FormEvent) {
     e.preventDefault();
     setStatusMsg(null);
+
+    if (!isValidTrainRoute(TRAIN_BY_NUMBER[trainNumber], fromId, toId)) {
+      setStatusMsg(
+        lang === 'bn'
+          ? '⛔ এই ট্রেন এই রুটে চলে না। ট্রেন বা স্টেশন বদলে আবার চেষ্টা করুন।'
+          : '⛔ This train does not run on this route. Change the train or stations and try again.',
+      );
+      return;
+    }
 
     if (user && !offlineMode) {
       try {
