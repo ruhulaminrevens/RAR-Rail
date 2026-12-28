@@ -67,3 +67,23 @@ Cloudflare automatically issues free SSL for `https://rail.freebangla.com` and s
    ```
 4. In `@BotFather` → `/mybots` → Bot Settings → Menu Button / Main Mini App → set URL to `https://rail.freebangla.com`.
 5. Each approved family member sends `/id` to the bot and pastes their numeric Chat ID into **Settings → Telegram Chat ID**.
+
+## 6. Phase 3 Upgrades (`0002_subscriptions.sql`, `RAR-AI` & Optional Billing)
+
+1. **Apply Subscription Queue Migration (`migrations/0002_subscriptions.sql`):**
+   - Via CLI: `npm run migrate:remote`
+   - Or directly in **Cloudflare Dashboard → Storage & Databases → D1 → `rar-rail-db` → Console**: paste and run `migrations/0002_subscriptions.sql`.
+2. **Optional `RAR-AI` Read-Only Tool Bridge (`/api/v1/ai/*`):**
+   ```bash
+   npx wrangler secret put RAR_AI_READ_TOKEN
+   ```
+   Call read-only endpoints with `Authorization: Bearer <RAR_AI_READ_TOKEN>`:
+   - `GET /api/v1/ai/search-runs?from=dhaka&to=santahar&date=2027-01-10`
+   - `GET /api/v1/ai/drop-window?train=705&date=2027-01-10`
+   - `GET /api/v1/ai/coach-position?train=705&coach=CHA`
+   - `GET /api/v1/ai/station-board?station=dhaka&window=180`
+   - `POST /api/v1/ai/ask` with `{ "query": "৭০৫ এর CHA বগি কোথায়?" }`
+3. **Optional Pro Subscription Verification (`bKash / Nagad / Rocket`):**
+   - Disabled by default (`BILLING_ENABLED="false"` in `wrangler.jsonc`) so family users never see payment prompts.
+   - Whenever you want to enable paid plans for outside users, set `BILLING_ENABLED="true"` and configure `BILLING_BKASH_NUMBER`, `BILLING_NAGAD_NUMBER`, `BILLING_ROCKET_NUMBER` in Cloudflare Workers Variables. Submitted TrxIDs appear in `/admin` for 1-click approval.
+

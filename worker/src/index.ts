@@ -30,6 +30,14 @@ import {
   handleListWatches,
   handleUpdateGroupSlot,
 } from './routes/features';
+import { handleAiReadRoute } from './routes/ai-tools';
+import {
+  handleAdminListPayments,
+  handleAdminReviewPayment,
+  handleGetBillingConfig,
+  handleListMyPayments,
+  handleSubmitPayment,
+} from './routes/billing';
 import { handleTelegramWebhook } from './routes/telegram';
 
 function applySecurityHeaders(response: Response): Response {
@@ -166,6 +174,16 @@ export default {
           return applySecurityHeaders(await handleTelegramWebhook(request, env));
         }
 
+        // Public billing config (returns billingEnabled flag & plan pricing)
+        if (path === '/api/billing/config' && method === 'GET') {
+          return applySecurityHeaders(handleGetBillingConfig(env));
+        }
+
+        // Strictly read-only RAR-AI tool endpoints (Bearer RAR_AI_READ_TOKEN or approved session)
+        if (path.startsWith('/api/v1/ai/')) {
+          return applySecurityHeaders(await handleAiReadRoute(request, path, env));
+        }
+
         // Auth endpoints
         if (path === '/api/auth/register' && method === 'POST') {
           return applySecurityHeaders(await handleRegister(request, env));
@@ -214,7 +232,22 @@ export default {
           if (noticeMatch && method === 'PATCH') {
             return applySecurityHeaders(await handleAdminToggleNotice(noticeMatch[1], request, env));
           }
+          if (path === '/api/admin/payments' && method === 'GET') {
+            return applySecurityHeaders(await handleAdminListPayments(env));
+          }
+          const payMatch = path.match(/^\/api\/admin\/payments\/([^/]+)$/);
+          if (payMatch && method === 'PATCH') {
+            return applySecurityHeaders(await handleAdminReviewPayment(payMatch[1], user, request, env));
+          }
           return applySecurityHeaders(json({ error: 'NOT_FOUND' }, 404));
+        }
+
+        // Member billing endpoints (available to signed-in users so expired/free users can renew)
+        if (path === '/api/billing/my-requests' && method === 'GET') {
+          return applySecurityHeaders(await handleListMyPayments(user, env));
+        }
+        if (path === '/api/billing/submit' && method === 'POST') {
+          return applySecurityHeaders(await handleSubmitPayment(user, request, env));
         }
 
         // Approved + active subscription gate for member endpoints

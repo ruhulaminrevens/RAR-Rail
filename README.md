@@ -208,21 +208,26 @@ flowchart LR
 
 ```text
 RAR-Rail/
-├── migrations/0001_init.sql          # D1 SQLite schema + Jan 1, 2027 notice seed
+├── migrations/
+│   ├── 0001_init.sql                 # D1 SQLite schema + Jan 1, 2027 notice seed
+│   └── 0002_subscriptions.sql        # bKash/Nagad/Rocket TrxID payment verification queue
 ├── shared/                           # Pure TypeScript domain logic (shared by Web & Worker)
-│   ├── br-data.ts                    # East/West stations, intercity schedules, priority hubs & coach order
+│   ├── br-data.ts                    # 85 stations, 76 bidirectional intercity trains, priority hubs & coach order
 │   ├── booking-window.ts             # Jan 1 2027 7-day calculator, deep links & 16318 SMS
 │   ├── planner.ts                    # 1-break split matrix, STALE/UNKNOWN hygiene & 8-seat splitter
-│   └── station-board.ts              # ±1h/24h Station Board & Platform Coach Position finder
+│   ├── station-board.ts              # ±1h/24h Station Board & Platform Coach Position finder
+│   ├── nl-query.ts                   # Zero-cost Bangla/EN deterministic Rail Assistant engine
+│   ├── snapshot.ts                   # Sanitized RAR-Rail-Assist JSON snapshot parser (rejects secrets/PII)
+│   └── telegram-commands.ts          # Telegram Bot /start, /id, /drop, /coach, /board handlers
 ├── worker/src/                       # Cloudflare Worker API + Master Cron
 │   ├── index.ts                      # Router, security headers, SPA assets & Cron dispatcher
 │   ├── crypto.ts                     # PBKDF2, HMAC sessions & Telegram initData verification
 │   ├── auth.ts                       # Register, Login, Pending Gate & Admin bootstrap
-│   └── routes/{admin,features}.ts    # /api/admin/*, /api/watches, /api/group-plans, /api/checkins
+│   └── routes/{admin,features,ai-tools,billing,telegram}.ts
 ├── web/src/                          # React 19 + VitePWA + Noto Sans Bengali UI
 │   ├── pages/                        # HomePage, SplitMatrixPage, StationBoardPage, GroupBookingPage, TicketVaultPage, AdminPage, SettingsPage
-│   └── components/                   # AuthGate, NoticeBanner
-├── tests/                            # Vitest unit suites (15/15 passing)
+│   └── components/                   # AuthGate, NoticeBanner, RailAssistantBar
+├── tests/                            # Vitest unit suites (planner, booking-window, PDF, Telegram, NL-query, snapshot)
 └── docs/DEPLOY-RAIL-FREEBANGLA.md    # Step-by-step zero-cost deployment guide
 ```
 
@@ -235,11 +240,14 @@ RAR-Rail/
 - [x] **Phase 1 — Core Family Hub & SaaS Auth Foundation (`main`)**
   - Offline East/West timetable, Jan 1 2027 7-Day Drop Sniper, Smart Split Matrix, Station Board (±1h/24h), Platform Coach Position Guide, 8-Seat Group Booking War-Room, Offline Ticket Vault, Registration + Admin Approval (`/admin`), Cloudflare Worker + D1 + 1x Cron, CI & unit tests.
 - [x] **Phase 2 — Bidirectional BR Dataset, Client-Side PDF e-Ticket Parser & Telegram Bot Commands**
-  - Expanded to **47 stations & 40 bidirectional East/West intercity trains** (Up & Down pairs across North Bengal, Rajshahi, Khulna, Chattogram, Cox's Bazar & Sylhet), **100% offline client-side `pdfjs-dist` BR e-Ticket PDF parser** (Zero Cloud PII), `DELETE /api/group-plans/:id`, and **Telegram Bot webhook commands** (`/start`, `/id`, `/drop`, `/coach`, `/board`, `/help`).
-- [ ] **Phase 3 — `RAR-AI` Read-Only Tools & Desktop Extension Snapshot Bridge**
-  - Read-only `RAR-AI` Bangla natural-language route queries (`rail.searchTrains`, `rail.nextDropWindow`) and optional sanitized copy/paste snapshot import from `RAR-Rail-Assist`.
-- [ ] **Phase 4 — Subscription / Manual bKash Verification & Optional Approved Live Feed Adapter**
-  - Self-serve Pro plan renewal workflow in `/admin` and clean plug-in interface if an officially authorized availability feed becomes available (`LIVE_FEED_PROVIDER=disabled` by default).
+  - Expanded to **47 stations & 40 bidirectional East/West intercity trains**, **100% offline client-side `pdfjs-dist` BR e-Ticket PDF parser** (Zero Cloud PII), `DELETE /api/group-plans/:id`, and **Telegram Bot webhook commands** (`/start`, `/id`, `/drop`, `/coach`, `/board`, `/help`).
+- [x] **Phase 3 — Nationwide 85-Station Dataset, `RAR-AI` Read-Only Tools, Billing Queue & Extension Snapshot Bridge**
+  - Expanded to **85 stations & 76 bidirectional intercity trains** (covering North Bengal, Rajshahi, Padma/Benapole/Khulna, Mymensingh/Jamalpur/Netrokona/Kishoreganj, Chattogram, Cox's Bazar, Noakhali, Chandpur & Sylhet↔Chattogram).
+  - Deterministic zero-cost **Bangla/EN Rail Assistant** (`RailAssistantBar`) + read-only `/api/v1/ai/*` endpoints for `RAR-AI` (`RAR_AI_READ_TOKEN`).
+  - Feature-flagged (`BILLING_ENABLED="false"` default) **bKash / Nagad / Rocket TrxID Verification Queue** in `/admin` & Settings.
+  - Sanitized **RAR-Rail-Assist Extension Snapshot** JSON import in Split Matrix (hard-rejects tokens, cookies, OTP, or PNR fields).
+- [ ] **Phase 4 — Custom Domain Cutover (`rail.freebangla.com`) & Optional Official Live Feed Adapter**
+  - Point `freebangla.com` DNS to Cloudflare Free Tier for `https://rail.freebangla.com` and wire a clean plug-in interface if Bangladesh Railway releases an officially authorized availability API (`LIVE_FEED_PROVIDER=disabled` by default).
 
 ---
 

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { addDaysToIsoDate, buildOfficialPortalUrl, getDhakaTodayIso } from '../../../shared/booking-window';
 import { STATION_BY_ID, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
 import { makePairKey, planSplitJourney, resolveOriginDateForBoarding } from '../../../shared/planner';
+import { makeSampleExtensionSnapshot, parseExtensionSnapshot } from '../../../shared/snapshot';
 import type { ObservationState, SeatClassCode, SeatObservation } from '../../../shared/types';
 import type { Lang } from '../i18n';
 
@@ -17,6 +18,9 @@ interface SplitMatrixPageProps {
 interface CellDraft {
   state: ObservationState;
   count: number;
+  observedAt?: string | null;
+  validUntil?: string | null;
+  source?: 'manual' | 'extension';
 }
 
 export function SplitMatrixPage({
@@ -38,6 +42,8 @@ export function SplitMatrixPage({
 
   // Store user/extension-entered seat counts keyed by "fromSeq->toSeq"
   const [drafts, setDrafts] = useState<Record<string, CellDraft>>({});
+  const [snapshotJson, setSnapshotJson] = useState('');
+  const [snapshotMsg, setSnapshotMsg] = useState<string | null>(null);
 
   const fromStop = train.stops.find((s) => s.stationId === fromId) ?? train.stops[0];
   const toStop = train.stops.find((s) => s.stationId === toId) ?? train.stops[train.stops.length - 1];
@@ -52,6 +58,37 @@ export function SplitMatrixPage({
       return ap - bp || a.seq - b.seq;
     });
   }, [train, fromStop, toStop]);
+
+  function handleImportSnapshot() {
+    setSnapshotMsg(null);
+    const res = parseExtensionSnapshot(snapshotJson);
+    if (!res.ok) {
+      setSnapshotMsg(`⛔ Snapshot rejected: ${res.error}`);
+      return;
+    }
+    if (res.trainNumber && TRAIN_BY_NUMBER[res.trainNumber]) {
+      setTrainNumber(res.trainNumber);
+    }
+    if (res.boardingDate) setBoardingDate(res.boardingDate);
+    if (res.classCode) setClassCode(res.classCode);
+
+    const nextDrafts: Record<string, CellDraft> = {};
+    for (const obs of res.observations) {
+      nextDrafts[`${obs.fromSeq}->${obs.toSeq}`] = {
+        state: obs.state,
+        count: obs.count ?? 0,
+        observedAt: obs.observedAt,
+        validUntil: obs.validUntil,
+        source: 'extension',
+      };
+    }
+    setDrafts(nextDrafts);
+    setSnapshotMsg(
+      lang === 'bn'
+        ? `✅ Extension snapshot থেকে ${res.importedCount}টি পেয়ার লোড হয়েছে (টোকেন/কুকি মুক্ত)।`
+        : `✅ Imported ${res.importedCount} sanitized seat pairs from extension snapshot.`,
+    );
+  }
 
   function loadDemoScenario() {
     if (!fromStop || !toStop || intermediateStops.length === 0) return;
@@ -91,9 +128,9 @@ export function SplitMatrixPage({
         classCode,
         state: val.state,
         count: val.state === 'KNOWN' ? val.count : null,
-        observedAt: val.state === 'KNOWN' ? nowIso : null,
-        validUntil: val.state === 'KNOWN' ? validIso : null,
-        source: 'manual',
+        observedAt: val.state === 'KNOWN' ? (val.observedAt ?? nowIso) : null,
+        validUntil: val.state === 'KNOWN' ? (val.validUntil ?? validIso) : null,
+        source: val.source ?? 'manual',
       };
     });
   }, [drafts, classCode]);
@@ -229,6 +266,57 @@ export function SplitMatrixPage({
             </span>
           </div>
         )}
+
+        <details className="card-subtle" style={{ marginTop: '12px' }}>
+          <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
+            🧩{' '}
+            {lang === 'bn'
+              ? 'RAR-Rail-Assist Extension Snapshot ইমপোর্ট (অপশনাল)'
+              : 'RAR-Rail-Assist Extension Snapshot Import (Optional)'}
+          </summary>
+          <p className="muted" style={{ margin: '8px 0' }}>
+            {lang === 'bn'
+              ? 'ডেস্কটপ Chrome Extension থেকে কপি করা স্যানিটাইজড সিট-কাউন্ট JSON এখানে পেস্ট করুন। কোনো টোকেন, কুকি, OTP বা PNR থাকলে স্বয়ংক্রিয়ভাবে ব্লক হবে।'
+              : 'Paste sanitized seat-count JSON copied from desktop RAR-Rail-Assist. Any token, cookie, OTP, or PNR field is automatically rejected.'}
+          </p>
+          <textarea
+            aria-label={lang === 'bn' ? 'Extension Snapshot JSON' : 'Extension Snapshot JSON'}
+            className="input mono"
+            rows={5}
+            style={{ width: '100%', fontSize: '0.82rem' }}
+            placeholder='{"schemaVersion":1,"trainNumber":"705","boardingDate":"2027-01-10","classCode":"SNIGDHA","observedAt":"...","pairs":[...]}'
+            value={snapshotJson}
+            onChange={(e) => setSnapshotJson(e.target.value)}
+          />
+          <div className="row-actions" style={{ marginTop: '8px' }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => {
+                setSnapshotJson(makeSampleExtensionSnapshot(train.number, boardingDate));
+                setSnapshotMsg(null);
+              }}
+            >
+              📋 {lang === 'bn' ? 'নমুনা JSON লোড করুন' : 'Load Sample JSON'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={!snapshotJson.trim()}
+              onClick={handleImportSnapshot}
+            >
+              📥 {lang === 'bn' ? 'Snapshot ইমপোর্ট করুন' : 'Import Snapshot'}
+            </button>
+          </div>
+          {snapshotMsg && (
+            <div
+              className={`notice-banner ${snapshotMsg.startsWith('⛔') ? 'notice-warn' : 'notice-info'}`}
+              style={{ marginTop: '8px' }}
+            >
+              <span>{snapshotMsg}</span>
+            </div>
+          )}
+        </details>
       </section>
 
       {/* Planner Decision Banner */}

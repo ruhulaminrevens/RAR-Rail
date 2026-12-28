@@ -42,6 +42,7 @@
   "vars": {
     "APP_ORIGIN": "https://rail.freebangla.com",
     "BOOKING_RULE_MODE": "auto_jan2027_7day",
-    "LIVE_FEED_PROVIDER": "disabled"
+    "LIVE_FEED_PROVIDER": "disabled",
+    "BILLING_ENABLED": "false"
   }
 }
