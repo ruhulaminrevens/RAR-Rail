@@ -5,7 +5,8 @@ import {
   calculateBookingWindow,
   formatPortalDoj,
 } from '../shared/booking-window';
-import { STATION_BY_ID } from '../shared/br-data';
+import { STATION_BY_ID, TRAINS } from '../shared/br-data';
+import { PORTAL_STATIONS } from './helpers/portal-stations';
 
 describe('Bangladesh Railway Booking Window Engine (Jan 1, 2027 7-Day Rule)', () => {
   it('applies 7-day advance window automatically from Jan 1, 2027 onward at 08:00 AM Dhaka (02:00 UTC)', () => {
@@ -28,7 +29,10 @@ describe('Bangladesh Railway Booking Window Engine (Jan 1, 2027 7-Day Rule)', ()
     expect(east.opensAtIso).toBe('2027-03-10T08:00:00.000Z');
   });
 
-  it("uses the portal's own spelling of Cox's Bazar", () => {
+  it('uses the names of the official search form for every station a train stops at', () => {
+    const used = new Set(TRAINS.flatMap((train) => train.stops.map((stop) => STATION_BY_ID[stop.stationId].portalName)));
+    expect([...used].filter((name) => !PORTAL_STATIONS.includes(name))).toEqual([]);
+
     const url = buildOfficialPortalUrl(STATION_BY_ID.coxs_bazar, STATION_BY_ID.dhaka, '2027-01-04', 'SNIGDHA');
     expect(new URL(url).searchParams.get('fromcity')).toBe("Cox's Bazar");
   });
