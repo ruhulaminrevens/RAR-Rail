@@ -9,9 +9,10 @@ import { makeSampleExtensionSnapshot, parseExtensionSnapshot } from '../../../sh
 import type { ObservationState, PlannerResult, SeatClassCode, SeatObservation, TrainDefinition, TrainStop } from '../../../shared/types';
 import { Area, Inp, Seg, Sel } from '../components/fields';
 import { Icon } from '../components/Icon';
-import { Pick } from '../components/Pick';
+import { Pick, Star } from '../components/Pick';
 import { classOptions, formatDate, formatDuration, stationName, stopOptions, trainLabel, trainName, trainOptions } from '../lib/format';
 import { loadLastTrain, loadSeatCounts, saveLastTrain } from '../lib/storage';
+import { remember } from '../lib/trains';
 import { useUi, type Jump } from '../lib/ui';
 
 interface CellDraft {
@@ -57,27 +58,55 @@ export function SplitMatrixPage({ jump }: { jump: Jump }) {
     const route = onTrip ? { from: trip.from, to: trip.to } : {};
     return <SplitMatrix start={train} jump={{ date: trip.date, cls: trip.cls, seats: trip.seats, ...route, ...jump }} />;
   }
+  const open = (number: string) => {
+    saveLastTrain(number);
+    remember('train', number);
+    setPicked(number);
+  };
+  const onRoute = findTrainsBetween(trip.from, trip.to)
+    .flatMap((option) => {
+      const leg = getLegTimes(option, trip.from, trip.to);
+      return leg ? [{ option, leg }] : [];
+    })
+    .sort((a, b) => a.leg.departure.localeCompare(b.leg.departure));
   return (
     <>
       <PageHead />
       <section className="card">
         <h2>{T('কোন ট্রেনে যাবেন', 'Which train')}</h2>
         <Pick
+          kind="train"
           label={T('ট্রেন', 'Train')}
           placeholder={T('ট্রেন বাছুন', 'Choose a train')}
           value=""
           options={trainOptions(lang, trip.from, trip.to)}
-          onChange={(number) => {
-            saveLastTrain(number);
-            setPicked(number);
-          }}
+          onChange={open}
         />
-        <p className="mu sm">
-          {T(
-            `${stationName(trip.from, 'bn')} থেকে ${stationName(trip.to, 'bn')} রুটের ট্রেনগুলো তালিকার উপরে আছে।`,
-            `Trains from ${stationName(trip.from, 'en')} to ${stationName(trip.to, 'en')} are at the top of the list.`,
-          )}
-        </p>
+        {onRoute.length > 0 && (
+          <div>
+            <p className="mu sm">
+              {T(
+                `${stationName(trip.from, 'bn')} → ${stationName(trip.to, 'bn')}: ${onRoute.length}টি ট্রেন`,
+                `${stationName(trip.from, 'en')} → ${stationName(trip.to, 'en')}: ${onRoute.length} trains`,
+              )}
+            </p>
+            <div className="routes">
+              {onRoute.map(({ option, leg }) => (
+                <div key={option.number} className="li fav">
+                  <button type="button" className="gr" onClick={() => open(option.number)}>
+                    <b>
+                      {option.number} · {trainName(option, lang)}
+                    </b>
+                    <span className="mu sm">
+                      {formatClock(leg.departure)} → {formatClock(leg.arrival)} · {formatDuration(leg.minutes, T)}
+                    </span>
+                  </button>
+                  <Star number={option.number} />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
     </>
   );
@@ -285,6 +314,7 @@ function SplitMatrix({ start, jump }: { start: TrainDefinition; jump: Jump }) {
           <section className="card">
             <h2>{T('যাত্রা ঠিক করুন', 'Your journey')}</h2>
             <Pick
+              kind="train"
               label={T('ট্রেন', 'Train')}
               placeholder={T('ট্রেন বাছুন', 'Choose a train')}
               value={train.number}

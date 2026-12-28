@@ -58,7 +58,7 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
     coach !== 'auto'
       ? coach
       : prefs.coachFirst.split(',')[0].trim().toUpperCase() ||
-        (coaches.find((c) => c.classCode === trip.cls) ?? coaches[0]).code;
+        ((coaches.find((c) => c.classCode === trip.cls) ?? coaches[0])?.code ?? '');
 
   // The example run
   const [step, setStep] = useState(-1);

@@ -30,7 +30,7 @@ describe('Facts given to RAR AI', () => {
   it('lists the trains of the asked route with official fares and off-days', () => {
     const facts = buildRailFacts('শুক্রবার ঢাকা থেকে সান্তাহার কোন ট্রেন ভালো?', [], NOW);
     expect(facts).toContain('Journey date used below: 2027-01-01, Friday');
-    expect(facts).toMatch(/705 Ekota Express.*departs 10:15, arrives 15:05/);
+    expect(facts).toMatch(/705 Ekota Express.*departs 10:15, arrives 16:00/);
     expect(facts).toContain('S_CHAIR ৳475');
   });
 

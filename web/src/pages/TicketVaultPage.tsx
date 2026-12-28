@@ -237,6 +237,7 @@ export function TicketVaultPage({ jump }: { jump: Jump }) {
               </div>
             )}
             <Pick
+              kind="train"
               label={T('ট্রেন', 'Train')}
               placeholder={T('ট্রেন বাছুন', 'Choose a train')}
               value={form.trainNumber}
@@ -244,8 +245,8 @@ export function TicketVaultPage({ jump }: { jump: Jump }) {
               onChange={(trainNumber) => set({ trainNumber })}
             />
             <div className="g2">
-              <Pick label={T('যাত্রা শুরু', 'From')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={form.fromId} options={stopOptions(train, lang, [form.fromId])} onChange={(fromId) => set({ fromId })} />
-              <Pick label={T('গন্তব্য', 'To')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={form.toId} options={stopOptions(train, lang, [form.toId])} onChange={(toId) => set({ toId })} />
+              <Pick kind="station" label={T('যাত্রা শুরু', 'From')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={form.fromId} options={stopOptions(train, lang, [form.fromId])} onChange={(fromId) => set({ fromId })} />
+              <Pick kind="station" label={T('গন্তব্য', 'To')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={form.toId} options={stopOptions(train, lang, [form.toId])} onChange={(toId) => set({ toId })} />
               <Inp className="wide" label={T('তারিখ', 'Date')} type="date" required value={form.journeyDate} onChange={(journeyDate) => set({ journeyDate })} />
               <Sel
                 wide

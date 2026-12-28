@@ -165,6 +165,7 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
         </div>
         <div className="g2">
           <Pick
+            kind="train"
             wide
             label={T('ট্রেন', 'Train')}
             placeholder={T('ট্রেন বাছুন', 'Choose a train')}
@@ -184,7 +185,7 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
             />
           )}
         </div>
-        {train && (
+        {train && train.coaches.length > 0 && (
           <div className="rake" ref={rakeRef}>
             {train.coaches.map((c) => {
               const engine = c.classCode === 'ENGINE';
@@ -260,7 +261,7 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
             <h2>{T('স্টেশন বোর্ড', 'Station board')}</h2>
             <span className="tag num">{T(`ঢাকা সময় ${now.label}`, `Dhaka time ${now.label}`)}</span>
           </div>
-          <Pick label={T('স্টেশন', 'Station')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={stationId} options={stationOptions(lang)} onChange={setStationId} />
+          <Pick kind="station" label={T('স্টেশন', 'Station')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={stationId} options={stationOptions(lang)} onChange={setStationId} />
           <Seg
             label={T('সময়সীমা', 'Time range')}
             value={windowMinutes}
@@ -306,6 +307,7 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
             <form className="net" onSubmit={sendCheckin}>
               <div className="g2">
                 <Pick
+                  kind="train"
                   wide
                   label={T('ট্রেন', 'Train')}
                   placeholder={T('ট্রেন বাছুন', 'Choose a train')}

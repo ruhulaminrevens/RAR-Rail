@@ -7,14 +7,14 @@ import {
   formatCountdownParts,
   type BookingRuleMode,
 } from '../../../shared/booking-window';
-import { findTrainsBetween, formatFare, quoteFare, STATION_BY_ID } from '../../../shared/br-data';
+import { findTrainsBetween, formatFare, quoteFare, STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shared/br-data';
 import { formatClock } from '../../../shared/clock';
 import { resolveOriginDateForBoarding } from '../../../shared/planner';
 import { getLegTimes, toMinutes, type LegTimes } from '../../../shared/rail-facts';
 import type { SeatClassCode, TrainDefinition, TripWatch } from '../../../shared/types';
 import { Clock } from '../components/Clock';
 import { Inp, Seg, Sel } from '../components/fields';
-import { Pick } from '../components/Pick';
+import { Pick, Star } from '../components/Pick';
 import { Robot } from '../components/Robot';
 import { Icon } from '../components/Icon';
 import { CHAT_EXAMPLES } from '../lib/chat-text';
@@ -32,6 +32,7 @@ import {
   weekday,
 } from '../lib/format';
 import { loadVaultTickets } from '../lib/storage';
+import { useFavourites } from '../lib/trains';
 import { useUi } from '../lib/ui';
 
 const SEAT_CHOICES = [
@@ -45,7 +46,7 @@ const TRAINS_SHOWN = 3;
 /** The countdown track covers this many days before opening. */
 const TRACK_MS = 7 * 24 * 60 * 60 * 1000;
 
-type SortKey = 'departure' | 'duration' | 'daytime';
+type SortKey = 'departure' | 'duration' | 'daytime' | 'favourite';
 
 export function HomePage() {
   const { lang, T, trip, setTrip, online, user, say, go, openChat } = useUi();
@@ -54,6 +55,7 @@ export function HomePage() {
   const [sort, setSort] = useState<SortKey>('departure');
   const [showAll, setShowAll] = useState(false);
   const [question, setQuestion] = useState('');
+  const favourites = useFavourites();
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000);
@@ -79,13 +81,13 @@ export function HomePage() {
   const sorted = useMemo(
     () =>
       legs
-        .filter(({ leg }) => sort !== 'daytime' || !leg.overnight)
+        .filter(({ train, leg }) => (sort !== 'daytime' || !leg.overnight) && (sort !== 'favourite' || favourites.includes(train.number)))
         .sort((a, b) =>
           sort === 'duration'
             ? a.leg.minutes - b.leg.minutes
             : toMinutes(a.leg.departure) - toMinutes(b.leg.departure),
         ),
-    [legs, sort],
+    [legs, sort, favourites],
   );
 
   const fromStation = STATION_BY_ID[trip.from];
@@ -250,9 +252,8 @@ export function HomePage() {
               {steps.map((step, i) => (
                 <li key={step.title}>
                   <span className={`sn ${step.state}`}>{step.state === 'ok' ? <Icon name="check" size={16} /> : i + 1}</span>
-                  <span>
+                  <span className="step">
                     <b>{step.title}</b>
-                    <br />
                     <span className="mu sm">{step.detail}</span>
                   </span>
                   {step.action && (
@@ -276,8 +277,8 @@ export function HomePage() {
                 <Icon name="swap" /> {T('অদলবদল', 'Swap')}
               </button>
             </div>
-            <Pick label={T('যাত্রা শুরু', 'From')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={trip.from} options={stationOptions(lang)} onChange={(from) => setTrip({ from })} />
-            <Pick label={T('গন্তব্য', 'To')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={trip.to} options={stationOptions(lang)} onChange={(to) => setTrip({ to })} />
+            <Pick kind="station" label={T('যাত্রা শুরু', 'From')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={trip.from} options={stationOptions(lang)} onChange={(from) => setTrip({ from })} />
+            <Pick kind="station" label={T('গন্তব্য', 'To')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={trip.to} options={stationOptions(lang)} onChange={(to) => setTrip({ to })} />
             <div className="g2">
               <Inp
                 className="wide"
@@ -313,6 +314,17 @@ export function HomePage() {
               onChange={(rule) => setTrip({ rule: rule as BookingRuleMode })}
             />
           </section>
+
+          {favourites.length > 0 && (
+            <section className="card">
+              <h2>{T('পছন্দের ট্রেন', 'Favourite trains')}</h2>
+              <div>
+                {favourites.map((number) => (
+                  <FavouriteRow key={number} train={TRAIN_BY_NUMBER[number]} />
+                ))}
+              </div>
+            </section>
+          )}
 
           <section className="card">
             <div className="row">
@@ -364,6 +376,7 @@ export function HomePage() {
                   ['departure', T('ছাড়ার সময়', 'Departure')],
                   ['duration', T('কম সময় লাগে', 'Fastest')],
                   ['daytime', T('শুধু দিনের ট্রেন', 'Daytime only')],
+                  ['favourite', T('পছন্দের', 'Favourites')],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -380,11 +393,13 @@ export function HomePage() {
             {sorted.length === 0 && (
               <div className="card">
                 <p>
-                  {legs.length > 0
+                  {sort === 'favourite' && legs.length > 0
+                    ? T('এই রুটে আপনার পছন্দের কোনো ট্রেন নেই। ট্রেনের পাশের তারায় চাপ দিলে এখানে আসবে।', 'None of your favourites runs here. Tap the star next to a train to add it.')
+                    : legs.length > 0
                     ? T('এই রুটে দিনের ট্রেন নেই। “ছাড়ার সময়” বেছে সব ট্রেন দেখুন।', 'No daytime train here. Choose “Departure” to see all.')
                     : T(
-                        'এই দুটি স্টেশনের মধ্যে সরাসরি আন্তঃনগর ট্রেন পাওয়া যায়নি। কাছাকাছি বড় জংশন বেছে চেষ্টা করুন।',
-                        'No direct intercity train between these stations. Try a nearby junction.',
+                        'এই দুটি স্টেশনের মধ্যে সরাসরি ট্রেন পাওয়া যায়নি। কাছাকাছি বড় জংশন বেছে চেষ্টা করুন।',
+                        'No direct train between these stations. Try a nearby junction.',
                       )}
                 </p>
               </div>
@@ -463,6 +478,30 @@ export function HomePage() {
   );
 }
 
+/** One marked train. Tapping it shows that train's journey; on another route it opens its whole route. */
+function FavouriteRow({ train }: { train: TrainDefinition }) {
+  const { lang, T, trip, setTrip } = useUi();
+  const first = train.stops[0];
+  const last = train.stops[train.stops.length - 1];
+  const leg = getLegTimes(train, trip.from, trip.to);
+  return (
+    <div className="li fav">
+      <button type="button" className="gr" onClick={() => !leg && setTrip({ from: first.stationId, to: last.stationId })}>
+        <b>
+          {train.number} · {trainName(train, lang)}
+        </b>
+        <span className="mu sm">
+          {leg
+            ? `${stationName(trip.from, lang)} ${formatClock(leg.departure)} → ${stationName(trip.to, lang)} ${formatClock(leg.arrival)}`
+            : `${stationName(first.stationId, lang)} ${formatClock(first.departure)} → ${stationName(last.stationId, lang)} ${formatClock(last.arrival)}`}
+          {train.offDay !== null && T(` · বন্ধ ${weekday(train.offDay, 'bn')}`, ` · off ${weekday(train.offDay, 'en')}`)}
+        </span>
+      </button>
+      <Star number={train.number} />
+    </div>
+  );
+}
+
 function Flap({ value, label, last }: { value: string; label: string; last?: boolean }) {
   return (
     <div className={last ? 'flap l' : 'flap'}>
@@ -510,6 +549,7 @@ function TrainCard({
             <Icon name="moon" size={15} /> {T('রাতের ট্রেন', 'Overnight')}
           </span>
         )}
+        <Star number={train.number} />
       </div>
 
       <div className="tl">

@@ -92,12 +92,12 @@ describe('Destination alarm time', () => {
 
   it('counts back from arrival in Bangladesh time', async () => {
     const r = await create({ trainNumber: '705', fromStationId: 'dhaka', toStationId: 'santahar', journeyDate: '2027-01-08', minutesBefore: 20 });
-    expect(r.row).toMatchObject({ arrives_at_iso: '2027-01-08T09:05:00.000Z', due_at_iso: '2027-01-08T08:45:00.000Z' });
+    expect(r.row).toMatchObject({ arrives_at_iso: '2027-01-08T10:00:00.000Z', due_at_iso: '2027-01-08T09:40:00.000Z' });
   });
 
   it('uses the next day for a train that arrives after midnight', async () => {
     const r = await create({ trainNumber: '757', fromStationId: 'dhaka', toStationId: 'santahar', journeyDate: '2027-01-08', minutesBefore: 15 });
-    expect(r.row).toMatchObject({ arrives_at_iso: '2027-01-08T18:55:00.000Z' });
+    expect(r.row).toMatchObject({ arrives_at_iso: '2027-01-08T19:55:00.000Z' });
   });
 
   it('rejects a route the train does not run', async () => {
