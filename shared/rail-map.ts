@@ -1,5 +1,5 @@
-import { TRAINS } from './br-data';
-import { STATION_GEO } from './station-geo';
+import { RAIL_LINES } from './rail-lines';
+import { ESTIMATED_STATION_GEO, STATION_GEO } from './station-geo';
 import type { TrainDefinition } from './types';
 
 export interface GeoPoint {
@@ -10,11 +10,12 @@ export interface GeoPoint {
 /** A point of a train's way, with the timetable distance from its first station. */
 export interface PathPoint extends GeoPoint {
   km: number;
+  /** Empty for a bend of the railway between two stations. */
   stationId: string;
 }
 
 export const GEO_BY_STATION: ReadonlyMap<string, GeoPoint> = new Map(
-  STATION_GEO.trim()
+  `${STATION_GEO.trim()}\n${ESTIMATED_STATION_GEO.trim()}`
     .split('\n')
     .map((line) => {
       const [id, lat, lon] = line.split(' ');
@@ -56,33 +57,22 @@ function shortestPath(graph: Graph, from: string, to: string): { ids: string[]; 
   return null;
 }
 
-/** An express link is dropped when stations of slower trains lie along it, up to this much longer. */
-const DETOUR = 1.12;
+/** The bends of the railway from one station to the next one, without the stations themselves. */
+const BENDS = new Map<string, GeoPoint[]>();
 
-/**
- * The railway as links between neighbouring stations, taken from the stops of every train. A straight link of an
- * express is replaced by the stations it passes, so lines bend where the railway does.
- */
 function buildNetwork(): Graph {
-  const links = new Map<string, [string, string, number]>();
-  for (const train of TRAINS) {
-    const ids = train.stops.map((s) => s.stationId).filter((id) => GEO_BY_STATION.has(id));
-    for (let i = 1; i < ids.length; i++) {
-      const [a, b] = [ids[i - 1], ids[i]].sort();
-      links.set(`${a} ${b}`, [a, b, distanceKm(GEO_BY_STATION.get(a)!, GEO_BY_STATION.get(b)!)]);
-    }
-  }
   const graph: Graph = new Map();
-  const connect = (a: string, b: string, km: number) => {
-    if (!graph.has(a)) graph.set(a, new Map());
-    graph.get(a)!.set(b, km);
-  };
-  // Shortest first: a long link is only needed when the shorter ones do not already join its ends
-  for (const [a, b, km] of [...links.values()].sort((x, y) => x[2] - y[2])) {
-    const way = shortestPath(graph, a, b);
-    if (way && way.km <= km * DETOUR) continue;
-    connect(a, b, km);
-    connect(b, a, km);
+  for (const line of RAIL_LINES.trim().split('\n')) {
+    const [a, b, ...numbers] = line.split(' ');
+    const bends: GeoPoint[] = [];
+    for (let i = 0; i < numbers.length; i += 2) bends.push({ lat: Number(numbers[i]), lon: Number(numbers[i + 1]) });
+    BENDS.set(`${a} ${b}`, bends).set(`${b} ${a}`, [...bends].reverse());
+    const points = [GEO_BY_STATION.get(a)!, ...bends, GEO_BY_STATION.get(b)!];
+    const km = points.reduce((sum, p, i) => (i ? sum + distanceKm(points[i - 1], p) : 0), 0);
+    for (const [from, to] of [[a, b], [b, a]]) {
+      if (!graph.has(from)) graph.set(from, new Map());
+      graph.get(from)!.set(to, km);
+    }
   }
   return graph;
 }
@@ -90,17 +80,19 @@ function buildNetwork(): Graph {
 let network: Graph | undefined;
 const getNetwork = (): Graph => (network ??= buildNetwork());
 
+/** The railway from one station to a neighbouring one, both included. */
+const linkLine = (a: string, b: string): GeoPoint[] => [GEO_BY_STATION.get(a)!, ...(BENDS.get(`${a} ${b}`) ?? []), GEO_BY_STATION.get(b)!];
+
 /** Every link once, for drawing the railway. */
-export function networkLinks(): Array<[GeoPoint, GeoPoint]> {
-  const out: Array<[GeoPoint, GeoPoint]> = [];
-  for (const [a, nexts] of getNetwork())
-    for (const b of nexts.keys()) if (a < b) out.push([GEO_BY_STATION.get(a)!, GEO_BY_STATION.get(b)!]);
+export function networkLines(): GeoPoint[][] {
+  const out: GeoPoint[][] = [];
+  for (const [a, nexts] of getNetwork()) for (const b of nexts.keys()) if (a < b) out.push(linkLine(a, b));
   return out;
 }
 
 const paths = new Map<string, PathPoint[]>();
 
-/** The way of a train through its stops and the stations between them. Empty when too few positions are known. */
+/** The way of a train through its stops, the stations between them and the bends of the railway. Empty when too few positions are known. */
 export function trainPath(train: TrainDefinition): PathPoint[] {
   const saved = paths.get(train.number);
   if (saved) return saved;
@@ -109,13 +101,18 @@ export function trainPath(train: TrainDefinition): PathPoint[] {
   for (let i = 1; i < known.length; i++) {
     const [from, to] = [known[i - 1], known[i]];
     const ids = shortestPath(getNetwork(), from.stationId, to.stationId)?.ids ?? [from.stationId, to.stationId];
-    const steps = ids.map((id, k) => (k ? distanceKm(GEO_BY_STATION.get(ids[k - 1])!, GEO_BY_STATION.get(id)!) : 0));
+    const way: Array<GeoPoint & { stationId: string }> = [{ ...GEO_BY_STATION.get(ids[0])!, stationId: ids[0] }];
+    for (let k = 1; k < ids.length; k++) {
+      const line = linkLine(ids[k - 1], ids[k]).slice(1);
+      line.forEach((p, j) => way.push({ lat: p.lat, lon: p.lon, stationId: j === line.length - 1 ? ids[k] : '' }));
+    }
+    const steps = way.map((p, k) => (k ? distanceKm(way[k - 1], p) : 0));
     const total = steps.reduce((sum, km) => sum + km, 0) || 1;
     let done = 0;
-    ids.forEach((id, k) => {
+    way.forEach((p, k) => {
       done += steps[k];
       if (i > 1 && k === 0) return;
-      path.push({ ...GEO_BY_STATION.get(id)!, stationId: id, km: from.distanceKm + ((to.distanceKm - from.distanceKm) * done) / total });
+      path.push({ ...p, km: from.distanceKm + ((to.distanceKm - from.distanceKm) * done) / total });
     });
   }
   paths.set(train.number, path);

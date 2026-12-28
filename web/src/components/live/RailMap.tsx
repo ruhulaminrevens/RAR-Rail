@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { GEO_BY_STATION, networkLinks, type GeoPoint } from '../../../../shared/rail-map';
+import { GEO_BY_STATION, networkLines, type GeoPoint } from '../../../../shared/rail-map';
 import { stationName } from '../../lib/format';
 import { LAND, MAP_H, MAP_W, project, RIVERS } from '../../lib/map-base';
 import { useUi } from '../../lib/ui';
@@ -42,8 +42,8 @@ export function RailMap({ height, route, fit, focus, children }: { height: numbe
   const { T } = useUi();
   const network = useMemo(
     () =>
-      networkLinks()
-        .map(([a, b]) => toPath([a, b]))
+      networkLines()
+        .map(toPath)
         .join(''),
     [],
   );

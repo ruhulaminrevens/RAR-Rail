@@ -33,6 +33,8 @@ export interface Jump {
 export interface Ui {
   lang: Lang;
   T: Translate;
+  /** True when the screen is dark, chosen in the app or by the phone. */
+  dark: boolean;
   /** Shows a short message at the bottom of the screen. */
   say: (text: string) => void;
   go: (page: PageKey, jump?: Jump) => void;

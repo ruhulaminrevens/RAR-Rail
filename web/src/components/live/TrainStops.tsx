@@ -34,7 +34,7 @@ export function TrainStops({
   const next = km === null ? -1 : plan.findIndex((s) => s.km > km);
   const late = Math.max(0, live?.delay ?? 0);
   const between = withPassed ? trainPath(train).filter((p) => STATION_BY_ID[p.stationId] && !plan.some((s) => s.stationId === p.stationId)) : [];
-  const passesAny = trainPath(train).length > plan.length;
+  const passesAny = trainPath(train).filter((p) => p.stationId).length > plan.length;
 
   const time = (planned: number | null, real: number | null) => (
     <span className="tm">

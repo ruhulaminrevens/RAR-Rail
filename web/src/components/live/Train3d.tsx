@@ -1,4 +1,4 @@
-import { LngLatBounds, Map as MapView, NavigationControl, setWorkerUrl, type GeoJSONSource, type MapGeoJSONFeature } from 'maplibre-gl';
+import { LngLatBounds, Map as MapView, NavigationControl, setWorkerUrl, type ExpressionSpecification, type GeoJSONSource, type LineLayerSpecification, type MapGeoJSONFeature } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { Feature, FeatureCollection } from 'geojson';
@@ -14,7 +14,9 @@ const SOURCE = 'rar-train';
 const COACH_M = 20;
 const COACH_GAP_M = 1.6;
 const HALF_WIDTH_M = 1.6;
-const NEAR_RAIL_KM = 0.3;
+const NEAR_RAIL_KM = 1;
+/** The camera looks at the front of the train, about this far behind its nose. */
+const LOOK_AT_M = 60;
 
 type Line = GeoPoint[];
 
@@ -28,22 +30,31 @@ const heading = (a: GeoPoint, b: GeoPoint): number => Math.atan2((b.lon - a.lon)
 
 /** Points of the track behind the engine, `step` metres apart. Past the end of a known track it goes on straight. */
 function trackBehind(rails: Line[], at: GeoPoint, forward: number, metres: number[]): Array<{ at: GeoPoint; forward: number }> {
-  let best: { line: Line; index: number; km: number } | null = null;
+  let found: { line: Line; index: number; on: GeoPoint } | null = null;
+  let nearest = NEAR_RAIL_KM;
+  const scale = Math.cos((at.lat * Math.PI) / 180);
   for (const line of rails) {
-    line.forEach((p, index) => {
-      const km = distanceKm(p, at);
-      if (km < (best?.km ?? NEAR_RAIL_KM)) best = { line, index, km };
-    });
+    for (let index = 1; index < line.length; index++) {
+      const [a, b] = [line[index - 1], line[index]];
+      const [dx, dy] = [(b.lon - a.lon) * scale, b.lat - a.lat];
+      const length = dx * dx + dy * dy;
+      const share = length ? Math.max(0, Math.min(1, ((at.lon - a.lon) * scale * dx + (at.lat - a.lat) * dy) / length)) : 0;
+      const on = { lat: a.lat + (b.lat - a.lat) * share, lon: a.lon + (b.lon - a.lon) * share };
+      const km = distanceKm(on, at);
+      if (km < nearest) {
+        nearest = km;
+        found = { line, index, on };
+      }
+    }
   }
-  const found = best as { line: Line; index: number } | null;
   let way: Line = [at];
   let direction = forward;
   if (found) {
-    const { line, index } = found;
-    const along = heading(line[Math.max(0, index - 1)], line[Math.min(line.length - 1, index + 1)]);
+    const { line, index, on } = found;
+    const along = heading(line[index - 1], line[index]);
     const sameWay = Math.cos(along - forward) >= 0;
     direction = sameWay ? along : along + Math.PI;
-    way = sameWay ? line.slice(0, index + 1).reverse() : line.slice(index);
+    way = [on, ...(sameWay ? line.slice(0, index).reverse() : line.slice(index))];
   }
   return metres.map((target) => {
     let left = target;
@@ -89,7 +100,7 @@ function buildTrain(rails: Line[], at: GeoPoint, forward: number, coaches: numbe
     });
     return i === 0
       ? [box(HALF_WIDTH_M, 0.8, 4.4, '#ffb52e')]
-      : [box(HALF_WIDTH_M, 0.8, 2.3, '#f4f8fb'), box(HALF_WIDTH_M * 1.02, 2.3, 3.2, '#0369a1'), box(HALF_WIDTH_M, 3.2, 4.2, '#f4f8fb')];
+      : [box(HALF_WIDTH_M, 0.8, 2.3, '#f4f8fb'), box(HALF_WIDTH_M * 1.02, 2.3, 3.2, '#0369a1'), box(HALF_WIDTH_M, 3.2, 4.2, '#4b93c0')];
   });
   return { type: 'FeatureCollection', features };
 }
@@ -103,7 +114,7 @@ function railLines(features: MapGeoJSONFeature[]): Line[] {
 
 /** The live train on a tilted map with buildings. `forward` is the direction of travel in radians. */
 export default function Train3d({ at, forward, coaches }: { at: GeoPoint; forward: number; coaches: number }) {
-  const { T } = useUi();
+  const { T, dark } = useUi();
   const boxRef = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
   const place = useRef({ at, forward, coaches });
@@ -113,7 +124,6 @@ export default function Train3d({ at, forward, coaches }: { at: GeoPoint; forwar
   useEffect(() => {
     const container = boxRef.current;
     if (!container) return;
-    const dark = getComputedStyle(container).colorScheme.includes('dark') && !getComputedStyle(container).colorScheme.includes('light');
     const { at: first, forward: facing } = place.current;
     let map: MapView;
     try {
@@ -135,20 +145,30 @@ export default function Train3d({ at, forward, coaches }: { at: GeoPoint; forwar
       return;
     }
     map.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
+    const tileSource = () => Object.entries(map.getStyle().sources).find(([, s]) => s.type === 'vector')?.[0];
     const draw = (move: boolean) => {
       const source = map.getSource<GeoJSONSource>(SOURCE);
       if (!source) return;
       const now = place.current;
-      const vector = Object.entries(map.getStyle().sources).find(([, s]) => s.type === 'vector')?.[0];
+      const vector = tileSource();
       const rails = vector
         ? railLines(map.querySourceFeatures(vector, { sourceLayer: 'transportation', filter: ['==', ['get', 'class'], 'rail'] }) as MapGeoJSONFeature[])
         : [];
       source.setData(buildTrain(rails, now.at, now.forward, now.coaches));
-      if (move) map.easeTo({ center: [now.at.lon, now.at.lat], duration: 1500 });
+      const [{ at: middle }] = trackBehind(rails, now.at, now.forward, [LOOK_AT_M]);
+      map.easeTo({ center: [middle.lon, middle.lat], duration: move ? 1500 : 0 });
     };
     drawRef.current = draw;
     map.on('load', () => {
       map.addSource(SOURCE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+      const tiles = tileSource();
+      if (tiles) {
+        // The map draws tracks as a hairline; here they are the main thing
+        const width = (metres: number): ExpressionSpecification => ['interpolate', ['exponential', 2], ['zoom'], 12, 1, 20, metres * 12];
+        const track: Omit<LineLayerSpecification, 'id'> = { type: 'line', source: tiles, 'source-layer': 'transportation', filter: ['==', ['get', 'class'], 'rail'] };
+        map.addLayer({ ...track, id: `${SOURCE}-bed`, paint: { 'line-color': dark ? '#33424f' : '#c9bfae', 'line-width': width(4) } });
+        map.addLayer({ ...track, id: `${SOURCE}-ties`, paint: { 'line-color': dark ? '#7f93a3' : '#7a6f60', 'line-width': width(2.4), 'line-dasharray': [0.12, 0.25] } });
+      }
       map.addLayer({
         id: SOURCE,
         type: 'fill-extrusion',
@@ -166,7 +186,7 @@ export default function Train3d({ at, forward, coaches }: { at: GeoPoint; forwar
       drawRef.current = null;
       map.remove();
     };
-  }, []);
+  }, [dark]);
 
   useEffect(() => drawRef.current?.(true), [at.lat, at.lon, forward]);
 

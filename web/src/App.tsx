@@ -233,10 +233,12 @@ export function App() {
   const share = useLiveShare(online && user?.status === 'approved', translate, say);
   const closeChat = useCallback(() => setChatOpen(false), []);
 
+  const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   const ui = useMemo<Ui>(
     () => ({
       lang,
       T: translate,
+      dark,
       say,
       go,
       openChat: (question) => {
@@ -249,7 +251,7 @@ export function App() {
       share,
       setTrip: (patch) => setTripState((prev) => ({ ...prev, ...patch })),
     }),
-    [lang, translate, say, go, askChat, user, online, trip, share],
+    [lang, dark, translate, say, go, askChat, user, online, trip, share],
   );
   const { T } = ui;
 
@@ -311,7 +313,6 @@ export function App() {
 
   const items = PAGES.filter((p) => p.key !== 'admin' || user?.role === 'admin');
   const current = items.some((p) => p.key === page) ? page : 'home';
-  const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   const synced = isOnline && !offlineMode;
 
   return (
