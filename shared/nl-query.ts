@@ -105,37 +105,49 @@ export function detectDateFromQuery(normalized: string, now: Date): string {
   return addDaysToIsoDate(today, 7);
 }
 
+const LETTER = /[\p{L}\p{M}]/u;
+
+/** Where a name starts a word, or -1. Endings are allowed ("ঢাকার", "সান্তাহারে"), so "hili" is not found inside another name. */
+function wordStart(text: string, term: string, latin: boolean): number {
+  for (let at = text.indexOf(term); at !== -1; at = text.indexOf(term, at + 1)) {
+    const before = text[at - 1];
+    const after = text[at + term.length];
+    if ((!before || !LETTER.test(before)) && (!latin || !after || !/[a-z]/.test(after))) return at;
+  }
+  return -1;
+}
+
+const STATION_TERMS = STATIONS.map((station) => ({
+  station,
+  terms: [station.nameEn, station.nameBn, station.portalName.replace(/_/g, ' '), ...station.aliases]
+    .map((s) => s.replace(/\s*\(.*?\)/g, '').trim().toLowerCase())
+    .filter((s) => s.length >= 3),
+}));
+
+const namesTrain = (text: string): boolean => /express|এক্সপ্রেস|commuter|কমিউটার/i.test(text);
+
 export function extractStationsInOrder(normalized: string): Station[] {
-  const lower = normalized.toLowerCase();
+  let text = normalized.normalize('NFC').toLowerCase();
+  // "Padma Express" and "জামালপুর এক্সপ্রেস" are trains, not the stations of that name
+  if (namesTrain(text)) {
+    for (const name of new Set(TRAINS.flatMap((t) => [t.nameEn.toLowerCase(), t.nameBn.normalize('NFC')]))) {
+      text = text.replaceAll(name, ' '.repeat(name.length));
+    }
+  }
   const hits: Array<{ idx: number; len: number; station: Station }> = [];
-
-  for (const st of STATIONS) {
-    const terms = [st.nameEn, st.nameBn.replace(/\s*\(.*?\)/g, ''), st.portalName.replace(/_/g, ' '), ...st.aliases]
-      .map((s) => s.trim().toLowerCase())
-      .filter((s) => s.length >= 3);
-
-    let bestIdx = -1;
-    let bestLen = 0;
+  for (const { station, terms } of STATION_TERMS) {
     for (const term of terms) {
-      const idx = lower.indexOf(term);
-      if (idx !== -1 && (bestIdx === -1 || idx < bestIdx || (idx === bestIdx && term.length > bestLen))) {
-        bestIdx = idx;
-        bestLen = term.length;
-      }
-    }
-    if (bestIdx !== -1) {
-      hits.push({ idx: bestIdx, len: bestLen, station: st });
+      const idx = wordStart(text, term.normalize('NFC'), /^[a-z]/.test(term));
+      if (idx !== -1) hits.push({ idx, len: term.length, station });
     }
   }
-
-  hits.sort((a, b) => a.idx - b.idx || b.len - a.len);
-  const deduped: Station[] = [];
+  // Longest name first, so "Ishwardi Bypass" is not also read as Ishwardi
+  hits.sort((a, b) => b.len - a.len);
+  const kept: typeof hits = [];
   for (const h of hits) {
-    if (!deduped.some((s) => s.id === h.station.id)) {
-      deduped.push(h.station);
-    }
+    if (!kept.some((k) => k.station.id === h.station.id || (h.idx < k.idx + k.len && k.idx < h.idx + h.len))) kept.push(h);
   }
-  return deduped;
+  return kept.sort((a, b) => a.idx - b.idx).map((h) => h.station);
 }
 
 export function extractTrainFromQuery(normalized: string) {
@@ -144,9 +156,13 @@ export function extractTrainFromQuery(normalized: string) {
     return TRAIN_BY_NUMBER[numMatch[1]];
   }
   const lower = normalized.toLowerCase();
+  const full = TRAINS.find((tr) => lower.includes(tr.nameEn.toLowerCase()) || normalized.includes(tr.nameBn));
+  if (full) return full;
   for (const tr of TRAINS) {
     const shortEn = tr.nameEn.toLowerCase().replace(/\s*express\s*/i, '').trim();
     const shortBn = tr.nameBn.replace(/\s*এক্সপ্রেস\s*/g, '').trim();
+    // "Dhaka to Jamalpur" asks about the station, not about Jamalpur Express
+    if (STATION_TERMS.some(({ terms }) => terms.includes(shortEn) || terms.includes(shortBn))) continue;
     if ((shortEn.length >= 4 && lower.includes(shortEn)) || (shortBn.length >= 3 && normalized.includes(shortBn))) {
       return tr;
     }
@@ -279,8 +295,8 @@ export function answerRailQuery(rawQuery: string, now: Date = new Date()): RailA
 
       return {
         intent: 'ROUTE_SEARCH',
-        answerBn: `${fromSt.nameBn} → ${toSt.nameBn} রুটে ${trains.length}টি আন্তঃনগর ট্রেন আছে: ${topListBn}। সরাসরি সিট না পেলে প্রধান স্প্লিট হাব (${hubs}) যাচাই করুন। (একসঙ্গে বসা পোর্টালে যাচাই করতে হবে।)`,
-        answerEn: `Found ${trains.length} intercity trains for ${fromSt.nameEn} → ${toSt.nameEn}: ${topListEn}. Check priority split hubs (${hubs}) if direct seats are full. Verify coach/seat availability on the official portal.`,
+        answerBn: `${fromSt.nameBn} → ${toSt.nameBn} রুটে ${trains.length}টি ট্রেন আছে: ${topListBn}। সরাসরি সিট না পেলে প্রধান স্প্লিট হাব (${hubs}) যাচাই করুন। (একসঙ্গে বসা পোর্টালে যাচাই করতে হবে।)`,
+        answerEn: `Found ${trains.length} trains for ${fromSt.nameEn} → ${toSt.nameEn}: ${topListEn}. Check priority split hubs (${hubs}) if direct seats are full. Verify coach/seat availability on the official portal.`,
         portalUrl,
         smsUri: buildOfficial16318SmsUri(trains[0].number),
         suggestedAction: { tab: 'split', trainNumber: trains[0].number, fromStationId: fromSt.id, toStationId: toSt.id },

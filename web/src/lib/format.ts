@@ -1,4 +1,4 @@
-import { SEAT_CLASS_LABELS, STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
+import { namesOfStation, namesOfStops, SEAT_CLASS_LABELS, STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
 import { formatClock } from '../../../shared/clock';
 import { ANY_COACH } from '../../../shared/planner';
 import { getLegTimes } from '../../../shared/rail-facts';
@@ -11,8 +11,10 @@ export interface Option {
   label: string;
   /** Second, smaller line in a searchable list. */
   note?: string;
-  /** Other words that find this option. */
+  /** Other names that find this option. */
   search?: string;
+  /** Related words that find it too, below the real names, such as the stops of a train. */
+  also?: string;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -64,6 +66,7 @@ export function trainOptions(lang: Lang, from?: string, to?: string): Option[] {
       label: `${t.number} · ${trainName(t, lang)}`,
       note: leg ? `${ends} · ${stationName(from!, lang)} ${formatClock(leg.departure)}` : ends,
       search: `${t.nameEn} ${t.nameBn}`,
+      also: namesOfStops(t.number),
     };
     if (leg) onRoute.push({ option, departure: leg.departure });
     else others.push(option);
@@ -76,15 +79,15 @@ export const stationOptions = (lang: Lang): Option[] =>
   STATIONS.map((s) => ({
     value: s.id,
     label: lang === 'bn' ? `${s.nameBn} · ${s.nameEn}` : `${s.nameEn} · ${s.nameBn}`,
-    search: s.aliases.join(' '),
+    search: namesOfStation(s.id),
   }));
 
 /** Stops of one train in travel order, or every station while no train is chosen. Values that are not on the route stay visible instead of silently changing. */
 export function stopOptions(train: TrainDefinition | undefined, lang: Lang, keep: string[] = [], withTime = false): Option[] {
-  if (!train) return STATIONS.map((s) => ({ value: s.id, label: stationName(s.id, lang), search: `${s.nameEn} ${s.aliases.join(' ')}` }));
+  if (!train) return stationOptions(lang);
   const onRoute = train.stops.map((s) => ({
     value: s.stationId,
-    search: STATION_BY_ID[s.stationId]?.nameEn,
+    search: namesOfStation(s.stationId),
     label: stationName(s.stationId, lang) + (withTime ? ` (${formatClock(s.departure ?? s.arrival)})` : ''),
   }));
   const extra = keep

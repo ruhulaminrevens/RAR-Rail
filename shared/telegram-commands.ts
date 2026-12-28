@@ -144,7 +144,7 @@ export function buildTelegramCommandReply(
 
     if (entries.length === 0) {
       return {
-        text: `🚉 <b>${station.nameBn} (${station.code}) স্টেশন বোর্ড (±3 ঘণ্টা)</b>\nএই সময়ে কোনো নির্ধারিত আন্তঃনগর ট্রেন নেই।`,
+        text: `🚉 <b>${station.nameBn} (${station.nameEn}) স্টেশন বোর্ড (±3 ঘণ্টা)</b>\nএই সময়ে কোনো নির্ধারিত আন্তঃনগর ট্রেন নেই।`,
       };
     }
 
@@ -159,7 +159,7 @@ export function buildTelegramCommandReply(
     });
 
     return {
-      text: `🚉 <b>${station.nameBn} (${station.code}) স্টেশন বোর্ড (±3 ঘণ্টা)</b>\n\n${lines.join('\n')}`,
+      text: `🚉 <b>${station.nameBn} (${station.nameEn}) স্টেশন বোর্ড (±3 ঘণ্টা)</b>\n\n${lines.join('\n')}`,
     };
   }
 

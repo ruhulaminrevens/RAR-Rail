@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { buildOfficialPortalUrl } from '../../../shared/booking-window';
-import { STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shared/br-data';
+import { SEAT_CLASS_LABELS, STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shared/br-data';
 import { ANY_COACH, buildDefaultGroupSlots, isValidTrainRoute, MAX_GROUP_SEATS, splitGroupSeats } from '../../../shared/planner';
 import type { GroupBookingPlan, GroupBookingSlot, SeatClassCode, TrainDefinition } from '../../../shared/types';
 import { Inp, Sel } from '../components/fields';
@@ -35,6 +35,7 @@ export function GroupBookingPage() {
   const [classCode, setClassCode] = useState<SeatClassCode>(trip.cls);
   const [totalSeats, setTotalSeats] = useState(5);
   const [targetCoach, setTargetCoach] = useState(ANY_COACH);
+  const split = splitGroupSeats(totalSeats);
 
   function store(next: GroupBookingPlan[]) {
     setPlans(next);
@@ -152,52 +153,57 @@ export function GroupBookingPage() {
         <h1>{T('ফ্যামিলি গ্রুপ বুকিং', 'Family group booking')}</h1>
         <p className="mu">
           {T(
-            'এক ID-তে সর্বোচ্চ 4 সিট। তাই বড় পরিবার কয়েকটি ID-তে ভাগ হয়ে টিকিট কাটে। ট্রেন আর বগি নিজের মতো বাছুন, প্রতিটি ID-র বগি পরেও বদলানো যায়।',
-            "One ID can buy 4 seats at most, so a bigger family splits over several IDs. Choose any train and coach; each ID's coach can be changed later.",
+            'এক ID-তে সর্বোচ্চ 4 সিট, তাই বড় পরিবার কয়েকটি ID-তে ভাগ হয়ে টিকিট কাটে।',
+            'One ID can buy 4 seats at most, so a bigger family splits over several IDs.',
           )}
         </p>
       </div>
 
       <div className="cols c2">
         <form className="card" onSubmit={createPlan}>
-          <h2>{T('নতুন প্ল্যান', 'New plan')}</h2>
-          <Inp
-            label={T('ট্রিপের নাম', 'Trip name')}
-            value={title}
-            maxLength={80}
-            onChange={setTitle}
-            placeholder={T('ঈদ ফ্যামিলি ট্রিপ', 'Eid family trip')}
-          />
+          <div className="row sb">
+            <h2>{T('নতুন প্ল্যান', 'New plan')}</h2>
+            <span className="tag g" role="status">
+              {T(`${split.length}টি ID: ${split.join(' + ')}`, `${split.length} ${split.length === 1 ? 'ID' : 'IDs'}: ${split.join(' + ')}`)}
+            </span>
+          </div>
           <Pick
+            kind="train"
             label={T('ট্রেন', 'Train')}
             placeholder={T('ট্রেন বাছুন', 'Choose a train')}
             value={trainNumber}
             options={trainOptions(lang, fromId, toId)}
             onChange={changeTrain}
           />
-          <SeatCount value={totalSeats} onChange={setTotalSeats} />
           <div className="g2">
-            <Pick label={T('যাত্রা শুরু', 'From')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={fromId} options={stopOptions(train, lang)} onChange={setFromId} />
-            <Pick label={T('গন্তব্য', 'To')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={toId} options={stopOptions(train, lang)} onChange={setToId} />
-            <Inp className="wide" label={T('তারিখ', 'Date')} type="date" required value={journeyDate} onChange={setJourneyDate} />
+            <Pick kind="station" label={T('যাত্রা শুরু', 'From')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={fromId} options={stopOptions(train, lang)} onChange={setFromId} />
+            <Pick kind="station" label={T('গন্তব্য', 'To')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={toId} options={stopOptions(train, lang)} onChange={setToId} />
+            <Inp label={T('তারিখ', 'Date')} type="date" required value={journeyDate} onChange={setJourneyDate} />
+            <SeatCount value={totalSeats} onChange={setTotalSeats} />
             <Sel
-              wide
               label={T('শ্রেণি', 'Class')}
               value={classCode}
-              options={classOptions(lang, train?.classes)}
+              options={classOptions(lang, train?.classes).map((o) => ({ ...o, label: SEAT_CLASS_LABELS[o.value as SeatClassCode][lang].replace(/ \(.*\)/, '') }))}
               onChange={(c) => {
                 setClassCode(c as SeatClassCode);
                 setTargetCoach(ANY_COACH);
               }}
             />
+            <Pick
+              allowOther
+              label={T('বগি', 'Coach')}
+              placeholder={T('যেকোনো বগি', 'Any coach')}
+              value={targetCoach}
+              options={[{ value: ANY_COACH, label: T('যেকোনো বগি', 'Any coach') }, ...coachOptions(train)]}
+              onChange={setTargetCoach}
+            />
           </div>
-          <Pick
-            allowOther
-            label={T('কোন বগিতে চেষ্টা করবেন', 'Which coach to try')}
-            placeholder={T('যেকোনো বগি', 'Any coach')}
-            value={targetCoach}
-            options={[{ value: ANY_COACH, label: T('যেকোনো বগি', 'Any coach') }, ...coachOptions(train)]}
-            onChange={setTargetCoach}
+          <Inp
+            label={T('ট্রিপের নাম (ইচ্ছা হলে)', 'Trip name (optional)')}
+            value={title}
+            maxLength={80}
+            onChange={setTitle}
+            placeholder={T('ঈদ ফ্যামিলি ট্রিপ', 'Eid family trip')}
           />
           <button type="submit" className="b1">
             <Icon name="plus" /> {T('গ্রুপ প্ল্যান তৈরি করুন', 'Create group plan')}
@@ -210,9 +216,10 @@ export function GroupBookingPage() {
               <p className="mu">{T('এখনো কোনো প্ল্যান নেই।', 'No plans yet.')}</p>
             </div>
           )}
-          {plans.map((plan) => (
+          {plans.map((plan, i) => (
             <PlanCard
               key={plan.id}
+              startOpen={i === 0}
               plan={plan}
               onDelete={() => void deletePlan(plan.id)}
               onMark={(slot, status, coach, seats) => void markSlot(plan.id, slot, status, coach, seats)}
@@ -225,15 +232,12 @@ export function GroupBookingPage() {
   );
 }
 
-const QUICK_SIZES = [5, 6, 7, 8, 10, 14, 18];
-
-/** Any group size: step by one, type it, or tap a common size. Shows the split over IDs right away. */
+/** Any group size: step by one or type it. */
 function SeatCount({ value, onChange }: { value: number; onChange: (seats: number) => void }) {
   const { T } = useUi();
   // What is being typed; it may be empty for a moment
   const [draft, setDraft] = useState<string | null>(null);
   const clamp = (n: number) => Math.max(1, Math.min(MAX_GROUP_SEATS, n));
-  const split = splitGroupSeats(value);
 
   function set(seats: number) {
     setDraft(null);
@@ -242,7 +246,7 @@ function SeatCount({ value, onChange }: { value: number; onChange: (seats: numbe
 
   return (
     <div className="f">
-      <span id="group-seats">{T('মোট কত সিট লাগবে', 'How many seats in total')}</span>
+      <span id="group-seats">{T('মোট সিট', 'Total seats')}</span>
       <div className="stepper">
         <button type="button" className="ib" onClick={() => set(value - 1)} disabled={value <= 1} aria-label={T('একটি কমান', 'One fewer')}>
           <Icon name="minus" />
@@ -271,36 +275,25 @@ function SeatCount({ value, onChange }: { value: number; onChange: (seats: numbe
           <Icon name="plus" />
         </button>
       </div>
-      <div className="sizes">
-        {QUICK_SIZES.map((n) => (
-          <button key={n} type="button" className={n === value ? 'chip on' : 'chip'} aria-pressed={n === value} onClick={() => set(n)}>
-            {n}
-          </button>
-        ))}
-      </div>
-      <div className="note g" role="status">
-        <Icon name="users" />
-        <div>
-          <b>{T(`${split.length}টি ID লাগবে`, `${split.length} ${split.length === 1 ? 'ID' : 'IDs'} needed`)}</b>
-          <div>{split.join(' + ')}</div>
-        </div>
-      </div>
     </div>
   );
 }
 
 function PlanCard({
   plan,
+  startOpen,
   onDelete,
   onMark,
   onTargetCoach,
 }: {
   plan: GroupBookingPlan;
+  startOpen: boolean;
   onDelete: () => void;
   onMark: (slot: GroupBookingSlot, status: SlotStatus, coach?: string, seats?: string) => void;
   onTargetCoach: (slot: GroupBookingSlot, coach: string) => void;
 }) {
   const { lang, T, go } = useUi();
+  const [open, setOpen] = useState(startOpen);
   const from = STATION_BY_ID[plan.fromStationId];
   const to = STATION_BY_ID[plan.toStationId];
   const portalUrl = from && to ? buildOfficialPortalUrl(from, to, plan.journeyDate, plan.classCode) : '#';
@@ -330,24 +323,30 @@ function PlanCard({
   return (
     <section className="card">
       <div className="row tp">
-        <div className="gr">
-          <h2>{plan.title}</h2>
-          <p className="mu sm">
-            {trainLabel(plan.trainNumber, lang)} · {stationName(plan.fromStationId, lang)} → {stationName(plan.toStationId, lang)} ·{' '}
-            {formatDate(plan.journeyDate)} · {plan.classCode}
-          </p>
-        </div>
+        <button type="button" className="plan-h gr" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <Icon name="chevron" size={18} />
+          <span className="gr">
+            <b>{plan.title}</b>
+            <span className="mu sm">
+              {trainLabel(plan.trainNumber, lang)} · {stationName(plan.fromStationId, lang)} → {stationName(plan.toStationId, lang)} ·{' '}
+              {formatDate(plan.journeyDate)} · {plan.classCode}
+            </span>
+          </span>
+        </button>
+        <button type="button" className="ib" onClick={share} aria-label={T('সবার ভাগ WhatsApp-এ পাঠান', "Send everyone's part on WhatsApp")}>
+          <Icon name="whatsapp" />
+        </button>
         <button type="button" className="ib" onClick={onDelete} aria-label={T('প্ল্যান মুছুন', 'Delete plan')}>
           <Icon name="trash" />
         </button>
       </div>
-      <div className="row">
+      <div className="row sm">
         <b>{T(`${bookedSeats} / ${plan.totalSeats} সিট নিশ্চিত`, `${bookedSeats} / ${plan.totalSeats} seats booked`)}</b>
         <div className="bar gr">
           <i style={{ width: `${(bookedSeats / plan.totalSeats) * 100}%` }} />
         </div>
       </div>
-      {booked.length > 0 && bookedSeats < plan.totalSeats && (
+      {open && booked.length > 0 && bookedSeats < plan.totalSeats && (
         <div className="note g">
           <Icon name="check" />
           <div>
@@ -356,33 +355,34 @@ function PlanCard({
           </div>
         </div>
       )}
-      {plan.slots.map((slot) => (
-        <SlotCard
-          key={slot.id}
-          slot={slot}
-          name={slotName(slot)}
-          detail={slot.status === 'booked' ? `${slotSeats(slot)} · ${place(slot)}` : slotSeats(slot)}
-          train={TRAIN_BY_NUMBER[plan.trainNumber]}
-          onTargetCoach={(coach) => onTargetCoach(slot, coach)}
-          status={status[slot.status]}
-          portalUrl={portalUrl}
-          onMark={(next, coach, seats) => onMark(slot, next, coach, seats)}
-          onSeatAssistant={() =>
-            go('seat', {
-              train: plan.trainNumber,
-              from: plan.fromStationId,
-              to: plan.toStationId,
-              date: plan.journeyDate,
-              cls: plan.classCode,
-              seats: slot.seatCount,
-              coach: slot.targetCoach === ANY_COACH ? undefined : slot.targetCoach,
-            })
-          }
-        />
-      ))}
-      <button type="button" className="b2" onClick={share}>
-        <Icon name="whatsapp" /> {T('সবার ভাগ WhatsApp-এ পাঠান', "Send everyone's part on WhatsApp")}
-      </button>
+      {open && (
+        <div className="slots">
+          {plan.slots.map((slot) => (
+            <SlotCard
+              key={slot.id}
+              slot={slot}
+              name={slotName(slot)}
+              detail={slot.status === 'booked' ? `${slotSeats(slot)} · ${place(slot)}` : slotSeats(slot)}
+              train={TRAIN_BY_NUMBER[plan.trainNumber]}
+              onTargetCoach={(coach) => onTargetCoach(slot, coach)}
+              status={status[slot.status]}
+              portalUrl={portalUrl}
+              onMark={(next, coach, seats) => onMark(slot, next, coach, seats)}
+              onSeatAssistant={() =>
+                go('seat', {
+                  train: plan.trainNumber,
+                  from: plan.fromStationId,
+                  to: plan.toStationId,
+                  date: plan.journeyDate,
+                  cls: plan.classCode,
+                  seats: slot.seatCount,
+                  coach: slot.targetCoach === ANY_COACH ? undefined : slot.targetCoach,
+                })
+              }
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }
@@ -423,28 +423,34 @@ function SlotCard({
 
   return (
     <div className="hub">
-      <div className="row sb wr">
-        <div>
-          <h3>{name}</h3>
-          <div className="mu sm">{detail}</div>
+      <div className="row">
+        <div className="gr">
+          <h3 className="row">
+            {name} <span className={status[0]}>{status[1]}</span>
+          </h3>
+          <div className="row mu sm">
+            {detail}
+            <span className="gs" aria-hidden="true">
+              {Array.from({ length: slot.seatCount }, (_, i) => (
+                <i key={i} className={booked ? 'd' : ''} />
+              ))}
+            </span>
+          </div>
         </div>
-        <span className={status[0]}>{status[1]}</span>
+        {!booked && !editing && (
+          <div className="slot-c">
+            <Pick
+              bare
+              allowOther
+              label={T(`${name} কোন বগিতে`, `Coach for ${name}`)}
+              placeholder={T('যেকোনো বগি', 'Any coach')}
+              value={slot.targetCoach}
+              options={[{ value: ANY_COACH, label: T('যেকোনো বগি', 'Any coach') }, ...coachOptions(train)]}
+              onChange={onTargetCoach}
+            />
+          </div>
+        )}
       </div>
-      <div className="gs" aria-hidden="true">
-        {Array.from({ length: slot.seatCount }, (_, i) => (
-          <i key={i} className={booked ? 'd' : ''} />
-        ))}
-      </div>
-      {!booked && !editing && (
-        <Pick
-          allowOther
-          label={T('বগি', 'Coach')}
-          placeholder={T('যেকোনো বগি', 'Any coach')}
-          value={slot.targetCoach}
-          options={[{ value: ANY_COACH, label: T('যেকোনো বগি', 'Any coach') }, ...coachOptions(train)]}
-          onChange={onTargetCoach}
-        />
-      )}
       {editing ? (
         <form className="net" onSubmit={save}>
           <div className="g2">
@@ -461,17 +467,17 @@ function SlotCard({
           </div>
         </form>
       ) : (
-        <div className="bt">
+        <div className="slot-b">
           {booked ? (
             <button type="button" className="b2" onClick={() => onMark('ready')}>
-              <Icon name="refresh" /> {T('আবার খুলুন', 'Reopen')}
+              <Icon name="refresh" /> {T('খুলুন', 'Reopen')}
             </button>
           ) : (
             <button type="button" className="b1" onClick={() => {
                 setCoach(slot.targetCoach === ANY_COACH ? '' : slot.targetCoach);
                 setEditing(true);
               }}>
-              <Icon name="check" /> {T('বুকড মার্ক করুন', 'Mark as booked')}
+              <Icon name="check" /> {T('বুকড', 'Booked')}
             </button>
           )}
           <a

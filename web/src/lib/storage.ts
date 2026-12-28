@@ -1,5 +1,6 @@
 import { SEAT_COUNT_TTL_MS, type SeatCounts } from '../../../shared/extension-link';
 import type { GroupBookingPlan, LocalVaultTicket, PublicUser } from '../../../shared/types';
+import { clearTrainLists } from './trains';
 
 const VAULT_KEY = 'rar-rail-offline-ticket-vault-v1';
 const LOCAL_GROUP_PLANS_KEY = 'rar-rail-local-group-plans-v1';
@@ -68,6 +69,7 @@ export function canUseOfflinePlanner(): boolean {
 }
 
 export function clearPrivateClientCache(): void {
+  clearTrainLists();
   try {
     localStorage.removeItem(LOCAL_GROUP_PLANS_KEY);
     localStorage.removeItem(LAST_TRAIN_KEY);

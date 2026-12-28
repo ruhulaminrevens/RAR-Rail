@@ -1,6 +1,8 @@
-import type { CoachPosition, SeatClassCode, Station, TrainDefinition } from './types';
+import { searchOptions } from './search';
+import { MORE_STATIONS, TIMETABLE } from './timetable';
+import type { CoachPosition, RailwayZone, SeatClassCode, Station, TrainDefinition, TrainStop } from './types';
 
-export const DATASET_REVISION = '2027.01-reviewed-v4';
+export const DATASET_REVISION = '2026.12-portal-v5';
 
 export const SEAT_CLASS_LABELS: Record<SeatClassCode, { en: string; bn: string }> = {
   AC_B: { en: 'AC Berth', bn: 'এসি বার্থ' },
@@ -13,7 +15,7 @@ export const SEAT_CLASS_LABELS: Record<SeatClassCode, { en: string; bn: string }
   SHULOV: { en: 'Shulov', bn: 'সুলভ' },
 };
 
-export const STATIONS: Station[] = [
+const MAIN_STATIONS: Station[] = [
   // Dhaka & Central Hub
   { id: 'dhaka', code: 'DA', nameEn: 'Dhaka', nameBn: 'ঢাকা (কমলাপুর)', portalName: 'Dhaka', zone: 'east', aliases: ['komlapur', 'kamalapur', 'কমলাপুর', 'ঢাকা', 'dhaka'], isMajorHub: true },
   { id: 'biman_bandar', code: 'BMAN', nameEn: 'Biman Bandar', nameBn: 'বিমানবন্দর', portalName: 'Biman_Bandar', zone: 'east', aliases: ['airport', 'bimanbandar', 'বিমানবন্দর', 'এয়ারপোর্ট'], isMajorHub: true },
@@ -26,9 +28,7 @@ export const STATIONS: Station[] = [
   { id: 'ibrahimabad', code: 'IBD', nameEn: 'Ibrahimabad (Jamuna Bridge E)', nameBn: 'ইব্রাহীমাবাদ (যমুনা সেতু পূর্ব)', portalName: 'Ibrahimabad', zone: 'west', aliases: ['bbsetu e', 'bbsetu', 'jamuna', 'বঙ্গবন্ধু সেতু', 'ইব্রাহীমাবাদ'], isMajorHub: true },
   { id: 'sh_m_mansur_ali', code: 'SMMA', nameEn: 'Sadanandapur', nameBn: 'সদানন্দপুর', portalName: 'Sadanandapur', zone: 'west', aliases: ['sh m mansur ali', 'sirajganj', 'সিরাজগঞ্জ', 'মনসুর আলী', 'শহীদ এম মনসুর আলী'] },
   { id: 'ullapara', code: 'ULP', nameEn: 'Ullapara', nameBn: 'উল্লাপাড়া', portalName: 'Ullapara', zone: 'west', aliases: ['উল্লাপাড়া', 'ullapara'], isMajorHub: true },
-  // The portal does not sell tickets under this name, and no train in this app stops here
-  { id: 'bhangura', code: 'BGU', nameEn: 'Bhangura', nameBn: 'ভাঙ্গুড়া', portalName: 'Bhangura', zone: 'west', aliases: ['ভাঙ্গুড়া'] },
-  { id: 'chatmohar', code: 'CMO', nameEn: 'Chatmohar', nameBn: 'চাটমোহর', portalName: 'Chatmohar', zone: 'west', aliases: ['চাটমোহর', 'pabna'] },
+  { id: 'chatmohar', code: 'CMO', nameEn: 'Chatmohar', nameBn: 'চাটমোহর', portalName: 'Chatmohar', zone: 'west', aliases: ['চাটমোহর'] },
   { id: 'ishwardi', code: 'IRD', nameEn: 'Ishwardi', nameBn: 'ঈশ্বরদী জংশন', portalName: 'Ishwardi', zone: 'west', aliases: ['ঈশ্বরদী জংশন', 'ishwardi'], isMajorHub: true },
   { id: 'ishwardi_bypass', code: 'ISD', nameEn: 'Ishwardi Bypass', nameBn: 'ঈশ্বরদী বাইপাস', portalName: 'Ishwardi Bypass', zone: 'west', aliases: ['ishurdi', 'ঈশ্বরদী'], isMajorHub: true },
   { id: 'abdulpur', code: 'ABD', nameEn: 'Abdulpur', nameBn: 'আব্দুলপুর', portalName: 'Abdulpur', zone: 'west', aliases: ['আব্দুলপুর'] },
@@ -60,7 +60,7 @@ export const STATIONS: Station[] = [
   { id: 'burimari', code: 'BRM', nameEn: 'Burimari', nameBn: 'বুড়িমারী', portalName: 'Burimari', zone: 'west', aliases: ['বুড়িমারী', 'burimari'] },
 
   // South-West / Padma Bridge / Khulna / Benapole / Kushtia
-  { id: 'bhanga', code: 'BHG', nameEn: 'Bhanga Junction', nameBn: 'ভাঙ্গা জংশন', portalName: 'Bhanga', zone: 'west', aliases: ['ভাঙ্গা', 'padma'], isMajorHub: true },
+  { id: 'bhanga', code: 'BHG', nameEn: 'Bhanga', nameBn: 'ভাঙ্গা', portalName: 'Bhanga', zone: 'west', aliases: [], isMajorHub: true },
   { id: 'faridpur', code: 'FDP', nameEn: 'Faridpur', nameBn: 'ফরিদপুর', portalName: 'Faridpur', zone: 'west', aliases: ['ফরিদপুর', 'faridpur'], isMajorHub: true },
   { id: 'rajbari', code: 'RJB', nameEn: 'Rajbari', nameBn: 'রাজবাড়ী', portalName: 'Rajbari', zone: 'west', aliases: ['রাজবাড়ী', 'rajbari'], isMajorHub: true },
   { id: 'pangsha', code: 'PGS', nameEn: 'Pangsha', nameBn: 'পাংশা', portalName: 'Pangsha', zone: 'west', aliases: ['পাংশা'] },
@@ -105,12 +105,22 @@ export const STATIONS: Station[] = [
   { id: 'maijdee_court', code: 'MJC', nameEn: 'Maijdee Court', nameBn: 'মাইজদী কোর্ট', portalName: 'Maijdi Court', zone: 'east', aliases: ['maijdee court', 'মাইজদী'] },
   { id: 'noakhali', code: 'NKL', nameEn: 'Noakhali', nameBn: 'নোয়াখালী', portalName: 'Noakhali', zone: 'east', aliases: ['নোয়াখালী', 'noakhali'], isMajorHub: true },
   { id: 'feni', code: 'FNI', nameEn: 'Feni', nameBn: 'ফেনী', portalName: 'Feni', zone: 'east', aliases: ['ফেনী', 'feni'], isMajorHub: true },
-  { id: 'chattogram', code: 'CTG', nameEn: 'Chattogram', nameBn: 'চট্টগ্রাম', portalName: 'Chattogram', zone: 'east', aliases: ['চট্টগ্রাম', 'chittagong', 'ctg'], isMajorHub: true },
+  { id: 'chattogram', code: 'CTG', nameEn: 'Chattogram', nameBn: 'চট্টগ্রাম', portalName: 'Chattogram', zone: 'east', aliases: ['চট্টগ্রাম', 'chittagong', 'ctg', 'চিটাগাং'], isMajorHub: true },
   { id: 'coxs_bazar', code: 'CXB', nameEn: "Cox's Bazar", nameBn: 'কক্সবাজার', portalName: "Cox's Bazar", zone: 'east', aliases: ['coxs bazar', 'কক্সবাজার', 'cox'], isMajorHub: true },
-  { id: 'shaistaganj', code: 'STG', nameEn: 'Shaistaganj', nameBn: 'শায়েস্তাগঞ্জ', portalName: 'Shaistaganj', zone: 'east', aliases: ['শায়েস্তাগঞ্জ', 'habiganj'] },
+  { id: 'shaistaganj', code: 'STG', nameEn: 'Shaistaganj', nameBn: 'শায়েস্তাগঞ্জ', portalName: 'Shaistaganj', zone: 'east', aliases: ['শায়েস্তাগঞ্জ', 'habiganj', 'হবিগঞ্জ'] },
   { id: 'sreemangal', code: 'SML', nameEn: 'Sreemangal', nameBn: 'শ্রীমঙ্গল', portalName: 'Sreemangal', zone: 'east', aliases: ['শ্রীমঙ্গল'], isMajorHub: true },
   { id: 'kulaura', code: 'KLA', nameEn: 'Kulaura', nameBn: 'কুলাউড়া', portalName: 'Kulaura', zone: 'east', aliases: ['কুলাউড়া'] },
   { id: 'sylhet', code: 'SYL', nameEn: 'Sylhet', nameBn: 'সিলেট', portalName: 'Sylhet', zone: 'east', aliases: ['সিলেট', 'sylhet'], isMajorHub: true },
+];
+
+export const STATIONS: Station[] = [
+  ...MAIN_STATIONS,
+  ...MORE_STATIONS.trim()
+    .split('\n')
+    .map((line): Station => {
+      const [id, portalName, nameEn, nameBn, zone, aliases] = line.split('|');
+      return { id, code: '', nameEn, nameBn, portalName, zone: zone as RailwayZone, aliases: aliases ? aliases.split(',') : [] };
+    }),
 ];
 
 export const STATION_BY_ID: Record<string, Station> = Object.fromEntries(
@@ -160,994 +170,175 @@ const INDICATIVE_RATES: Record<SeatClassCode, number> = {
 
 /**
  * Trips between the Dhaka side and the west cross a river bridge and cost more per km than the base rates.
- * S_CHAIR, SNIGDHA and AC_S come from the official Dhaka–Santahar fares (279 km); the rest scale like S_CHAIR.
+ * S_CHAIR, SNIGDHA and AC_S come from the official Dhaka–Santahar fares (280 km in the timetable); the rest scale like S_CHAIR.
  */
 const BRIDGE_FACTOR: Record<SeatClassCode, number> = {
   AC_B: 1.4,
-  AC_S: 1087 / 279 / 2.7,
-  SNIGDHA: 909 / 279 / 2.35,
+  AC_S: 1087 / 280 / 2.7,
+  SNIGDHA: 909 / 280 / 2.35,
   F_BERTH: 1.4,
   F_SEAT: 1.4,
-  S_CHAIR: 475 / 279 / 1.22,
+  S_CHAIR: 475 / 280 / 1.22,
   SHOVAN: 1.4,
   SHULOV: 1.4,
 };
 const DHAKA_SIDE = new Set(['dhaka', 'biman_bandar', 'joydebpur', 'tangail', 'ibrahimabad']);
 
-function parseMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map(Number);
-  return h * 60 + m;
+/**
+ * numbers | English | Bangla | zone | classes | rake | break stations to try first
+ * Rows without a rake were added from the portal's train list, which shows no classes: theirs are the usual ones.
+ */
+const TRAIN_INFO = `
+705,706|Ekota Express|একতা এক্সপ্রেস|west|AC_B,AC_S,SNIGDHA,S_CHAIR|PT INKA (Indonesian Broad Gauge)|tangail,ullapara,natore,santahar,joypurhat,parbatipur
+757,758|Drutojan Express|দ্রুতযান এক্সপ্রেস|west|AC_B,AC_S,SNIGDHA,S_CHAIR|PT INKA (Indonesian Broad Gauge)|tangail,ullapara,natore,santahar,parbatipur
+793,794|Panchagarh Express|পঞ্চগড় এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|PT INKA Express Broad Gauge|natore,santahar,parbatipur,dinajpur
+753,754|Silkcity Express|সিল্কসিটি এক্সপ্রেস|west|AC_S,SNIGDHA,S_CHAIR|LHB Red-Green Rake|tangail,ullapara,ishwardi_bypass
+791,792|Bonolota Express|বনলতা এক্সপ্রেস|west|SNIGDHA,S_CHAIR|PT INKA Non-Stop Intercity|biman_bandar,rajshahi
+769,770|Dhumketu Express|ধূমকেতু এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|LHB Broad Gauge|tangail,ullapara,ishwardi_bypass
+759,760|Padma Express|পদ্মা এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|LHB Broad Gauge|tangail,ullapara,ishwardi_bypass
+771,772|Rangpur Express|রংপুর এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|PT INKA Broad Gauge|ibrahimabad,natore,santahar,bogura,gaibandha
+797,798|Kurigram Express|কুড়িগ্রাম এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|PT INKA Broad Gauge|natore,santahar,parbatipur,rangpur,kaunia
+809,810|Burimari Express|বুড়িমারী এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|PT INKA Broad Gauge|natore,santahar,bogura,gaibandha,lalmonirhat
+765,766|Nilsagar Express|নীলসাগর এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|PT INKA Broad Gauge|tangail,natore,santahar,parbatipur,saidpur
+805,806|Chilahati Express|চিলাহাটি এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|LHB Broad Gauge|natore,santahar,joypurhat,parbatipur,saidpur
+751,752|Lalmoni Express|লালমনি এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|PT INKA Broad Gauge|tangail,ullapara,natore,santahar,bogura
+731,732|Barendra Express|বরেন্দ্র এক্সপ্রেস|west|SNIGDHA,S_CHAIR|West Regional Broad Gauge|natore,santahar,joypurhat,parbatipur,saidpur
+726,725|Sundarban Express|সুন্দরবন এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|Padma Bridge Broad Gauge|bhanga,faridpur,rajbari,kushtia_court,chuadanga,jashore
+826,825|Jahanabad Express|জাহানাবাদ এক্সপ্রেস|west|SNIGDHA,S_CHAIR|Padma Bridge Fast Broad Gauge|bhanga,kashiani,narail
+796,795|Benapole Express|বেনাপোল এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|Padma Bridge PT INKA|bhanga,faridpur,rajbari,kushtia_court,jashore
+764,763|Chitra Express|চিত্রা এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|Jamuna Bridge Broad Gauge|tangail,ullapara,ishwardi,bheramara,chuadanga,jashore
+756,755|Madhumati Express|মধুমতি এক্সপ্রেস|west|SNIGDHA,S_CHAIR|Padma-Rajshahi Broad Gauge|bhanga,faridpur,rajbari,kushtia_court,ishwardi
+715,716|Kopotaksha Express|কপোতাক্ষ এক্সপ্রেস|west|SNIGDHA,S_CHAIR|Khulna-Rajshahi Broad Gauge|jashore,chuadanga,poradaha,bheramara,ishwardi
+707,708|Teesta Express|তিস্তা এক্সপ্রেস|east|AC_S,SNIGDHA,S_CHAIR|PT INKA Meter Gauge|joydebpur,gafargaon,mymensingh,jamalpur_town
+743,744|Brahmaputra Express|ব্রহ্মপুত্র এক্সপ্রেস|east|SNIGDHA,S_CHAIR|Meter Gauge Intercity|joydebpur,gafargaon,mymensingh,jamalpur_town
+735,736|Agnibina Express|অগ্নিবীণা এক্সপ্রেস|east|SNIGDHA,S_CHAIR|Meter Gauge Intercity|gafargaon,mymensingh,jamalpur_town,sarishabari
+777,778|Haor Express|হাওর এক্সপ্রেস|east|AC_B,SNIGDHA,S_CHAIR|Meter Gauge Night Intercity|joydebpur,gafargaon,mymensingh,netrokona
+781,782|Kishoreganj Express|কিশোরগঞ্জ এক্সপ্রেস|east|SNIGDHA,S_CHAIR|Meter Gauge Day Intercity|narsingdi,bhairab_bazar,bajitpur
+702,701|Suborna Express|সুবর্ণ এক্সপ্রেস|east|SNIGDHA,S_CHAIR|Korean / CRRC Non-Stop Intercity|biman_bandar
+788,787|Sonar Bangla Express|সোনার বাংলা এক্সপ্রেস|east|AC_S,SNIGDHA,S_CHAIR|PT INKA Non-Stop Intercity|biman_bandar
+742,741|Turna Express|তূর্ণা এক্সপ্রেস|east|AC_B,AC_S,SNIGDHA,S_CHAIR|PT INKA Meter Gauge|bhairab_bazar,brahmanbaria,akhaura,cumilla,laksam,feni
+704|Mohanagar Provati|মহানগর প্রভাতী|east|AC_S,SNIGDHA,S_CHAIR|Korean Meter Gauge|bhairab_bazar,brahmanbaria,akhaura,cumilla,laksam,feni
+814|Cox's Bazar Express|কক্সবাজার এক্সপ্রেস|east|AC_B,SNIGDHA,S_CHAIR|Korean Modern Intercity|biman_bandar,chattogram
+816|Parjatak Express|পর্যটক এক্সপ্রেস|east|AC_S,SNIGDHA,S_CHAIR|Korean Modern Day Intercity|biman_bandar,chattogram
+712,711|Upakul Express|উপকূল এক্সপ্রেস|east|SNIGDHA,S_CHAIR|Noakhali Meter Gauge Intercity|narsingdi,bhairab_bazar,brahmanbaria,akhaura,cumilla,laksam
+729,730|Meghna Express|মেঘনা এক্সপ্রেস|east|SNIGDHA,S_CHAIR|Chattogram-Chandpur Meter Gauge|feni,laksam
+709,710|Parabat Express|পারাবত এক্সপ্রেস|east|AC_B,AC_S,SNIGDHA,S_CHAIR|PT INKA Meter Gauge|bhairab_bazar,brahmanbaria,akhaura,shaistaganj,sreemangal
+773,774|Kalni Express|কালনী এক্সপ্রেস|east|SNIGDHA,S_CHAIR|Meter Gauge Express|bhairab_bazar,akhaura,sreemangal,kulaura
+739,740|Upaban Express|উপবন এক্সপ্রেস|east|AC_B,SNIGDHA,S_CHAIR|Meter Gauge Night Intercity|narsingdi,bhairab_bazar,shaistaganj,sreemangal,kulaura
+719,720|Paharika Express|পাহাড়িকা এক্সপ্রেস|east|AC_S,SNIGDHA,S_CHAIR|Chattogram-Sylhet Day Intercity|feni,laksam,cumilla,akhaura,shaistaganj,sreemangal
+723,724|Udayan Express|উদয়ন এক্সপ্রেস|east|AC_B,SNIGDHA,S_CHAIR|Chattogram-Sylhet Night Intercity|feni,laksam,cumilla,akhaura,shaistaganj,sreemangal
+703|Mohanagar Godhuli|মহানগর গোধূলি|east|AC_S,SNIGDHA,S_CHAIR|Korean Meter Gauge|bhairab_bazar,brahmanbaria,akhaura,cumilla,laksam,feni
+813|Cox's Bazar Express|কক্সবাজার এক্সপ্রেস|east|AC_S,SNIGDHA,S_CHAIR|Korean Modern Intercity|biman_bandar,chattogram
+815|Parjatak Express|পর্যটক এক্সপ্রেস|east|AC_B,SNIGDHA,S_CHAIR|Korean Modern Day Intercity|biman_bandar,chattogram
+41,42|Kanchan Commuter|কাঞ্চন কমিউটার|west|SHOVAN||
+57,58,77,78|Rajshahi Commuter|রাজশাহী কমিউটার|west|S_CHAIR,SHOVAN||
+61,62|Lalmoni Commuter|লালমনি কমিউটার|west|SHOVAN||
+65,66|Burimari Commuter|বুড়িমারী কমিউটার|west|SHOVAN||
+110|Chapainawabganj Shuttle|চাঁপাইনবাবগঞ্জ শাটল|west|SHOVAN||
+125,126|Punarbhaba Commuter|পুনর্ভবা কমিউটার|west|SHOVAN||
+127,128|Mallika Commuter|মল্লিকা কমিউটার|west|SHOVAN||
+135,136|Ovijatri Commuter|অভিযাত্রী কমিউটার|west|SHOVAN||
+713,714|Korotoa Express|করতোয়া এক্সপ্রেস|west|S_CHAIR,SNIGDHA||
+717,718|Jayentika Express|জয়ন্তিকা এক্সপ্রেস|east|AC_S,SNIGDHA,S_CHAIR||
+721,722|Mohanagar Express|মহানগর এক্সপ্রেস|east|AC_B,SNIGDHA,S_CHAIR||
+727,728|Rupsha Express|রূপসা এক্সপ্রেস|west|AC_S,SNIGDHA,F_SEAT,S_CHAIR||
+733,734|Titumir Express|তিতুমীর এক্সপ্রেস|west|AC_B,AC_S,S_CHAIR||
+737,738|Egarosindhur Provati|এগারসিন্ধুর প্রভাতী|east|SNIGDHA,F_SEAT,S_CHAIR,SHOVAN||
+745,746|Jamuna Express|যমুনা এক্সপ্রেস|east|S_CHAIR,SNIGDHA||
+747,748|Simanta Express|সীমান্ত এক্সপ্রেস|west|AC_B,AC_S,SNIGDHA,S_CHAIR||
+749,750|Egarosindhur Godhuli|এগারসিন্ধুর গোধূলি|east|S_CHAIR,SNIGDHA||
+761,762|Sagardari Express|সাগরদাঁড়ি এক্সপ্রেস|west|AC_S,S_CHAIR||
+767,768|Dolonchapa Express|দোলনচাঁপা এক্সপ্রেস|west|S_CHAIR,SNIGDHA||
+775,776|Sirajganj Express|সিরাজগঞ্জ এক্সপ্রেস|west|F_SEAT,S_CHAIR,SHOVAN||
+779,780|Dhalarchar Express|ঢালারচর এক্সপ্রেস|west|S_CHAIR,SNIGDHA||
+783,784|Tungipara Express|টুঙ্গীপাড়া এক্সপ্রেস|west|S_CHAIR,SNIGDHA||
+785,786|Bijoy Express|বিজয় এক্সপ্রেস|east|S_CHAIR,SNIGDHA||
+789,790|Mohanganj Express|মোহনগঞ্জ এক্সপ্রেস|east|S_CHAIR,SNIGDHA||
+799,800|Jamalpur Express|জামালপুর এক্সপ্রেস|east|S_CHAIR,SNIGDHA||
+801,802|Chattala Express|চট্টলা এক্সপ্রেস|east|F_SEAT,S_CHAIR,SHOVAN||
+803,804|Banglabandha Express|বাংলাবান্ধা এক্সপ্রেস|west|S_CHAIR,SNIGDHA||
+807|Pabna Godhuli Express|পাবনা গোধূলি এক্সপ্রেস|west|S_CHAIR,SNIGDHA||
+808|Pabna Provati Express|পাবনা প্রভাতী এক্সপ্রেস|west|S_CHAIR,SNIGDHA||
+821,824|Shaikat Express|সৈকত এক্সপ্রেস|east|S_CHAIR,SNIGDHA||
+822,823|Probal Express|প্রবাল এক্সপ্রেস|east|S_CHAIR,SNIGDHA||`;
+
+const rows = (table: string): string[][] =>
+  table
+    .trim()
+    .split('\n')
+    .map((line) => line.split('|'));
+const list = (cell: string): string[] => (cell ? cell.split(',') : []);
+const clock = (hhmm: string): string | null => (hhmm === '-' ? null : `${hhmm.slice(0, 2)}:${hhmm.slice(2)}`);
+
+/** Stops written as "station arrival departure km". The day goes up each time the clock goes past midnight. */
+function readStops(cell: string): TrainStop[] {
+  let day = 0;
+  let last = '';
+  const laterThan = (time: string) => {
+    if (time === '-') return;
+    if (time < last) day += 1;
+    last = time;
+  };
+  return list(cell).map((entry, i) => {
+    const [stationId, arrival, departure, km] = entry.split(' ');
+    laterThan(arrival);
+    const dayOffset = day;
+    laterThan(departure);
+    return { seq: i + 1, stationId, arrival: clock(arrival), departure: clock(departure), dayOffset, distanceKm: Number(km) };
+  });
 }
 
-function formatMinutes(totalMin: number): { hhmm: string; dayOffset: number } {
-  const dayOffset = Math.floor(totalMin / 1440);
-  const mod = ((totalMin % 1440) + 1440) % 1440;
-  const h = String(Math.floor(mod / 60)).padStart(2, '0');
-  const m = String(mod % 60).padStart(2, '0');
-  return { hhmm: `${h}:${m}`, dayOffset };
-}
-
-function buildReturnTrain(
-  base: TrainDefinition,
-  returnNumber: string,
-  departureHhMm: string,
-  returnOffDay: number | null = base.offDay,
-): TrainDefinition {
-  const totalDist = base.stops[base.stops.length - 1].distanceKm;
-  const baseStartMin = parseMinutes(base.stops[0].departure ?? '08:00');
-  const baseLastStop = base.stops[base.stops.length - 1];
-  const baseEndMin = parseMinutes(baseLastStop.arrival ?? '12:00') + baseLastStop.dayOffset * 1440;
-  const totalDuration = Math.max(60, baseEndMin - baseStartMin);
-
-  const reversed = [...base.stops].reverse();
-  const startMin = parseMinutes(departureHhMm);
-
-  const stops = reversed.map((s, idx) => {
-    const distFromReturnOrigin = totalDist - s.distanceKm;
-    const ratio = totalDist > 0 ? distFromReturnOrigin / totalDist : idx / Math.max(1, reversed.length - 1);
-    const arrMin = Math.round(startMin + ratio * totalDuration);
-    const arrFmt = formatMinutes(arrMin);
-    const depFmt = formatMinutes(arrMin + (idx === 0 ? 0 : 3));
-
+function readTrains(): TrainDefinition[] {
+  const infoOf = new Map(rows(TRAIN_INFO).flatMap((info) => list(info[0]).map((number) => [number, info] as const)));
+  const trains = rows(TIMETABLE).map(([number, offDay, stopsCell]): TrainDefinition => {
+    const info = infoOf.get(number);
+    if (!info) throw new Error(`No details for train ${number}`);
+    const [, nameEn, nameBn, zoneCell, classCell, rake, hubs] = info;
+    const zone = zoneCell as RailwayZone;
+    const classes = list(classCell) as SeatClassCode[];
+    const stops = readStops(stopsCell);
+    const between = stops.slice(1, -1).map((s) => s.stationId);
+    const commuter = Number(number) < 700;
+    const standard = zone === 'west' ? STANDARD_WEST_RAKE : STANDARD_EAST_RAKE;
     return {
-      seq: idx + 1,
-      stationId: s.stationId,
-      arrival: idx === 0 ? null : arrFmt.hhmm,
-      departure: idx === reversed.length - 1 ? null : idx === 0 ? departureHhMm : depFmt.hhmm,
-      dayOffset: idx === 0 ? 0 : arrFmt.dayOffset,
-      distanceKm: distFromReturnOrigin,
+      number,
+      nameEn,
+      nameBn,
+      zone,
+      offDay: offDay === '-' ? null : Number(offDay),
+      classes,
+      rakeType: rake || (commuter ? 'Commuter' : 'Intercity'),
+      priorityHubIds: hubs ? list(hubs).filter((id) => between.includes(id)) : between.filter((id) => STATION_BY_ID[id].isMajorHub).slice(0, 6),
+      stops,
+      // The order of a commuter train's coaches is not known, so none is shown
+      coaches: commuter ? [] : rake ? standard : standard.filter((c) => !(c.classCode in SEAT_CLASS_LABELS) || classes.includes(c.classCode as SeatClassCode)),
+      indicativeBasePerKm: INDICATIVE_RATES,
     };
   });
-
-  return {
-    ...base,
-    number: returnNumber,
-    offDay: returnOffDay,
-    stops,
-  };
+  // Commuter trains after the intercity ones
+  return [...trains.filter((t) => t.coaches.length), ...trains.filter((t) => !t.coaches.length)];
 }
 
-const PRIMARY_TRAINS: TrainDefinition[] = [
-  // === NORTH BENGAL / WEST ZONE ===
-  {
-    number: '705',
-    nameEn: 'Ekota Express',
-    nameBn: 'একতা এক্সপ্রেস',
-    zone: 'west',
-    offDay: null,
-    classes: ['AC_B', 'AC_S', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'PT INKA (Indonesian Broad Gauge)',
-    priorityHubIds: ['tangail', 'ullapara', 'natore', 'santahar', 'joypurhat', 'parbatipur'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '10:15', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '10:38', departure: '10:43', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'joydebpur', arrival: '11:06', departure: '11:10', dayOffset: 0, distanceKm: 34 },
-      { seq: 4, stationId: 'tangail', arrival: '12:03', departure: '12:05', dayOffset: 0, distanceKm: 98 },
-      { seq: 5, stationId: 'ibrahimabad', arrival: '12:26', departure: '12:28', dayOffset: 0, distanceKm: 120 },
-      { seq: 6, stationId: 'sh_m_mansur_ali', arrival: '12:44', departure: '12:46', dayOffset: 0, distanceKm: 138 },
-      { seq: 7, stationId: 'ullapara', arrival: '13:02', departure: '13:05', dayOffset: 0, distanceKm: 158 },
-      { seq: 8, stationId: 'natore', arrival: '14:18', departure: '14:21', dayOffset: 0, distanceKm: 236 },
-      { seq: 9, stationId: 'santahar', arrival: '15:05', departure: '15:10', dayOffset: 0, distanceKm: 279 },
-      { seq: 10, stationId: 'joypurhat', arrival: '15:46', departure: '15:49', dayOffset: 0, distanceKm: 318 },
-      { seq: 11, stationId: 'parbatipur', arrival: '16:50', departure: '17:05', dayOffset: 0, distanceKm: 378 },
-      { seq: 12, stationId: 'dinajpur', arrival: '17:45', departure: '17:52', dayOffset: 0, distanceKm: 412 },
-      { seq: 13, stationId: 'thakurgaon_road', arrival: '18:55', departure: '19:00', dayOffset: 0, distanceKm: 472 },
-      { seq: 14, stationId: 'panchagarh', arrival: '20:10', departure: null, dayOffset: 0, distanceKm: 520 },
-    ],
-  },
-  {
-    number: '757',
-    nameEn: 'Drutojan Express',
-    nameBn: 'দ্রুতযান এক্সপ্রেস',
-    zone: 'west',
-    offDay: null,
-    classes: ['AC_B', 'AC_S', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'PT INKA (Indonesian Broad Gauge)',
-    priorityHubIds: ['tangail', 'ullapara', 'natore', 'santahar', 'parbatipur'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '20:00', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '20:23', departure: '20:28', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'joydebpur', arrival: '20:51', departure: '20:54', dayOffset: 0, distanceKm: 34 },
-      { seq: 4, stationId: 'tangail', arrival: '21:48', departure: '21:50', dayOffset: 0, distanceKm: 98 },
-      { seq: 5, stationId: 'ibrahimabad', arrival: '22:12', departure: '22:14', dayOffset: 0, distanceKm: 120 },
-      { seq: 6, stationId: 'ullapara', arrival: '22:48', departure: '22:51', dayOffset: 0, distanceKm: 158 },
-      { seq: 7, stationId: 'natore', arrival: '00:10', departure: '00:13', dayOffset: 1, distanceKm: 236 },
-      { seq: 8, stationId: 'santahar', arrival: '00:55', departure: '01:00', dayOffset: 1, distanceKm: 279 },
-      { seq: 9, stationId: 'joypurhat', arrival: '01:36', departure: '01:39', dayOffset: 1, distanceKm: 318 },
-      { seq: 10, stationId: 'parbatipur', arrival: '02:40', departure: '02:55', dayOffset: 1, distanceKm: 378 },
-      { seq: 11, stationId: 'dinajpur', arrival: '03:32', departure: '03:40', dayOffset: 1, distanceKm: 412 },
-      { seq: 12, stationId: 'panchagarh', arrival: '06:10', departure: null, dayOffset: 1, distanceKm: 520 },
-    ],
-  },
-  {
-    number: '793',
-    nameEn: 'Panchagarh Express',
-    nameBn: 'পঞ্চগড় এক্সপ্রেস',
-    zone: 'west',
-    offDay: null,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'PT INKA Express Broad Gauge',
-    priorityHubIds: ['natore', 'santahar', 'parbatipur', 'dinajpur'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '23:30', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '23:53', departure: '23:58', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'natore', arrival: '03:35', departure: '03:38', dayOffset: 1, distanceKm: 236 },
-      { seq: 4, stationId: 'santahar', arrival: '04:20', departure: '04:25', dayOffset: 1, distanceKm: 279 },
-      { seq: 5, stationId: 'parbatipur', arrival: '05:50', departure: '06:00', dayOffset: 1, distanceKm: 378 },
-      { seq: 6, stationId: 'dinajpur', arrival: '06:42', departure: '06:48', dayOffset: 1, distanceKm: 412 },
-      { seq: 7, stationId: 'pirganj', arrival: '07:20', departure: '07:23', dayOffset: 1, distanceKm: 448 },
-      { seq: 8, stationId: 'thakurgaon_road', arrival: '07:45', departure: '07:50', dayOffset: 1, distanceKm: 472 },
-      { seq: 9, stationId: 'panchagarh', arrival: '08:50', departure: null, dayOffset: 1, distanceKm: 520 },
-    ],
-  },
-  {
-    number: '753',
-    nameEn: 'Silkcity Express',
-    nameBn: 'সিল্কসিটি এক্সপ্রেস',
-    zone: 'west',
-    offDay: 0,
-    classes: ['AC_S', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'LHB Red-Green Rake',
-    priorityHubIds: ['tangail', 'ullapara', 'ishwardi_bypass'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '14:30', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '14:53', departure: '14:58', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'joydebpur', arrival: '15:21', departure: '15:24', dayOffset: 0, distanceKm: 34 },
-      { seq: 4, stationId: 'tangail', arrival: '16:18', departure: '16:20', dayOffset: 0, distanceKm: 98 },
-      { seq: 5, stationId: 'ibrahimabad', arrival: '16:40', departure: '16:42', dayOffset: 0, distanceKm: 120 },
-      { seq: 6, stationId: 'ullapara', arrival: '17:16', departure: '17:19', dayOffset: 0, distanceKm: 158 },
-      { seq: 7, stationId: 'chatmohar', arrival: '17:52', departure: '17:54', dayOffset: 0, distanceKm: 192 },
-      { seq: 8, stationId: 'ishwardi_bypass', arrival: '18:22', departure: '18:25', dayOffset: 0, distanceKm: 215 },
-      { seq: 9, stationId: 'abdulpur', arrival: '18:45', departure: '18:47', dayOffset: 0, distanceKm: 230 },
-      { seq: 10, stationId: 'rajshahi', arrival: '19:40', departure: null, dayOffset: 0, distanceKm: 274 },
-    ],
-  },
-  {
-    number: '791',
-    nameEn: 'Bonolota Express',
-    nameBn: 'বনলতা এক্সপ্রেস',
-    zone: 'west',
-    offDay: 5,
-    classes: ['SNIGDHA', 'S_CHAIR'],
-    rakeType: 'PT INKA Non-Stop Intercity',
-    priorityHubIds: ['biman_bandar', 'rajshahi'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '13:30', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '13:53', departure: '13:58', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'rajshahi', arrival: '18:05', departure: '18:20', dayOffset: 0, distanceKm: 274 },
-      { seq: 4, stationId: 'chapainawabganj', arrival: '19:15', departure: null, dayOffset: 0, distanceKm: 324 },
-    ],
-  },
-  {
-    number: '769',
-    nameEn: 'Dhumketu Express',
-    nameBn: 'ধূমকেতু এক্সপ্রেস',
-    zone: 'west',
-    offDay: 4,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'LHB Broad Gauge',
-    priorityHubIds: ['tangail', 'ullapara', 'ishwardi_bypass'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '06:00', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '06:23', departure: '06:28', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'joydebpur', arrival: '06:51', departure: '06:54', dayOffset: 0, distanceKm: 34 },
-      { seq: 4, stationId: 'tangail', arrival: '07:45', departure: '07:47', dayOffset: 0, distanceKm: 98 },
-      { seq: 5, stationId: 'ullapara', arrival: '08:40', departure: '08:43', dayOffset: 0, distanceKm: 158 },
-      { seq: 6, stationId: 'ishwardi_bypass', arrival: '09:45', departure: '09:48', dayOffset: 0, distanceKm: 215 },
-      { seq: 7, stationId: 'rajshahi', arrival: '11:40', departure: null, dayOffset: 0, distanceKm: 274 },
-    ],
-  },
-  {
-    number: '759',
-    nameEn: 'Padma Express',
-    nameBn: 'পদ্মা এক্সপ্রেস',
-    zone: 'west',
-    offDay: 2,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'LHB Broad Gauge',
-    priorityHubIds: ['tangail', 'ullapara', 'ishwardi_bypass'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '22:45', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '23:08', departure: '23:13', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'joydebpur', arrival: '23:36', departure: '23:39', dayOffset: 0, distanceKm: 34 },
-      { seq: 4, stationId: 'tangail', arrival: '00:32', departure: '00:34', dayOffset: 1, distanceKm: 98 },
-      { seq: 5, stationId: 'ullapara', arrival: '01:28', departure: '01:31', dayOffset: 1, distanceKm: 158 },
-      { seq: 6, stationId: 'ishwardi_bypass', arrival: '02:35', departure: '02:38', dayOffset: 1, distanceKm: 215 },
-      { seq: 7, stationId: 'rajshahi', arrival: '04:00', departure: null, dayOffset: 1, distanceKm: 274 },
-    ],
-  },
-  {
-    number: '771',
-    nameEn: 'Rangpur Express',
-    nameBn: 'রংপুর এক্সপ্রেস',
-    zone: 'west',
-    offDay: 1,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'PT INKA Broad Gauge',
-    priorityHubIds: ['ibrahimabad', 'natore', 'santahar', 'bogura', 'gaibandha'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '09:10', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '09:33', departure: '09:38', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'ibrahimabad', arrival: '11:15', departure: '11:18', dayOffset: 0, distanceKm: 120 },
-      { seq: 4, stationId: 'natore', arrival: '13:05', departure: '13:08', dayOffset: 0, distanceKm: 236 },
-      { seq: 5, stationId: 'santahar', arrival: '13:52', departure: '13:58', dayOffset: 0, distanceKm: 279 },
-      { seq: 6, stationId: 'bogura', arrival: '14:46', departure: '14:52', dayOffset: 0, distanceKm: 325 },
-      { seq: 7, stationId: 'gaibandha', arrival: '16:10', departure: '16:15', dayOffset: 0, distanceKm: 382 },
-      { seq: 8, stationId: 'kaunia', arrival: '17:20', departure: '17:25', dayOffset: 0, distanceKm: 428 },
-      { seq: 9, stationId: 'rangpur', arrival: '18:00', departure: null, dayOffset: 0, distanceKm: 445 },
-    ],
-  },
-  {
-    number: '797',
-    nameEn: 'Kurigram Express',
-    nameBn: 'কুড়িগ্রাম এক্সপ্রেস',
-    zone: 'west',
-    offDay: 3,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'PT INKA Broad Gauge',
-    priorityHubIds: ['natore', 'santahar', 'parbatipur', 'rangpur', 'kaunia'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '20:00', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '20:23', departure: '20:28', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'natore', arrival: '00:12', departure: '00:15', dayOffset: 1, distanceKm: 236 },
-      { seq: 4, stationId: 'santahar', arrival: '01:02', departure: '01:07', dayOffset: 1, distanceKm: 279 },
-      { seq: 5, stationId: 'parbatipur', arrival: '02:55', departure: '03:05', dayOffset: 1, distanceKm: 378 },
-      { seq: 6, stationId: 'rangpur', arrival: '04:05', departure: '04:12', dayOffset: 1, distanceKm: 428 },
-      { seq: 7, stationId: 'kaunia', arrival: '04:40', departure: '04:45', dayOffset: 1, distanceKm: 446 },
-      { seq: 8, stationId: 'kurigram', arrival: '05:25', departure: null, dayOffset: 1, distanceKm: 482 },
-    ],
-  },
-  {
-    number: '809',
-    nameEn: 'Burimari Express',
-    nameBn: 'বুড়িমারী এক্সপ্রেস',
-    zone: 'west',
-    offDay: 3,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'PT INKA Broad Gauge',
-    priorityHubIds: ['natore', 'santahar', 'bogura', 'gaibandha', 'lalmonirhat'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '08:30', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '08:53', departure: '08:58', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'natore', arrival: '12:55', departure: '12:58', dayOffset: 0, distanceKm: 236 },
-      { seq: 4, stationId: 'santahar', arrival: '14:15', departure: '14:20', dayOffset: 0, distanceKm: 279 },
-      { seq: 5, stationId: 'bogura', arrival: '15:08', departure: '15:13', dayOffset: 0, distanceKm: 325 },
-      { seq: 6, stationId: 'bonarpara', arrival: '15:55', departure: '15:58', dayOffset: 0, distanceKm: 358 },
-      { seq: 7, stationId: 'gaibandha', arrival: '16:22', departure: '16:27', dayOffset: 0, distanceKm: 382 },
-      { seq: 8, stationId: 'kaunia', arrival: '17:28', departure: '17:33', dayOffset: 0, distanceKm: 428 },
-      { seq: 9, stationId: 'lalmonirhat', arrival: '18:08', departure: '18:20', dayOffset: 0, distanceKm: 452 },
-      { seq: 10, stationId: 'patgram', arrival: '19:45', departure: '19:50', dayOffset: 0, distanceKm: 525 },
-      { seq: 11, stationId: 'burimari', arrival: '20:15', departure: null, dayOffset: 0, distanceKm: 545 },
-    ],
-  },
-  {
-    number: '765',
-    nameEn: 'Nilsagar Express',
-    nameBn: 'নীলসাগর এক্সপ্রেস',
-    zone: 'west',
-    offDay: 3,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'PT INKA Broad Gauge',
-    priorityHubIds: ['tangail', 'natore', 'santahar', 'parbatipur', 'saidpur'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '06:45', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '07:08', departure: '07:13', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'joydebpur', arrival: '07:36', departure: '07:40', dayOffset: 0, distanceKm: 34 },
-      { seq: 4, stationId: 'tangail', arrival: '08:30', departure: '08:33', dayOffset: 0, distanceKm: 98 },
-      { seq: 5, stationId: 'natore', arrival: '10:42', departure: '10:45', dayOffset: 0, distanceKm: 236 },
-      { seq: 6, stationId: 'santahar', arrival: '11:55', departure: '12:00', dayOffset: 0, distanceKm: 279 },
-      { seq: 7, stationId: 'joypurhat', arrival: '12:37', departure: '12:40', dayOffset: 0, distanceKm: 318 },
-      { seq: 8, stationId: 'parbatipur', arrival: '13:40', departure: '13:50', dayOffset: 0, distanceKm: 378 },
-      { seq: 9, stationId: 'saidpur', arrival: '14:15', departure: '14:20', dayOffset: 0, distanceKm: 400 },
-      { seq: 10, stationId: 'nilphamari', arrival: '14:47', departure: '14:50', dayOffset: 0, distanceKm: 422 },
-      { seq: 11, stationId: 'domar', arrival: '15:11', departure: '15:14', dayOffset: 0, distanceKm: 444 },
-      { seq: 12, stationId: 'chilahati', arrival: '15:35', departure: null, dayOffset: 0, distanceKm: 465 },
-    ],
-  },
-  {
-    number: '805',
-    nameEn: 'Chilahati Express',
-    nameBn: 'চিলাহাটি এক্সপ্রেস',
-    zone: 'west',
-    offDay: 6,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'LHB Broad Gauge',
-    priorityHubIds: ['natore', 'santahar', 'joypurhat', 'parbatipur', 'saidpur'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '17:00', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '17:23', departure: '17:28', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'natore', arrival: '21:15', departure: '21:18', dayOffset: 0, distanceKm: 236 },
-      { seq: 4, stationId: 'santahar', arrival: '22:02', departure: '22:07', dayOffset: 0, distanceKm: 279 },
-      { seq: 5, stationId: 'joypurhat', arrival: '22:45', departure: '22:48', dayOffset: 0, distanceKm: 318 },
-      { seq: 6, stationId: 'fulbari', arrival: '23:28', departure: '23:31', dayOffset: 0, distanceKm: 356 },
-      { seq: 7, stationId: 'parbatipur', arrival: '23:55', departure: '00:05', dayOffset: 0, distanceKm: 378 },
-      { seq: 8, stationId: 'saidpur', arrival: '00:30', departure: '00:35', dayOffset: 1, distanceKm: 400 },
-      { seq: 9, stationId: 'nilphamari', arrival: '01:02', departure: '01:05', dayOffset: 1, distanceKm: 422 },
-      { seq: 10, stationId: 'chilahati', arrival: '02:00', departure: null, dayOffset: 1, distanceKm: 465 },
-    ],
-  },
-  {
-    number: '751',
-    nameEn: 'Lalmoni Express',
-    nameBn: 'লালমনি এক্সপ্রেস',
-    zone: 'west',
-    offDay: 5,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'PT INKA Broad Gauge',
-    priorityHubIds: ['tangail', 'ullapara', 'natore', 'santahar', 'bogura'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '21:45', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '22:08', departure: '22:13', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'tangail', arrival: '23:30', departure: '23:33', dayOffset: 0, distanceKm: 98 },
-      { seq: 4, stationId: 'ullapara', arrival: '00:28', departure: '00:31', dayOffset: 1, distanceKm: 158 },
-      { seq: 5, stationId: 'natore', arrival: '01:55', departure: '01:58', dayOffset: 1, distanceKm: 236 },
-      { seq: 6, stationId: 'santahar', arrival: '02:45', departure: '02:50', dayOffset: 1, distanceKm: 279 },
-      { seq: 7, stationId: 'bogura', arrival: '03:40', departure: '03:46', dayOffset: 1, distanceKm: 325 },
-      { seq: 8, stationId: 'gaibandha', arrival: '05:05', departure: '05:10', dayOffset: 1, distanceKm: 382 },
-      { seq: 9, stationId: 'kaunia', arrival: '06:15', departure: '06:20', dayOffset: 1, distanceKm: 428 },
-      { seq: 10, stationId: 'lalmonirhat', arrival: '07:10', departure: null, dayOffset: 1, distanceKm: 452 },
-    ],
-  },
-  {
-    number: '731',
-    nameEn: 'Barendra Express',
-    nameBn: 'বরেন্দ্র এক্সপ্রেস',
-    zone: 'west',
-    offDay: 0,
-    classes: ['SNIGDHA', 'S_CHAIR'],
-    rakeType: 'West Regional Broad Gauge',
-    priorityHubIds: ['natore', 'santahar', 'joypurhat', 'parbatipur', 'saidpur'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'rajshahi', arrival: null, departure: '15:00', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'abdulpur', arrival: '15:42', departure: '15:45', dayOffset: 0, distanceKm: 44 },
-      { seq: 3, stationId: 'natore', arrival: '16:08', departure: '16:12', dayOffset: 0, distanceKm: 64 },
-      { seq: 4, stationId: 'santahar', arrival: '17:00', departure: '17:06', dayOffset: 0, distanceKm: 108 },
-      { seq: 5, stationId: 'joypurhat', arrival: '17:48', departure: '17:52', dayOffset: 0, distanceKm: 147 },
-      { seq: 6, stationId: 'parbatipur', arrival: '18:55', departure: '19:05', dayOffset: 0, distanceKm: 207 },
-      { seq: 7, stationId: 'saidpur', arrival: '19:30', departure: '19:35', dayOffset: 0, distanceKm: 229 },
-      { seq: 8, stationId: 'nilphamari', arrival: '20:02', departure: '20:05', dayOffset: 0, distanceKm: 251 },
-      { seq: 9, stationId: 'chilahati', arrival: '20:55', departure: null, dayOffset: 0, distanceKm: 294 },
-    ],
-  },
-
-  // === SOUTH-WEST / PADMA BRIDGE / KHULNA / BENAPOLE / KUSHTIA ===
-  {
-    number: '726',
-    nameEn: 'Sundarban Express',
-    nameBn: 'সুন্দরবন এক্সপ্রেস',
-    zone: 'west',
-    offDay: 3,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Padma Bridge Broad Gauge',
-    priorityHubIds: ['bhanga', 'faridpur', 'rajbari', 'kushtia_court', 'chuadanga', 'jashore'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '08:00', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'bhanga', arrival: '09:12', departure: '09:16', dayOffset: 0, distanceKm: 77 },
-      { seq: 3, stationId: 'faridpur', arrival: '09:42', departure: '09:45', dayOffset: 0, distanceKm: 108 },
-      { seq: 4, stationId: 'rajbari', arrival: '10:18', departure: '10:22', dayOffset: 0, distanceKm: 142 },
-      { seq: 5, stationId: 'kushtia_court', arrival: '11:25', departure: '11:29', dayOffset: 0, distanceKm: 205 },
-      { seq: 6, stationId: 'poradaha', arrival: '11:46', departure: '11:50', dayOffset: 0, distanceKm: 218 },
-      { seq: 7, stationId: 'chuadanga', arrival: '12:22', departure: '12:26', dayOffset: 0, distanceKm: 252 },
-      { seq: 8, stationId: 'jashore', arrival: '13:30', departure: '13:35', dayOffset: 0, distanceKm: 315 },
-      { seq: 9, stationId: 'khulna', arrival: '14:40', departure: null, dayOffset: 0, distanceKm: 372 },
-    ],
-  },
-  {
-    number: '826',
-    nameEn: 'Jahanabad Express',
-    nameBn: 'জাহানাবাদ এক্সপ্রেস',
-    zone: 'west',
-    offDay: 1,
-    classes: ['SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Padma Bridge Fast Broad Gauge',
-    priorityHubIds: ['bhanga', 'kashiani', 'narail'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '20:00', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'bhanga', arrival: '21:12', departure: '21:15', dayOffset: 0, distanceKm: 77 },
-      { seq: 3, stationId: 'kashiani', arrival: '21:55', departure: '21:58', dayOffset: 0, distanceKm: 118 },
-      { seq: 4, stationId: 'narail', arrival: '22:32', departure: '22:35', dayOffset: 0, distanceKm: 155 },
-      { seq: 5, stationId: 'noapara', arrival: '23:05', departure: '23:08', dayOffset: 0, distanceKm: 185 },
-      { seq: 6, stationId: 'khulna', arrival: '23:45', departure: null, dayOffset: 0, distanceKm: 212 },
-    ],
-  },
-  {
-    number: '796',
-    nameEn: 'Benapole Express',
-    nameBn: 'বেনাপোল এক্সপ্রেস',
-    zone: 'west',
-    offDay: 3,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Padma Bridge PT INKA',
-    priorityHubIds: ['bhanga', 'faridpur', 'rajbari', 'kushtia_court', 'jashore'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '23:45', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'bhanga', arrival: '00:55', departure: '00:59', dayOffset: 1, distanceKm: 77 },
-      { seq: 3, stationId: 'faridpur', arrival: '01:28', departure: '01:31', dayOffset: 1, distanceKm: 108 },
-      { seq: 4, stationId: 'rajbari', arrival: '02:05', departure: '02:09', dayOffset: 1, distanceKm: 142 },
-      { seq: 5, stationId: 'kushtia_court', arrival: '03:12', departure: '03:16', dayOffset: 1, distanceKm: 205 },
-      { seq: 6, stationId: 'chuadanga', arrival: '04:08', departure: '04:12', dayOffset: 1, distanceKm: 252 },
-      { seq: 7, stationId: 'jashore', arrival: '05:25', departure: '05:32', dayOffset: 1, distanceKm: 315 },
-      { seq: 8, stationId: 'benapole', arrival: '06:30', departure: null, dayOffset: 1, distanceKm: 353 },
-    ],
-  },
-  {
-    number: '764',
-    nameEn: 'Chitra Express',
-    nameBn: 'চিত্রা এক্সপ্রেস',
-    zone: 'west',
-    offDay: 1,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Jamuna Bridge Broad Gauge',
-    priorityHubIds: ['tangail', 'ullapara', 'ishwardi', 'bheramara', 'chuadanga', 'jashore'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '19:30', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '19:53', departure: '19:58', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'tangail', arrival: '21:18', departure: '21:20', dayOffset: 0, distanceKm: 98 },
-      { seq: 4, stationId: 'ullapara', arrival: '22:18', departure: '22:21', dayOffset: 0, distanceKm: 158 },
-      { seq: 5, stationId: 'ishwardi', arrival: '23:45', departure: '00:05', dayOffset: 0, distanceKm: 222 },
-      { seq: 6, stationId: 'bheramara', arrival: '00:30', departure: '00:34', dayOffset: 1, distanceKm: 242 },
-      { seq: 7, stationId: 'poradaha', arrival: '00:52', departure: '00:56', dayOffset: 1, distanceKm: 256 },
-      { seq: 8, stationId: 'chuadanga', arrival: '01:30', departure: '01:34', dayOffset: 1, distanceKm: 290 },
-      { seq: 9, stationId: 'jashore', arrival: '02:45', departure: '02:50', dayOffset: 1, distanceKm: 355 },
-      { seq: 10, stationId: 'khulna', arrival: '04:00', departure: null, dayOffset: 1, distanceKm: 412 },
-    ],
-  },
-  {
-    number: '756',
-    nameEn: 'Madhumati Express',
-    nameBn: 'মধুমতি এক্সপ্রেস',
-    zone: 'west',
-    offDay: 6,
-    classes: ['SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Padma-Rajshahi Broad Gauge',
-    priorityHubIds: ['bhanga', 'faridpur', 'rajbari', 'kushtia_court', 'ishwardi'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '15:00', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'mawa', arrival: '15:45', departure: '15:48', dayOffset: 0, distanceKm: 42 },
-      { seq: 3, stationId: 'bhanga', arrival: '16:22', departure: '16:25', dayOffset: 0, distanceKm: 77 },
-      { seq: 4, stationId: 'faridpur', arrival: '16:55', departure: '16:58', dayOffset: 0, distanceKm: 108 },
-      { seq: 5, stationId: 'rajbari', arrival: '17:32', departure: '17:37', dayOffset: 0, distanceKm: 142 },
-      { seq: 6, stationId: 'pangsha', arrival: '18:05', departure: '18:08', dayOffset: 0, distanceKm: 168 },
-      { seq: 7, stationId: 'kushtia_court', arrival: '18:45', departure: '18:49', dayOffset: 0, distanceKm: 205 },
-      { seq: 8, stationId: 'bheramara', arrival: '19:20', departure: '19:23', dayOffset: 0, distanceKm: 230 },
-      { seq: 9, stationId: 'ishwardi', arrival: '19:48', departure: '19:55', dayOffset: 0, distanceKm: 252 },
-      { seq: 10, stationId: 'rajshahi', arrival: '21:15', departure: null, dayOffset: 0, distanceKm: 325 },
-    ],
-  },
-  {
-    number: '715',
-    nameEn: 'Kopotaksha Express',
-    nameBn: 'কপোতাক্ষ এক্সপ্রেস',
-    zone: 'west',
-    offDay: 5,
-    classes: ['SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Khulna-Rajshahi Broad Gauge',
-    priorityHubIds: ['jashore', 'chuadanga', 'poradaha', 'bheramara', 'ishwardi'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_WEST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'khulna', arrival: null, departure: '06:45', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'noapara', arrival: '07:18', departure: '07:21', dayOffset: 0, distanceKm: 30 },
-      { seq: 3, stationId: 'jashore', arrival: '07:52', departure: '07:57', dayOffset: 0, distanceKm: 57 },
-      { seq: 4, stationId: 'kotchandpur', arrival: '08:38', departure: '08:41', dayOffset: 0, distanceKm: 95 },
-      { seq: 5, stationId: 'darshana_halt', arrival: '09:05', departure: '09:08', dayOffset: 0, distanceKm: 112 },
-      { seq: 6, stationId: 'chuadanga', arrival: '09:28', departure: '09:32', dayOffset: 0, distanceKm: 128 },
-      { seq: 7, stationId: 'alamdanga', arrival: '09:48', departure: '09:51', dayOffset: 0, distanceKm: 144 },
-      { seq: 8, stationId: 'poradaha', arrival: '10:10', departure: '10:15', dayOffset: 0, distanceKm: 162 },
-      { seq: 9, stationId: 'bheramara', arrival: '10:35', departure: '10:39', dayOffset: 0, distanceKm: 178 },
-      { seq: 10, stationId: 'ishwardi', arrival: '11:05', departure: '11:15', dayOffset: 0, distanceKm: 198 },
-      { seq: 11, stationId: 'rajshahi', arrival: '12:20', departure: null, dayOffset: 0, distanceKm: 265 },
-    ],
-  },
-
-  // === MYMENSINGH / JAMALPUR / NETROKONA / KISHOREGANJ ===
-  {
-    number: '707',
-    nameEn: 'Teesta Express',
-    nameBn: 'তিস্তা এক্সপ্রেস',
-    zone: 'east',
-    offDay: 1,
-    classes: ['AC_S', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'PT INKA Meter Gauge',
-    priorityHubIds: ['joydebpur', 'gafargaon', 'mymensingh', 'jamalpur_town'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '07:30', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '07:53', departure: '07:58', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'joydebpur', arrival: '08:22', departure: '08:25', dayOffset: 0, distanceKm: 34 },
-      { seq: 4, stationId: 'gafargaon', arrival: '09:35', departure: '09:38', dayOffset: 0, distanceKm: 92 },
-      { seq: 5, stationId: 'mymensingh', arrival: '10:22', departure: '10:28', dayOffset: 0, distanceKm: 122 },
-      { seq: 6, stationId: 'jamalpur_town', arrival: '11:25', departure: '11:30', dayOffset: 0, distanceKm: 174 },
-      { seq: 7, stationId: 'islampur_bazar', arrival: '12:08', departure: '12:11', dayOffset: 0, distanceKm: 205 },
-      { seq: 8, stationId: 'dewanganj_bazar', arrival: '12:45', departure: null, dayOffset: 0, distanceKm: 222 },
-    ],
-  },
-  {
-    number: '743',
-    nameEn: 'Brahmaputra Express',
-    nameBn: 'ব্রহ্মপুত্র এক্সপ্রেস',
-    zone: 'east',
-    offDay: null,
-    classes: ['SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Meter Gauge Intercity',
-    priorityHubIds: ['joydebpur', 'gafargaon', 'mymensingh', 'jamalpur_town'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '18:15', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '18:38', departure: '18:43', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'joydebpur', arrival: '19:08', departure: '19:11', dayOffset: 0, distanceKm: 34 },
-      { seq: 4, stationId: 'sreepur', arrival: '19:42', departure: '19:45', dayOffset: 0, distanceKm: 60 },
-      { seq: 5, stationId: 'gafargaon', arrival: '20:22', departure: '20:25', dayOffset: 0, distanceKm: 92 },
-      { seq: 6, stationId: 'mymensingh', arrival: '21:15', departure: '21:20', dayOffset: 0, distanceKm: 122 },
-      { seq: 7, stationId: 'jamalpur_town', arrival: '22:25', departure: '22:30', dayOffset: 0, distanceKm: 174 },
-      { seq: 8, stationId: 'dewanganj_bazar', arrival: '23:50', departure: null, dayOffset: 0, distanceKm: 222 },
-    ],
-  },
-  {
-    number: '735',
-    nameEn: 'Agnibina Express',
-    nameBn: 'অগ্নিবীণা এক্সপ্রেস',
-    zone: 'east',
-    offDay: null,
-    classes: ['SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Meter Gauge Intercity',
-    priorityHubIds: ['gafargaon', 'mymensingh', 'jamalpur_town', 'sarishabari'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '11:30', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '11:53', departure: '11:58', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'gafargaon', arrival: '13:32', departure: '13:35', dayOffset: 0, distanceKm: 92 },
-      { seq: 4, stationId: 'mymensingh', arrival: '14:25', departure: '14:30', dayOffset: 0, distanceKm: 122 },
-      { seq: 5, stationId: 'jamalpur_town', arrival: '15:35', departure: '15:40', dayOffset: 0, distanceKm: 174 },
-      { seq: 6, stationId: 'sarishabari', arrival: '16:28', departure: '16:31', dayOffset: 0, distanceKm: 208 },
-      { seq: 7, stationId: 'tarakandi', arrival: '17:00', departure: null, dayOffset: 0, distanceKm: 220 },
-    ],
-  },
-  {
-    number: '777',
-    nameEn: 'Haor Express',
-    nameBn: 'হাওর এক্সপ্রেস',
-    zone: 'east',
-    offDay: 5,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Meter Gauge Night Intercity',
-    priorityHubIds: ['joydebpur', 'gafargaon', 'mymensingh', 'netrokona'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '22:15', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '22:38', departure: '22:43', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'joydebpur', arrival: '23:08', departure: '23:11', dayOffset: 0, distanceKm: 34 },
-      { seq: 4, stationId: 'gafargaon', arrival: '00:25', departure: '00:28', dayOffset: 1, distanceKm: 92 },
-      { seq: 5, stationId: 'mymensingh', arrival: '01:15', departure: '01:25', dayOffset: 1, distanceKm: 122 },
-      { seq: 6, stationId: 'gouripur', arrival: '01:55', departure: '01:58', dayOffset: 1, distanceKm: 142 },
-      { seq: 7, stationId: 'netrokona', arrival: '02:45', departure: '02:50', dayOffset: 1, distanceKm: 174 },
-      { seq: 8, stationId: 'mohanganj', arrival: '04:10', departure: null, dayOffset: 1, distanceKm: 208 },
-    ],
-  },
-  {
-    number: '781',
-    nameEn: 'Kishoreganj Express',
-    nameBn: 'কিশোরগঞ্জ এক্সপ্রেস',
-    zone: 'east',
-    offDay: 1,
-    classes: ['SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Meter Gauge Day Intercity',
-    priorityHubIds: ['narsingdi', 'bhairab_bazar', 'bajitpur'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '10:30', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '10:53', departure: '10:58', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'narsingdi', arrival: '11:42', departure: '11:45', dayOffset: 0, distanceKm: 56 },
-      { seq: 4, stationId: 'bhairab_bazar', arrival: '12:20', departure: '12:35', dayOffset: 0, distanceKm: 86 },
-      { seq: 5, stationId: 'bajitpur', arrival: '13:18', departure: '13:21', dayOffset: 0, distanceKm: 118 },
-      { seq: 6, stationId: 'kishoreganj', arrival: '14:10', departure: null, dayOffset: 0, distanceKm: 146 },
-    ],
-  },
-
-  // === EAST ZONE: CHATTOGRAM / COX'S BAZAR / NOAKHALI / CHANDPUR / SYLHET ===
-  {
-    number: '702',
-    nameEn: 'Suborna Express',
-    nameBn: 'সুবর্ণ এক্সপ্রেস',
-    zone: 'east',
-    offDay: 1,
-    classes: ['SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Korean / CRRC Non-Stop Intercity',
-    priorityHubIds: ['biman_bandar'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '16:30', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '16:53', departure: '16:58', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'chattogram', arrival: '21:25', departure: null, dayOffset: 0, distanceKm: 321 },
-    ],
-  },
-  {
-    number: '788',
-    nameEn: 'Sonar Bangla Express',
-    nameBn: 'সোনার বাংলা এক্সপ্রেস',
-    zone: 'east',
-    offDay: 3,
-    classes: ['AC_S', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'PT INKA Non-Stop Intercity',
-    priorityHubIds: ['biman_bandar'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '07:00', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '07:23', departure: '07:28', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'chattogram', arrival: '11:55', departure: null, dayOffset: 0, distanceKm: 321 },
-    ],
-  },
-  {
-    number: '742',
-    nameEn: 'Turna Express',
-    nameBn: 'তূর্ণা এক্সপ্রেস',
-    zone: 'east',
-    offDay: null,
-    classes: ['AC_B', 'AC_S', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'PT INKA Meter Gauge',
-    priorityHubIds: ['bhairab_bazar', 'brahmanbaria', 'akhaura', 'cumilla', 'laksam', 'feni'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '23:15', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '23:38', departure: '23:43', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'bhairab_bazar', arrival: '01:12', departure: '01:15', dayOffset: 1, distanceKm: 86 },
-      { seq: 4, stationId: 'brahmanbaria', arrival: '01:36', departure: '01:39', dayOffset: 1, distanceKm: 107 },
-      { seq: 5, stationId: 'akhaura', arrival: '01:58', departure: '02:03', dayOffset: 1, distanceKm: 125 },
-      { seq: 6, stationId: 'cumilla', arrival: '02:50', departure: '02:53', dayOffset: 1, distanceKm: 176 },
-      { seq: 7, stationId: 'laksam', arrival: '03:15', departure: '03:18', dayOffset: 1, distanceKm: 198 },
-      { seq: 8, stationId: 'feni', arrival: '03:42', departure: '03:45', dayOffset: 1, distanceKm: 231 },
-      { seq: 9, stationId: 'chattogram', arrival: '05:15', departure: null, dayOffset: 1, distanceKm: 321 },
-    ],
-  },
-  {
-    number: '704',
-    nameEn: 'Mohanagar Provati',
-    nameBn: 'মহানগর প্রভাতী',
-    zone: 'east',
-    offDay: null,
-    classes: ['AC_S', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Korean Meter Gauge',
-    priorityHubIds: ['bhairab_bazar', 'brahmanbaria', 'akhaura', 'cumilla', 'laksam', 'feni'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '07:45', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '08:08', departure: '08:13', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'bhairab_bazar', arrival: '09:28', departure: '09:31', dayOffset: 0, distanceKm: 86 },
-      { seq: 4, stationId: 'brahmanbaria', arrival: '09:50', departure: '09:53', dayOffset: 0, distanceKm: 107 },
-      { seq: 5, stationId: 'akhaura', arrival: '10:15', departure: '10:20', dayOffset: 0, distanceKm: 125 },
-      { seq: 6, stationId: 'cumilla', arrival: '11:08', departure: '11:11', dayOffset: 0, distanceKm: 176 },
-      { seq: 7, stationId: 'laksam', arrival: '11:32', departure: '11:35', dayOffset: 0, distanceKm: 198 },
-      { seq: 8, stationId: 'feni', arrival: '11:58', departure: '12:01', dayOffset: 0, distanceKm: 231 },
-      { seq: 9, stationId: 'chattogram', arrival: '13:35', departure: null, dayOffset: 0, distanceKm: 321 },
-    ],
-  },
-  {
-    number: '814',
-    nameEn: "Cox's Bazar Express",
-    nameBn: 'কক্সবাজার এক্সপ্রেস',
-    zone: 'east',
-    offDay: 1,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Korean Modern Intercity',
-    priorityHubIds: ['biman_bandar', 'chattogram'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '23:00', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '23:23', departure: '23:28', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'chattogram', arrival: '03:40', departure: '04:00', dayOffset: 1, distanceKm: 321 },
-      { seq: 4, stationId: 'coxs_bazar', arrival: '07:20', departure: null, dayOffset: 1, distanceKm: 472 },
-    ],
-  },
-  {
-    number: '816',
-    nameEn: 'Parjatak Express',
-    nameBn: 'পর্যটক এক্সপ্রেস',
-    zone: 'east',
-    offDay: 3,
-    classes: ['AC_S', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Korean Modern Day Intercity',
-    priorityHubIds: ['biman_bandar', 'chattogram'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '06:15', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '06:38', departure: '06:43', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'chattogram', arrival: '11:20', departure: '11:40', dayOffset: 0, distanceKm: 321 },
-      { seq: 4, stationId: 'coxs_bazar', arrival: '14:40', departure: null, dayOffset: 0, distanceKm: 472 },
-    ],
-  },
-  {
-    number: '712',
-    nameEn: 'Upakul Express',
-    nameBn: 'উপকূল এক্সপ্রেস',
-    zone: 'east',
-    offDay: 2,
-    classes: ['SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Noakhali Meter Gauge Intercity',
-    priorityHubIds: ['narsingdi', 'bhairab_bazar', 'brahmanbaria', 'akhaura', 'cumilla', 'laksam'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '15:10', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '15:33', departure: '15:38', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'narsingdi', arrival: '16:18', departure: '16:21', dayOffset: 0, distanceKm: 56 },
-      { seq: 4, stationId: 'bhairab_bazar', arrival: '16:52', departure: '16:55', dayOffset: 0, distanceKm: 86 },
-      { seq: 5, stationId: 'ashuganj', arrival: '17:04', departure: '17:07', dayOffset: 0, distanceKm: 92 },
-      { seq: 6, stationId: 'brahmanbaria', arrival: '17:20', departure: '17:23', dayOffset: 0, distanceKm: 107 },
-      { seq: 7, stationId: 'akhaura', arrival: '17:42', departure: '17:46', dayOffset: 0, distanceKm: 125 },
-      { seq: 8, stationId: 'cumilla', arrival: '18:32', departure: '18:36', dayOffset: 0, distanceKm: 176 },
-      { seq: 9, stationId: 'laksam', arrival: '19:02', departure: '19:15', dayOffset: 0, distanceKm: 198 },
-      { seq: 10, stationId: 'chowmuhani', arrival: '20:05', departure: '20:08', dayOffset: 0, distanceKm: 230 },
-      { seq: 11, stationId: 'maijdee_court', arrival: '20:25', departure: '20:28', dayOffset: 0, distanceKm: 240 },
-      { seq: 12, stationId: 'noakhali', arrival: '20:40', departure: null, dayOffset: 0, distanceKm: 248 },
-    ],
-  },
-  {
-    number: '729',
-    nameEn: 'Meghna Express',
-    nameBn: 'মেঘনা এক্সপ্রেস',
-    zone: 'east',
-    offDay: null,
-    classes: ['SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Chattogram-Chandpur Meter Gauge',
-    priorityHubIds: ['feni', 'laksam'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'chattogram', arrival: null, departure: '17:15', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'feni', arrival: '18:55', departure: '18:58', dayOffset: 0, distanceKm: 90 },
-      { seq: 3, stationId: 'laksam', arrival: '19:50', departure: '20:05', dayOffset: 0, distanceKm: 125 },
-      { seq: 4, stationId: 'chandpur', arrival: '21:25', departure: null, dayOffset: 0, distanceKm: 178 },
-    ],
-  },
-  {
-    number: '709',
-    nameEn: 'Parabat Express',
-    nameBn: 'পারাবত এক্সপ্রেস',
-    zone: 'east',
-    offDay: 2,
-    classes: ['AC_B', 'AC_S', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'PT INKA Meter Gauge',
-    priorityHubIds: ['bhairab_bazar', 'brahmanbaria', 'akhaura', 'shaistaganj', 'sreemangal'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '06:30', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '06:53', departure: '06:58', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'bhairab_bazar', arrival: '08:15', departure: '08:18', dayOffset: 0, distanceKm: 86 },
-      { seq: 4, stationId: 'brahmanbaria', arrival: '08:38', departure: '08:41', dayOffset: 0, distanceKm: 107 },
-      { seq: 5, stationId: 'akhaura', arrival: '09:05', departure: '09:10', dayOffset: 0, distanceKm: 125 },
-      { seq: 6, stationId: 'shaistaganj', arrival: '10:25', departure: '10:28', dayOffset: 0, distanceKm: 192 },
-      { seq: 7, stationId: 'sreemangal', arrival: '11:12', departure: '11:17', dayOffset: 0, distanceKm: 238 },
-      { seq: 8, stationId: 'kulaura', arrival: '12:00', departure: '12:03', dayOffset: 0, distanceKm: 274 },
-      { seq: 9, stationId: 'sylhet', arrival: '13:00', departure: null, dayOffset: 0, distanceKm: 319 },
-    ],
-  },
-  {
-    number: '773',
-    nameEn: 'Kalni Express',
-    nameBn: 'কালনী এক্সপ্রেস',
-    zone: 'east',
-    offDay: 5,
-    classes: ['SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Meter Gauge Express',
-    priorityHubIds: ['bhairab_bazar', 'akhaura', 'sreemangal', 'kulaura'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '14:55', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '15:18', departure: '15:23', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'bhairab_bazar', arrival: '16:35', departure: '16:38', dayOffset: 0, distanceKm: 86 },
-      { seq: 4, stationId: 'akhaura', arrival: '17:20', departure: '17:25', dayOffset: 0, distanceKm: 125 },
-      { seq: 5, stationId: 'sreemangal', arrival: '19:22', departure: '19:27', dayOffset: 0, distanceKm: 238 },
-      { seq: 6, stationId: 'kulaura', arrival: '20:10', departure: '20:13', dayOffset: 0, distanceKm: 274 },
-      { seq: 7, stationId: 'sylhet', arrival: '21:30', departure: null, dayOffset: 0, distanceKm: 319 },
-    ],
-  },
-  {
-    number: '739',
-    nameEn: 'Upaban Express',
-    nameBn: 'উপবন এক্সপ্রেস',
-    zone: 'east',
-    offDay: 3,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Meter Gauge Night Intercity',
-    priorityHubIds: ['narsingdi', 'bhairab_bazar', 'shaistaganj', 'sreemangal', 'kulaura'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'dhaka', arrival: null, departure: '22:00', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'biman_bandar', arrival: '22:23', departure: '22:28', dayOffset: 0, distanceKm: 18 },
-      { seq: 3, stationId: 'narsingdi', arrival: '23:10', departure: '23:13', dayOffset: 0, distanceKm: 56 },
-      { seq: 4, stationId: 'bhairab_bazar', arrival: '23:46', departure: '23:50', dayOffset: 0, distanceKm: 86 },
-      { seq: 5, stationId: 'shaistaganj', arrival: '01:58', departure: '02:02', dayOffset: 1, distanceKm: 192 },
-      { seq: 6, stationId: 'sreemangal', arrival: '02:55', departure: '03:00', dayOffset: 1, distanceKm: 238 },
-      { seq: 7, stationId: 'kulaura', arrival: '03:45', departure: '03:48', dayOffset: 1, distanceKm: 274 },
-      { seq: 8, stationId: 'sylhet', arrival: '05:00', departure: null, dayOffset: 1, distanceKm: 319 },
-    ],
-  },
-  {
-    number: '719',
-    nameEn: 'Paharika Express',
-    nameBn: 'পাহাড়িকা এক্সপ্রেস',
-    zone: 'east',
-    offDay: 1,
-    classes: ['AC_S', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Chattogram-Sylhet Day Intercity',
-    priorityHubIds: ['feni', 'laksam', 'cumilla', 'akhaura', 'shaistaganj', 'sreemangal'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'chattogram', arrival: null, departure: '07:50', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'feni', arrival: '09:18', departure: '09:21', dayOffset: 0, distanceKm: 90 },
-      { seq: 3, stationId: 'laksam', arrival: '09:58', departure: '10:02', dayOffset: 0, distanceKm: 125 },
-      { seq: 4, stationId: 'cumilla', arrival: '10:25', departure: '10:29', dayOffset: 0, distanceKm: 147 },
-      { seq: 5, stationId: 'akhaura', arrival: '11:30', departure: '11:45', dayOffset: 0, distanceKm: 196 },
-      { seq: 6, stationId: 'shaistaganj', arrival: '13:02', departure: '13:05', dayOffset: 0, distanceKm: 263 },
-      { seq: 7, stationId: 'sreemangal', arrival: '13:52', departure: '13:57', dayOffset: 0, distanceKm: 309 },
-      { seq: 8, stationId: 'kulaura', arrival: '14:42', departure: '14:45', dayOffset: 0, distanceKm: 345 },
-      { seq: 9, stationId: 'sylhet', arrival: '15:55', departure: null, dayOffset: 0, distanceKm: 390 },
-    ],
-  },
-  {
-    number: '723',
-    nameEn: 'Udayan Express',
-    nameBn: 'উদয়ন এক্সপ্রেস',
-    zone: 'east',
-    offDay: 3,
-    classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
-    rakeType: 'Chattogram-Sylhet Night Intercity',
-    priorityHubIds: ['feni', 'laksam', 'cumilla', 'akhaura', 'shaistaganj', 'sreemangal'],
-    indicativeBasePerKm: INDICATIVE_RATES,
-    coaches: STANDARD_EAST_RAKE,
-    stops: [
-      { seq: 1, stationId: 'chattogram', arrival: null, departure: '21:45', dayOffset: 0, distanceKm: 0 },
-      { seq: 2, stationId: 'feni', arrival: '23:12', departure: '23:15', dayOffset: 0, distanceKm: 90 },
-      { seq: 3, stationId: 'laksam', arrival: '23:55', departure: '23:58', dayOffset: 0, distanceKm: 125 },
-      { seq: 4, stationId: 'cumilla', arrival: '00:22', departure: '00:26', dayOffset: 1, distanceKm: 147 },
-      { seq: 5, stationId: 'akhaura', arrival: '01:28', departure: '01:40', dayOffset: 1, distanceKm: 196 },
-      { seq: 6, stationId: 'shaistaganj', arrival: '02:58', departure: '03:02', dayOffset: 1, distanceKm: 263 },
-      { seq: 7, stationId: 'sreemangal', arrival: '03:48', departure: '03:52', dayOffset: 1, distanceKm: 309 },
-      { seq: 8, stationId: 'kulaura', arrival: '04:38', departure: '04:42', dayOffset: 1, distanceKm: 345 },
-      { seq: 9, stationId: 'sylhet', arrival: '05:45', departure: null, dayOffset: 1, distanceKm: 390 },
-    ],
-  },
-];
-
-const byNum = Object.fromEntries(PRIMARY_TRAINS.map((t) => [t.number, t]));
-
-/** Replaces a calculated final arrival with the one the official portal shows. */
-const arrivingAt = (arrival: string, dayOffset: number, train: TrainDefinition): TrainDefinition => ({
-  ...train,
-  stops: train.stops.map((s, i) => (i === train.stops.length - 1 ? { ...s, arrival, dayOffset } : s)),
-});
-
-const RETURN_TRAINS: TrainDefinition[] = [
-  buildReturnTrain(byNum['705'], '706', '21:10', null),
-  buildReturnTrain(byNum['757'], '758', '07:20', null),
-  buildReturnTrain(byNum['793'], '794', '12:10', null),
-  buildReturnTrain(byNum['753'], '754', '07:40', 0),
-  buildReturnTrain(byNum['791'], '792', '06:00', 5),
-  buildReturnTrain(byNum['769'], '770', '23:20', 3),
-  buildReturnTrain(byNum['759'], '760', '16:00', 2),
-  buildReturnTrain(byNum['771'], '772', '20:10', 0),
-  buildReturnTrain(byNum['797'], '798', '07:15', 3),
-  buildReturnTrain(byNum['809'], '810', '18:00', 2),
-  buildReturnTrain(byNum['765'], '766', '20:00', 3),
-  buildReturnTrain(byNum['805'], '806', '06:00', 6),
-  buildReturnTrain(byNum['751'], '752', '09:50', 5),
-  buildReturnTrain(byNum['731'], '732', '05:50', 0),
-  buildReturnTrain(byNum['726'], '725', '21:45', 2),
-  buildReturnTrain(byNum['826'], '825', '06:00', 1),
-  buildReturnTrain(byNum['796'], '795', '13:00', 3),
-  buildReturnTrain(byNum['764'], '763', '09:00', 1),
-  buildReturnTrain(byNum['756'], '755', '06:40', 6),
-  buildReturnTrain(byNum['715'], '716', '14:15', 5),
-  buildReturnTrain(byNum['707'], '708', '15:00', 1),
-  buildReturnTrain(byNum['743'], '744', '06:40', null),
-  buildReturnTrain(byNum['735'], '736', '17:20', null),
-  buildReturnTrain(byNum['777'], '778', '08:00', 6),
-  buildReturnTrain(byNum['781'], '782', '16:00', 1),
-  buildReturnTrain(byNum['702'], '701', '07:00', 1),
-  buildReturnTrain(byNum['788'], '787', '17:00', 2),
-  buildReturnTrain(byNum['742'], '741', '23:00', null),
-  buildReturnTrain(byNum['704'], '703', '15:00', null),
-  arrivingAt('21:00', 0, { ...buildReturnTrain(byNum['814'], '813', '12:30', 2), classes: ['AC_S', 'SNIGDHA', 'S_CHAIR'] }),
-  arrivingAt('04:20', 1, { ...buildReturnTrain(byNum['816'], '815', '19:45', 3), classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'] }),
-  buildReturnTrain(byNum['712'], '711', '06:00', 3),
-  buildReturnTrain(byNum['729'], '730', '05:00', null),
-  buildReturnTrain(byNum['709'], '710', '15:45', 2),
-  buildReturnTrain(byNum['773'], '774', '06:15', 5),
-  buildReturnTrain(byNum['739'], '740', '23:30', 1),
-  buildReturnTrain(byNum['719'], '720', '10:30', 6),
-  buildReturnTrain(byNum['723'], '724', '22:00', 0),
-];
-
-export const TRAINS: TrainDefinition[] = [...PRIMARY_TRAINS, ...RETURN_TRAINS];
+export const TRAINS: TrainDefinition[] = readTrains();
 
 export const TRAIN_BY_NUMBER: Record<string, TrainDefinition> = Object.fromEntries(
   TRAINS.map((t) => [t.number, t]),
 );
 
-export function searchStations(query: string): Station[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return STATIONS;
-  return STATIONS.filter(
-    (s) =>
-      s.nameEn.toLowerCase().includes(q) ||
-      s.nameBn.toLowerCase().includes(q) ||
-      s.code.toLowerCase().includes(q) ||
-      s.aliases.some((a) => a.toLowerCase().includes(q)),
-  );
+/** All names of a station, so a search in either language finds it whatever the page is shown in. */
+export function namesOfStation(id: string): string {
+  const s = STATION_BY_ID[id];
+  return [s.nameEn, s.nameBn, s.portalName, ...s.aliases].join(' ');
 }
+
+const STOP_NAMES = new Map(TRAINS.map((t) => [t.number, t.stops.map((s) => namesOfStation(s.stationId)).join(' ')]));
+/** The names of every station a train stops at. */
+export const namesOfStops = (trainNumber: string): string => STOP_NAMES.get(trainNumber) ?? '';
+
+const STATION_LIST = STATIONS.map((s) => ({ value: s.id, label: s.nameEn, search: `${namesOfStation(s.id)} ${s.code}`, station: s }));
+
+/** Stations for a typed name in Bangla or English, best match first. */
+export const searchStations = (query: string): Station[] => searchOptions(STATION_LIST, query).map((o) => o.station);
 
 export function findTrainsBetween(fromStationId: string, toStationId: string): TrainDefinition[] {
   return TRAINS.filter((train) => {

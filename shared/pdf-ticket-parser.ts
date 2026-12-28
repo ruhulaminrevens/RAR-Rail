@@ -63,15 +63,14 @@ function matchStationByText(raw: string): string | null {
       return st.id;
     }
   }
+  // The longest name wins, so "Rajshahi Court" is not read as Rajshahi
+  let best: { id: string; length: number } | null = null;
   for (const st of STATIONS) {
-    if (
-      clean.includes(st.nameEn.toLowerCase()) ||
-      clean.includes(st.portalName.toLowerCase().replace(/_/g, ' '))
-    ) {
-      return st.id;
+    for (const name of [st.nameEn.toLowerCase(), st.portalName.toLowerCase().replace(/_/g, ' ')]) {
+      if (clean.includes(name) && name.length > (best?.length ?? 0)) best = { id: st.id, length: name.length };
     }
   }
-  return null;
+  return best?.id ?? null;
 }
 
 function parseDateToIso(text: string): string | null {

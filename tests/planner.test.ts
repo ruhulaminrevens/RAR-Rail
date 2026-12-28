@@ -29,8 +29,10 @@ function obs(fromSeq: number, toSeq: number, count: number | null, state: SeatOb
 }
 
 describe('Smart Split-Journey Matrix Engine', () => {
-  // Ekota 705: seq 1=dhaka, seq 4=tangail, seq 7=ullapara, seq 9=santahar
   const ekota = TRAIN_BY_NUMBER['705'];
+  const [DHAKA, TANGAIL, ULLAPARA, SANTAHAR] = ['dhaka', 'tangail', 'ullapara', 'santahar'].map(
+    (id) => ekota.stops.find((s) => s.stationId === id)!.seq,
+  );
 
   it('prefers direct route when direct seats >= required', () => {
     const res = planSplitJourney({
@@ -40,7 +42,7 @@ describe('Smart Split-Journey Matrix Engine', () => {
       boardingDateIso: '2027-01-10',
       classCode: 'SNIGDHA',
       requiredSeats: 4,
-      observations: [obs(1, 9, 4)],
+      observations: [obs(DHAKA, SANTAHAR, 4)],
       nowMs: NOW_MS,
     });
     expect(res.status).toBe('DIRECT_AVAILABLE');
@@ -58,11 +60,11 @@ describe('Smart Split-Journey Matrix Engine', () => {
       classCode: 'SNIGDHA',
       requiredSeats: 4,
       observations: [
-        obs(1, 9, 1), // direct
-        obs(1, 4, 5), // Dhaka -> Tangail
-        obs(4, 9, 4), // Tangail -> Santahar
-        obs(1, 7, 3), // Dhaka -> Ullapara
-        obs(7, 9, 5), // Ullapara -> Santahar
+        obs(DHAKA, SANTAHAR, 1), // direct
+        obs(DHAKA, TANGAIL, 5), // Dhaka -> Tangail
+        obs(TANGAIL, SANTAHAR, 4), // Tangail -> Santahar
+        obs(DHAKA, ULLAPARA, 3), // Dhaka -> Ullapara
+        obs(ULLAPARA, SANTAHAR, 5), // Ullapara -> Santahar
       ],
       nowMs: NOW_MS,
     });
@@ -80,11 +82,11 @@ describe('Smart Split-Journey Matrix Engine', () => {
       classCode: 'SNIGDHA',
       requiredSeats: 4,
       observations: [
-        obs(1, 9, 1),
-        obs(1, 4, 5),
-        obs(4, 9, 4, 'KNOWN', STALE_UNTIL), // expired -> becomes STALE
-        obs(1, 7, 3),
-        obs(7, 9, 5),
+        obs(DHAKA, SANTAHAR, 1),
+        obs(DHAKA, TANGAIL, 5),
+        obs(TANGAIL, SANTAHAR, 4, 'KNOWN', STALE_UNTIL), // expired -> becomes STALE
+        obs(DHAKA, ULLAPARA, 3),
+        obs(ULLAPARA, SANTAHAR, 5),
       ],
       nowMs: NOW_MS,
     });
@@ -101,11 +103,11 @@ describe('Smart Split-Journey Matrix Engine', () => {
       classCode: 'SNIGDHA',
       requiredSeats: 3,
       observations: [
-        obs(1, 9, 1),
-        obs(1, 4, 5),
-        obs(4, 9, 4, 'KNOWN', STALE_UNTIL),
-        obs(1, 7, 3),
-        obs(7, 9, 5),
+        obs(DHAKA, SANTAHAR, 1),
+        obs(DHAKA, TANGAIL, 5),
+        obs(TANGAIL, SANTAHAR, 4, 'KNOWN', STALE_UNTIL),
+        obs(DHAKA, ULLAPARA, 3),
+        obs(ULLAPARA, SANTAHAR, 5),
       ],
       nowMs: NOW_MS,
     });

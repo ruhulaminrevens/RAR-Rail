@@ -1,37 +1,53 @@
-/** The RAR AI helper. The full figure waves from the corner; the face alone is its portrait in the chat. */
+import { useId } from 'react';
+
+/**
+ * The RAR AI helper: the same drawing, colours and movement as the bot in the Nabiad app (its "smile" face).
+ * The full figure waves from the corner; the face alone is its portrait in the chat.
+ */
 export function Robot({ size, face }: { size: number; face?: boolean }) {
+  const id = useId();
+  const shell = `url(#${id}s)`;
   return (
     <svg
       className="robot"
-      viewBox={face ? '7 1 66 56' : '4 0 72 84'}
+      viewBox={face ? '0 2 100 70' : '0 0 100 110'}
       width={size}
-      height={face ? (size * 56) / 66 : (size * 84) / 72}
+      height={face ? size * 0.7 : size * 1.1}
       aria-hidden="true"
     >
-      {!face && (
-        <>
-          <ellipse cx="17" cy="62" rx="6.5" ry="10" transform="rotate(24 17 62)" fill="#dfe7f3" />
-          <g className="wave">
-            <ellipse cx="64" cy="55" rx="6.5" ry="11.5" transform="rotate(50 64 55)" fill="#eef3fa" />
-          </g>
-          <path d="M23 50h34v14a17 17 0 0 1-34 0z" fill="#eef3fa" />
-          <path d="M32 58h16v5c0 5-4 8-8 10-4-2-8-5-8-10z" fill="#1fb5a0" />
-        </>
-      )}
-      <path d="M20 17 17 5M60 17l3-12" stroke="#1fb5a0" strokeWidth="5" strokeLinecap="round" />
-      <rect x="8" y="22" width="12" height="20" rx="6" fill="#c3cfe2" />
-      <rect x="60" y="22" width="12" height="20" rx="6" fill="#c3cfe2" />
-      <rect x="33" y="2" width="14" height="10" rx="4" fill="#dfe7f3" />
-      <rect x="13" y="6" width="54" height="49" rx="24" fill="#fff" />
-      <rect x="19" y="16" width="42" height="29" rx="14" fill="#0b57e3" stroke="#22c3ee" strokeWidth="2.5" />
-      <path
-        d="M26 30q4-7 8 0M46 30q4-7 8 0M34 36q6 6 12 0"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <defs>
+        <linearGradient id={`${id}s`} x1="0" y1="0" x2=".6" y2="1">
+          <stop stopColor="#fff" />
+          <stop offset="1" stopColor="#c3cbe6" />
+        </linearGradient>
+        <linearGradient id={`${id}v`} x1="0" y1="0" x2="0" y2="1">
+          <stop stopColor="#1a2fa8" />
+          <stop offset="1" stopColor="#3f6bff" />
+        </linearGradient>
+      </defs>
+      <g className="bob">
+        <path d="M17 27 21 7q4-2 5 1l1 21zM83 27 79 7q-4-2-5 1l-1 21z" fill="#15a3af" />
+        <rect x="5" y="27" width="18" height="24" rx="9" fill="#b4bddb" />
+        <rect x="77" y="27" width="18" height="24" rx="9" fill="#b4bddb" />
+        {!face && (
+          <>
+            <path d="M27 70Q10 72 10 88q0 8 7 6 9-4 14-14z" fill={shell} />
+            <path d="M27 64h46q3 24-9 36-14 10-28 0-12-12-9-36z" fill={shell} />
+            <path d="M38 78h24q2 13-12 17-14-4-12-17z" fill="#15a3af" />
+          </>
+        )}
+        <rect x="41" y="4" width="18" height="12" rx="5" fill="#e6eaf7" />
+        <rect x="13" y="9" width="74" height="60" rx="29" fill={shell} />
+        <rect x="21" y="19" width="58" height="40" rx="19" fill={`url(#${id}v)`} stroke="#5ce1f0" strokeWidth="2" />
+        <path d="M52 22h9q13 1 15 13-14 1-24-13z" fill="#fff" opacity=".16" />
+        <g fill="none" stroke="#e9fdff" strokeLinecap="round" strokeLinejoin="round">
+          <path className="eyes" d="M32 38q5-7 10 0M58 38q5-7 10 0" strokeWidth="4.5" />
+          <path d="M43 48q7 6 14 0" strokeWidth="3.5" />
+        </g>
+        {!face && (
+          <path className="wave" d="M71 84q18 0 25-15 2-9-6-9-11 2-20 13z" fill={shell} stroke="#aeb8da" strokeWidth=".8" />
+        )}
+      </g>
     </svg>
   );
 }

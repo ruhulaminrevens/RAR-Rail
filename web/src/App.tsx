@@ -69,6 +69,19 @@ export function App() {
   const [chatOpen, setChatOpen] = useState(false);
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
+  // The robot leaves the screen while scrolling down, so it does not lie over what is being read
+  const [botAway, setBotAway] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    const onScroll = () => {
+      const y = Math.max(0, window.scrollY);
+      if (Math.abs(y - last) < 8) return;
+      setBotAway(y > last && y > 40);
+      last = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const [trip, setTripState] = useState<Trip>(() => ({
     from: 'dhaka',
     to: 'santahar',
@@ -412,8 +425,8 @@ export function App() {
         </div>
 
         {!chatOpen && !moreOpen && (
-          <button type="button" className="fab" onClick={() => setChatOpen(true)} aria-label={T('RAR AI-কে জিজ্ঞাসা করুন', 'Ask RAR AI')}>
-            <Robot size={46} />
+          <button type="button" className={botAway ? 'fab away' : 'fab'} onClick={() => setChatOpen(true)} aria-label={T('RAR AI-কে জিজ্ঞাসা করুন', 'Ask RAR AI')}>
+            <Robot size={50} />
           </button>
         )}
 
