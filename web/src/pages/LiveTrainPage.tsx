@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
 import { plannedPositions, positionAt, type LiveTrain, type PlannedPosition } from '../../../shared/live-train';
 import type { FamilyCheckin } from '../../../shared/types';
@@ -10,6 +10,7 @@ import { trainNow, TrainProgress, TrainRow, type TrainNow } from '../components/
 import { TrainView, type TrainScreen, type TrainTab } from '../components/live/TrainView';
 import { Seg } from '../components/fields';
 import { Icon } from '../components/Icon';
+import { lazyPage } from '../components/LazyPage';
 import { Pick, Star } from '../components/Pick';
 import { api } from '../lib/api';
 import { clockAt, trainName, trainOptions } from '../lib/format';
@@ -19,7 +20,7 @@ import { saveLastTrain } from '../lib/storage';
 import { useFavourites } from '../lib/trains';
 import { useUi, type Jump } from '../lib/ui';
 
-const LiveMap = lazy(() => import('../components/live/LiveMap'));
+const LiveMap = lazyPage(() => import('../components/live/LiveMap').then((m) => m.default));
 
 type View = 'map' | 'list' | 'station';
 
@@ -158,19 +159,17 @@ export function LiveTrainPage({ jump }: { jump: Jump }) {
           ) : (
             <div className="lmh">
               {(wide || view === 'map') && (
-                <Suspense fallback={null}>
-                  <LiveMap
-                    lives={shown}
-                    read={clock.read}
-                    present={present}
-                    picked={picked}
-                    onPick={pick}
-                    follow={follow}
-                    onFollow={setFollow}
-                    onStation={showStation}
-                    onFail={() => setNoMap(true)}
-                  />
-                </Suspense>
+                <LiveMap
+                  lives={shown}
+                  read={clock.read}
+                  present={present}
+                  picked={picked}
+                  onPick={pick}
+                  follow={follow}
+                  onFollow={setFollow}
+                  onStation={showStation}
+                  onFail={() => setNoMap(true)}
+                />
               )}
             </div>
           )}

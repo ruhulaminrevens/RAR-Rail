@@ -231,9 +231,22 @@ export function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
     const spot = visit.jump.spot && document.getElementById(visit.jump.spot);
-    if (!spot) return;
-    spot.scrollIntoView({ block: 'center' });
+    if (!spot) return undefined;
+    const show = () => spot.scrollIntoView({ block: 'center' });
+    show();
     spot.classList.add('spot');
+    // Cards above it may still be loading and push it away, so follow it until the person takes over
+    const watch = new ResizeObserver(show);
+    watch.observe(document.body);
+    const taps = ['pointerdown', 'wheel', 'keydown'] as const;
+    const stop = () => {
+      watch.disconnect();
+      window.clearTimeout(timer);
+      taps.forEach((name) => window.removeEventListener(name, stop));
+    };
+    const timer = window.setTimeout(stop, 2500);
+    taps.forEach((name) => window.addEventListener(name, stop, { passive: true }));
+    return stop;
   }, [page, visit]);
 
   const say = useCallback((text: string) => {

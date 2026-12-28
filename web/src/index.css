@@ -149,6 +149,17 @@ body {
   min-height: 44px;
   padding: 0 6px;
   white-space: nowrap;
+  /* Without room the words drop to a second line that is cut off, and the dot stays */
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-content: flex-start;
+  min-width: 20px;
+  height: 44px;
+  overflow: hidden;
+}
+.sync::before {
+  content: '';
+  height: 44px;
 }
 .dot {
   width: 8px;
@@ -1404,8 +1415,11 @@ ol.how .bt {
   }
 }
 @media (max-width: 374px) {
-  .sync span:last-child {
-    display: none;
+  .rr .thead {
+    gap: 4px;
+  }
+  .rr .thead h1 {
+    font-size: 16px;
   }
   .nav button {
     font-size: 11.5px;

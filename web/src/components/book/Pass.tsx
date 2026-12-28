@@ -27,6 +27,8 @@ interface Props {
 export function Pass({ item, zone, cls, hub, shares, total, bought, watched, onWatch, children }: Props) {
   const { lang, T, trip } = useUi();
   const via = hub ? item?.train.stops.find((s) => s.stationId === hub) : undefined;
+  // Once the sale is open there is nothing left to be reminded of
+  const canWatch = watched || calculateBookingWindow(trip.date, zone, new Date(), trip.rule).msUntilOpen > 0;
   return (
     <aside id="book-pass" className="pas" aria-label={T('আপনার বুকিং', 'Your booking')}>
       <div className="pas-t">
@@ -35,9 +37,11 @@ export function Pass({ item, zone, cls, hub, shares, total, bought, watched, onW
         ) : (
           <>
             <Countdown zone={zone} />
-            <button type="button" className="b2 ho" aria-pressed={watched} onClick={onWatch}>
-              <Icon name={watched ? 'check' : 'bell'} size={18} /> {watched ? T('খোলার 15 ও 5 মিনিট আগে জানাবে', 'Reminds you 15 and 5 min before') : T('খোলার আগে জানান', 'Remind me before')}
-            </button>
+            {canWatch && (
+              <button type="button" className="b2 ho" aria-pressed={watched} onClick={onWatch}>
+                <Icon name={watched ? 'check' : 'bell'} size={18} /> {watched ? T('খোলার 15 ও 5 মিনিট আগে জানাবে', 'Reminds you 15 and 5 min before') : T('খোলার আগে জানান', 'Remind me before')}
+              </button>
+            )}
           </>
         )}
       </div>

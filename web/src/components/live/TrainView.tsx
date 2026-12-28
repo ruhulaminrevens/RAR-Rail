@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { plannedPosition, plannedStops, positionAt, runMinutes } from '../../../../shared/live-train';
 import { headingAtKm, trainPath, type GeoPoint } from '../../../../shared/rail-map';
 import type { TrainDefinition } from '../../../../shared/types';
@@ -9,6 +9,7 @@ import { project } from '../../lib/map-base';
 import { useUi } from '../../lib/ui';
 import { Seg } from '../fields';
 import { Icon } from '../Icon';
+import { lazyPage } from '../LazyPage';
 import { Star } from '../Pick';
 import { CoachGuide } from './CoachGuide';
 import { DayReportView } from './DayReportView';
@@ -17,8 +18,14 @@ import { TrainChat } from './TrainChat';
 import { trainNow, TrainProgress } from './TrainFocus';
 import { TrainStops } from './TrainStops';
 
-const Train3d = lazy(() => import('./Train3d'));
-const LiveMap = lazy(() => import('./LiveMap'));
+const Train3d = lazyPage(
+  () => import('./Train3d').then((m) => m.default),
+  function Waiting() {
+    const { T } = useUi();
+    return <p className="card mu">{T('3D ম্যাপ লোড হচ্ছে', 'Loading the 3D map')}</p>;
+  },
+);
+const LiveMap = lazyPage(() => import('./LiveMap').then((m) => m.default));
 
 export type TrainTab = 'stops' | 'map' | 'chat' | 'coach';
 export type TrainScreen = 'train' | 'day' | '3d';
@@ -120,16 +127,14 @@ export function TrainView({
     return (
       <>
         <Head title={`${train.number} · ${trainName(train, lang)}`} sub={`3D view · ${route}`} onBack={() => setScreen('train')} />
-        <Suspense fallback={<p className="card mu">{T('3D ম্যাপ লোড হচ্ছে', 'Loading the 3D map')}</p>}>
-          <Train3d
-            at={live ?? at}
-            forward={headingAtKm(path, state.km)}
-            speed={(state.speed ?? 0) / 3.6}
-            number={train.number}
-            name={trainName(train, lang)}
-            coaches={train.coaches}
-          />
-        </Suspense>
+        <Train3d
+          at={live ?? at}
+          forward={headingAtKm(path, state.km)}
+          speed={(state.speed ?? 0) / 3.6}
+          number={train.number}
+          name={trainName(train, lang)}
+          coaches={train.coaches}
+        />
         <section className="hero">
           <TrainProgress train={train} state={state} at={now} />
           <p className="mu sm">
@@ -244,9 +249,7 @@ export function TrainView({
                 </RailMap>
               ) : (
                 <div className="lmh">
-                  <Suspense fallback={null}>
-                    <LiveMap lives={liveOnly} read={Date.now} present picked={train.number} onPick={() => setRiding(true)} follow={riding} onFollow={setRiding} single onFail={() => setNoMap(true)} />
-                  </Suspense>
+                  <LiveMap lives={liveOnly} read={Date.now} present picked={train.number} onPick={() => setRiding(true)} follow={riding} onFollow={setRiding} single onFail={() => setNoMap(true)} />
                 </div>
               )}
               {!live && planned && <p className="mu sm">{T('এটা সময়সূচির হিসাব, live নয়।', 'This is worked out from the timetable, not live.')}</p>}

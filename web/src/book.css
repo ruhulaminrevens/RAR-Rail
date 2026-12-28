@@ -436,7 +436,7 @@
 
 /* The ticket */
 .pas {
-  display: none;
+  order: -1;
   border-radius: 16px;
   overflow: hidden;
   background: var(--sf);
@@ -779,6 +779,28 @@
   gap: 12px;
 }
 
+/* A phone shows the countdown and reminder only; the trip and fare are in the bars */
+@media (max-width: 959px) {
+  .pas-b,
+  .pas-f {
+    display: none;
+  }
+  .pas-t {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 10px 14px;
+  }
+  .cd {
+    font-size: 27px;
+  }
+  .cd small {
+    font-size: 14px;
+    margin: 0 6px 0 3px;
+  }
+}
 @media (min-width: 680px) {
   .btr-m {
     grid-template-columns: minmax(0, 1fr) minmax(230px, 300px) auto;
@@ -876,6 +898,7 @@
     gap: 18px;
   }
   .pas {
+    order: 0;
     display: grid;
     grid-template-rows: auto 1fr auto;
     align-self: start;
@@ -901,9 +924,11 @@
 }
 /* Two buttons of unequal label length: the longer one takes the room it needs. */
 .g2.fit {
-  grid-template-columns: 1fr auto;
+  display: flex;
+  flex-wrap: wrap;
 }
 .g2.fit > .b2 {
+  flex: 1 0 auto;
   white-space: nowrap;
   padding-inline: 12px;
 }

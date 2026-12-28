@@ -2,8 +2,11 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { useUi } from '../lib/ui';
 import { Icon } from './Icon';
 
-/** A page whose code is fetched on its own, so that the first page opens sooner. `ready` fetches it ahead of time. */
-export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>) {
+/**
+ * A page or map whose code is fetched on its own, so that the first page opens sooner. `ready` fetches it ahead of time.
+ * One with an `onFail` is told when its code cannot be fetched, so that its page can show something else.
+ */
+export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>, Waiting?: ComponentType) {
   let Page: ComponentType<P> | null = null;
   const ready = async () => {
     Page ??= await load();
@@ -15,11 +18,14 @@ export function lazyPage<P extends object>(load: () => Promise<ComponentType<P>>
       if (state === 'wait')
         ready().then(
           () => setState('done'),
-          () => setState('failed'),
+          () => {
+            setState('failed');
+            if ('onFail' in props && typeof props.onFail === 'function') props.onFail();
+          },
         );
     }, [state]);
     if (Page) return <Page {...props} />;
-    if (state !== 'failed') return null;
+    if (state !== 'failed') return Waiting ? <Waiting /> : null;
     return (
       <div className="note a">
         <Icon name="offline" />
