@@ -20,7 +20,7 @@ export function CoachMap({ coach, runs }: { coach: string; runs: IdRun[] }) {
               const seat = c * ROWS + r + 1;
               const id = owner.get(seat);
               return (
-                <i key={r} className={id === undefined ? '' : `p p${id % 4}`}>
+                <i key={r} style={id === undefined ? undefined : ({ '--d': seat % ROWS } as React.CSSProperties)} className={id === undefined ? '' : `p p${id % 4}`}>
                   {id === undefined ? '' : seat}
                 </i>
               );

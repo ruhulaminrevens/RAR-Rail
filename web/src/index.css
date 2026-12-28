@@ -944,6 +944,7 @@ ol.how .bt {
   height: 22px;
   border-radius: 50%;
   background: #fff;
+  transition: transform 0.3s, background-color 0.2s;
   top: 3px;
   left: 3px;
 }
@@ -951,7 +952,8 @@ ol.how .bt {
   background: var(--br);
 }
 .tg input:checked:after {
-  left: 21px;
+  transform: translateX(18px);
+  background: var(--on);
 }
 .tg>span {
   flex: 1;
@@ -3403,7 +3405,7 @@ ol.how .bt {
   border-radius: 50%;
   object-fit: cover;
   background: var(--mk);
-  color: #fff;
+  color: var(--on);
   font-weight: 700;
 }
 .cut {

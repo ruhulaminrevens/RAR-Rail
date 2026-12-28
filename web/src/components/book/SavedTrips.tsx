@@ -34,7 +34,7 @@ export function SavedTrips({ plans, watches, onOpen, onDeletePlan, onDeleteWatch
     );
 
   return (
-    <div className="saved">
+    <div id="book-saved" className="saved">
       {(plans.length > 0 || watches.length > 0) && (
         <section className="card">
           <div className="row sb">

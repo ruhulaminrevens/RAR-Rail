@@ -38,7 +38,7 @@ export function LiveTrainPage({ jump }: { jump: Jump }) {
       ? { train: jump.train, tab: jump.coach === undefined ? 'stops' : 'coach', coach: jump.coach ?? '', screen: 'train' }
       : null,
   );
-  const [view, setView] = useState<View>('map');
+  const [view, setView] = useState<View>(jump.spot ? 'station' : 'map');
   const [fresh, setFresh] = useState(30);
   const [chosen, setChosen] = useState('');
   const [follow, setFollow] = useState(false);
@@ -277,8 +277,10 @@ export function LiveTrainPage({ jump }: { jump: Jump }) {
           <StationBoard key={station} first={station} lives={lives} nowMs={now} onOpen={openTrain} />
         </div>
         <div className="stack">
-          <FamilyPlaces checkins={checkins} />
-          <CheckinForm onSent={(checkin) => setCheckins((all) => [checkin, ...all])} />
+          <div id="live-family" className="stack">
+            <FamilyPlaces checkins={checkins} />
+            <CheckinForm onSent={(checkin) => setCheckins((all) => [checkin, ...all])} />
+          </div>
         </div>
       </div>
     </>

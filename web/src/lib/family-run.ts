@@ -17,6 +17,8 @@ export interface FamilyRun {
   start: () => void;
   stop: () => void;
   markPaid: (index: number) => void;
+  /** The person bought this ID's seats without a run. */
+  setBought: (index: number, coach: string, seats: number[]) => void;
 }
 
 const READY: IdRun = { stage: 'ready', coach: '', seats: [] };
@@ -29,8 +31,8 @@ export function seatsTogether(shares: number[], from = 26): number[][] {
 }
 
 /** Example run for the design: every ID waits, searches, and then holds seats side by side in one coach. */
-export function useExampleRun(shares: number[], coach: string): FamilyRun {
-  const key = `${shares.join('+')}|${coach}`;
+export function useExampleRun(shares: number[], coaches: string[]): FamilyRun {
+  const key = shares.join('+');
   const [state, setState] = useState<{ key: string; ids: IdRun[] }>({ key, ids: shares.map(() => READY) });
   const timers = useRef<number[]>([]);
   const ids = state.key === key ? state.ids : shares.map(() => READY);
@@ -41,7 +43,6 @@ export function useExampleRun(shares: number[], coach: string): FamilyRun {
   };
   useEffect(() => clear, [key]);
 
-  const setAll = (run: IdRun) => setState({ key, ids: shares.map(() => run) });
   const setOne = (index: number, run: IdRun) => setState((prev) => ({ key, ids: prev.ids.map((r, i) => (i === index ? run : r)) }));
 
   return {
@@ -49,18 +50,19 @@ export function useExampleRun(shares: number[], coach: string): FamilyRun {
     example: true,
     arm: () => {
       clear();
-      setAll({ ...READY, stage: 'armed' });
+      setState({ key, ids: ids.map((r) => (r.stage === 'paid' ? r : { ...READY, stage: 'armed' })) });
     },
     start: () => {
       clear();
-      setAll({ ...READY, stage: 'searching' });
+      setState({ key, ids: ids.map((r) => (r.stage === 'paid' ? r : { ...READY, stage: 'searching' })) });
       const seats = seatsTogether(shares);
-      timers.current = shares.map((_, i) => window.setTimeout(() => setOne(i, { stage: 'held', coach, seats: seats[i] }), STEP_MS * (i + 1.4)));
+      timers.current = shares.flatMap((_, i) => (ids[i].stage === 'paid' ? [] : window.setTimeout(() => setOne(i, { stage: 'held', coach: coaches[i], seats: seats[i] }), STEP_MS * (i + 1.4))));
     },
     stop: () => {
       clear();
       setState({ key, ids: ids.map((r) => (r.stage === 'held' || r.stage === 'paid' ? r : READY)) });
     },
     markPaid: (index) => setOne(index, { ...ids[index], stage: 'paid' }),
+    setBought: (index, coach, seats) => setOne(index, { stage: 'paid', coach, seats }),
   };
 }

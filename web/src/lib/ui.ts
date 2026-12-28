@@ -26,6 +26,8 @@ export interface Jump {
   cls?: SeatClassCode;
   seats?: number;
   coach?: string;
+  /** The part of the page to show: an element id, or for the booking 'ways', 'run' or 'rules'. */
+  spot?: string;
   /** Seat numbers that an extension has just held, for the ticket form. */
   heldSeats?: string;
 }

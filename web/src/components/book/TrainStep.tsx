@@ -57,7 +57,7 @@ export function TrainStep(props: TrainStepProps) {
   return (
     <>
       <section className="card opts">
-        <div className="slots4" role="group" aria-label={T('ছাড়ার সময়', 'Departure time')}>
+        <div className="slots4" style={{ '--i': SLOTS.findIndex((s) => s.id === slot) } as React.CSSProperties} role="group" aria-label={T('ছাড়ার সময়', 'Departure time')}>
           {SLOTS.map((s) => (
             <button key={s.id} type="button" className={slot === s.id ? 'on' : ''} aria-pressed={slot === s.id} onClick={() => onSlot(slot === s.id ? '' : s.id)}>
               {T(s.bn, s.en)}
@@ -103,8 +103,8 @@ export function TrainStep(props: TrainStepProps) {
             </span>
           </button>
         )}
-        {shown.map((t) => (
-          <TrainRow key={t.train.number} item={t} on={t.train.number === chosen} best={t.train.number === best} onPick={onPick}>
+        {shown.map((t, i) => (
+          <TrainRow key={t.train.number} order={i} item={t} on={t.train.number === chosen} best={t.train.number === best} onPick={onPick}>
             <Ways train={t.train} cls={trip.cls} hub={hub} book={book} onHub={onHub} onCounts={onCounts} />
           </TrainRow>
         ))}
@@ -129,12 +129,15 @@ export function TrainStep(props: TrainStepProps) {
 
 function TrainRow({
   item: { train, leg, runs },
+  order,
   on,
   best,
   onPick,
   children,
 }: {
   item: TrainOnRoute;
+  /** Place in the list, so the rows come in one after the other. */
+  order: number;
   on: boolean;
   best: boolean;
   onPick: TrainStepProps['onPick'];
@@ -144,7 +147,7 @@ function TrainRow({
   const [stops, setStops] = useState(false);
   const origin = resolveOriginDateForBoarding(train, trip.from, trip.date);
   return (
-    <article className={on ? 'btr on' : 'btr'}>
+    <article className={on ? 'btr on' : 'btr'} style={{ '--o': order } as React.CSSProperties}>
       <div className="btr-m">
         <button type="button" className="btr-n" aria-pressed={on} onClick={() => onPick(train.number)}>
           <i className="rd" />
@@ -186,7 +189,9 @@ function TrainRow({
       </div>
       {on && (
         <>
-          {children}
+          <div className="grow-in">
+            <div>{children}</div>
+          </div>
           <div className="btr-x">
             <button type="button" className="b3" aria-expanded={stops} onClick={() => setStops(!stops)}>
               <Icon name="pin" size={17} /> {T('সব স্টেশন', 'All stops')}

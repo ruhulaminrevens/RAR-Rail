@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { buildOfficialPortalUrl, calculateBookingWindow } from '../../../shared/booking-window';
 import { formatFare, STATION_BY_ID } from '../../../shared/br-data';
 import { withExtensionSettings } from '../../../shared/extension-link';
@@ -8,6 +8,7 @@ import { Pass } from '../components/book/Pass';
 import { RunStep } from '../components/book/RunStep';
 import { SavedTrips } from '../components/book/SavedTrips';
 import { SeatRules } from '../components/book/SeatRules';
+import { StepLine } from '../components/book/StepLine';
 import { TicketStep } from '../components/book/TicketStep';
 import { TrainStep } from '../components/book/TrainStep';
 import { countsFromExtension, type SeatBook } from '../components/book/Ways';
@@ -16,6 +17,7 @@ import { api } from '../lib/api';
 import { planIds, SLOT_IDS, suggestBackups, suggestTrain, trainsOnRoute, wayFare, type BookStep, type IdPlan } from '../lib/booking';
 import { useExampleRun } from '../lib/family-run';
 import { className, errorText, seatCoaches, shareOnWhatsApp, stationName, trainLabel, trainName } from '../lib/format';
+import { glide } from '../lib/motion';
 import { loadSeatPrefs, saveSeatPrefs, type SeatPrefs } from '../lib/seat-prefs';
 import { loadLocalGroupPlans, loadSeatCounts, saveLocalGroupPlans } from '../lib/storage';
 import { useUi, type Jump } from '../lib/ui';
@@ -25,7 +27,7 @@ const DHAKA_MS = 6 * 60 * 60 * 1000;
 /** One booking from start to finish: the journey, the train and way, the run, the tickets. */
 export function BookPage({ jump }: { jump: Jump }) {
   const { lang, T, trip, setTrip, online, say, go } = useUi();
-  const [step, setStep] = useState<BookStep>('way');
+  const [step, setStep] = useState<BookStep>(jump.spot === 'run' || jump.spot === 'rules' ? 'run' : 'way');
   const [prefs, setPrefs] = useState<SeatPrefs>(loadSeatPrefs);
   const [slot, setSlot] = useState('');
   // null: the app's suggestion; '' : any train; otherwise what the person tapped
@@ -34,10 +36,12 @@ export function BookPage({ jump }: { jump: Jump }) {
   const [ownBackups, setOwnBackups] = useState<[string, string] | null>(null);
   const [book, setBook] = useState<SeatBook>(() => countsFromExtension(loadSeatCounts()));
   const [names, setNames] = useState<string[]>([]);
-  const [rules, setRules] = useState(false);
+  const [title, setTitle] = useState('');
+  // Coaches chosen for single IDs; the others follow the seat rules
+  const [ownCoach, setOwnCoach] = useState<Record<number, string>>({});
+  const [rules, setRules] = useState(jump.spot === 'rules');
   const [plans, setPlans] = useState<GroupBookingPlan[]>(loadLocalGroupPlans);
   const [watches, setWatches] = useState<TripWatch[]>([]);
-  const top = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!jump.from || !jump.to) return;
@@ -62,10 +66,13 @@ export function BookPage({ jump }: { jump: Jump }) {
   const stops = [trip.from, ...(via ? [via] : []), trip.to];
   const codes = train ? seatCoaches(train).filter((c) => c.classCode === cls).map((c) => c.code) : [];
   const wanted = prefs.coach !== 'auto' ? prefs.coach : prefs.coachFirst.split(',')[0].trim();
-  const ids = planIds(trip.seats, stops.length - 1, codes, wanted);
+  const ids = planIds(trip.seats, stops.length - 1, codes, wanted).map((id) => ({ ...id, coach: codes.includes(ownCoach[id.index]) ? ownCoach[id.index] : id.coach }));
   const shares = ids.map((i) => i.seats);
   const coach = wanted || ids[0]?.coach || codes[0] || 'KA';
-  const run = useExampleRun(shares, coach);
+  const run = useExampleRun(
+    shares,
+    ids.map((id) => id.coach || coach),
+  );
 
   const fare = train ? wayFare(train, stops, cls) : null;
   const total = formatFare(fare && { ...fare, amount: fare.amount * trip.seats });
@@ -78,10 +85,11 @@ export function BookPage({ jump }: { jump: Jump }) {
 
   const stage = run.ids.some((r) => r.stage === 'searching') ? 'searching' : run.ids.every((r) => r.stage === 'paid') ? 'paid' : run.ids.some((r) => r.stage === 'held' || r.stage === 'paid') ? 'held' : run.ids[0].stage;
 
-  function show(next: BookStep) {
-    setStep(next);
-    top.current?.scrollIntoView({ block: 'start' });
-  }
+  const order: BookStep[] = ['way', 'run', 'ticket'];
+  const show = (next: BookStep) => glide(order.indexOf(next) < order.indexOf(step) ? 'back' : 'next', () => setStep(next));
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [step]);
 
   function pick(number: string, nextCls?: SeatClassCode) {
     setPicked(number);
@@ -120,7 +128,7 @@ export function BookPage({ jump }: { jump: Jump }) {
       sameRows: prefs.comfort === 'strict',
       flex: prefs.comfort === 'flexible',
       coach: prefs.coach,
-      first: prefs.coachFirst || id.coach,
+      first: ownCoach[id.index] || prefs.coachFirst || id.coach,
       skip: prefs.coachSkip,
       xtr: prefs.xtr,
       release: opening.isOpenNow ? null : prefs.releaseDate ? { date: prefs.releaseDate, time: prefs.releaseTime } : release,
@@ -141,6 +149,7 @@ export function BookPage({ jump }: { jump: Jump }) {
   const shareLink = (id: IdPlan) =>
     shareOnWhatsApp(
       [
+        ...(title.trim() ? [title.trim()] : []),
         `${names[id.index] || `ID ${id.index + 1}`}: ${T(`${id.seats} সিট`, `${id.seats} seats`)}`,
         `${train ? trainLabel(train.number, lang) : T('যেকোনো ট্রেন', 'Any train')}, ${className(cls, lang)}`,
         `${T('টিকিট খুলবে', 'Tickets open')}: ${opening.opensAtDhakaLabel}`,
@@ -154,25 +163,27 @@ export function BookPage({ jump }: { jump: Jump }) {
     ['ticket', T('টিকিট', 'Tickets'), T('মিলিয়ে সেভ', 'Check and save')],
   ];
   const at = steps.findIndex(([key]) => key === step);
+  // The train at the top of the page moves as the booking does
+  const speed = step === 'way' ? 1 : step === 'ticket' || stage === 'held' || stage === 'paid' ? 0 : stage === 'searching' ? 3.2 : 0.35;
   const canRun = trains.length > 0 && !opening.isPastJourney && (!chosen || chosen.runs);
 
   const action =
     step === 'way' ? (
-      <button type="button" className="go" disabled={!canRun} onClick={() => show('run')}>
+      <button type="button" className="cta" disabled={!canRun} onClick={() => show('run')}>
         {canRun ? T('পরের ধাপ: Run', 'Next: Run') : T('এই দিনে চলে না, অন্য ট্রেন বাছুন', 'Does not run that day')}
       </button>
     ) : step === 'run' ? (
       stage === 'held' || stage === 'paid' ? (
-        <button type="button" className="go" onClick={() => show('ticket')}>
+        <button type="button" className="cta" onClick={() => show('ticket')}>
           {T('পরের ধাপ: টিকিট', 'Next: Tickets')}
         </button>
       ) : stage === 'searching' ? (
-        <button type="button" className="go stop" onClick={run.stop}>
+        <button type="button" className="cta stop" onClick={run.stop}>
           <Icon name="stop" size={18} /> {T('সব থামান', 'Stop all')}
         </button>
       ) : stage === 'armed' ? (
         <>
-          <button type="button" className="go" onClick={run.start}>
+          <button type="button" className="cta" onClick={run.start}>
             <Icon name="play" size={18} /> {T('নমুনা: সময় হলে কী হয়', 'Example: when the time comes')}
           </button>
           <button type="button" className="b3" onClick={run.stop}>
@@ -180,7 +191,7 @@ export function BookPage({ jump }: { jump: Jump }) {
           </button>
         </>
       ) : (
-        <button type="button" className="go" onClick={opening.isOpenNow ? run.start : run.arm}>
+        <button type="button" className="cta" onClick={opening.isOpenNow ? run.start : run.arm}>
           <Icon name={opening.isOpenNow ? 'play' : 'timer'} size={18} />
           {opening.isOpenNow ? T(`${ids.length}টি ID এখনই Run`, `Run ${ids.length} IDs now`) : T(`${opening.opensAtDhakaLabel.split(' · ')[1]}-এ Run ঠিক রাখুন`, `Set the run for ${opening.opensAtDhakaLabel.split(' · ')[1]}`)}
         </button>
@@ -193,21 +204,9 @@ export function BookPage({ jump }: { jump: Jump }) {
 
   return (
     <>
-      <JourneyBar folded={step !== 'way'} />
-      <div ref={top} className="bk">
-        <ol className="bk-s">
-          {steps.map(([key, name, note], i) => (
-            <li key={key} className={i === at ? 'on' : i < at ? 'ok' : ''}>
-              <button type="button" aria-current={i === at ? 'step' : undefined} disabled={i > 0 && !canRun} onClick={() => show(key)}>
-                <i>{i < at ? <Icon name="check" size={16} /> : i + 1}</i>
-                <span>
-                  <b>{name}</b>
-                  <small>{note}</small>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ol>
+      <JourneyBar folded={step !== 'way'} speed={speed} />
+      <div className="flow">
+        <StepLine steps={steps} at={at} open={canRun} onPick={show} />
 
         <div className="bk-g">
           <div className="bk-m">
@@ -233,6 +232,10 @@ export function BookPage({ jump }: { jump: Jump }) {
                 names={names}
                 run={run}
                 coach={coach}
+                coaches={codes}
+                title={title}
+                onTitle={setTitle}
+                onCoach={(i, code) => setOwnCoach((prev) => ({ ...prev, [i]: code }))}
                 legs={stops.slice(1).map((to, i) => `${stationName(stops[i], lang)} → ${stationName(to, lang)}`)}
                 prefs={prefs}
                 portalUrl={portalUrl}

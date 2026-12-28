@@ -11,10 +11,15 @@ interface Props {
   names: string[];
   run: FamilyRun;
   coach: string;
+  /** Coaches of the chosen class. */
+  coaches: string[];
+  title: string;
   /** The parts of the way, one or two. Each is bought on its own. */
   legs: string[];
   prefs: SeatPrefs;
   portalUrl: string;
+  onTitle: (title: string) => void;
+  onCoach: (index: number, coach: string) => void;
   onName: (index: number, name: string) => void;
   onRules: () => void;
   onCopy: (plan: IdPlan) => void;
@@ -23,9 +28,11 @@ interface Props {
 
 const ORDER: RunStage[] = ['ready', 'armed', 'searching', 'held', 'paid'];
 
-export function RunStep({ plans, names, run, coach, legs, prefs, portalUrl, onName, onRules, onCopy, onShare }: Props) {
+export function RunStep({ plans, names, run, coach, coaches, legs, title, prefs, portalUrl, onTitle, onCoach, onName, onRules, onCopy, onShare }: Props) {
   const { T, go } = useUi();
   const [checks, setChecks] = useState<Record<string, boolean>>({});
+  // The ID whose seats are being typed in by hand
+  const [byHand, setByHand] = useState<number | null>(null);
   const stage: Record<RunStage, string> = {
     ready: T('প্রস্তুত', 'Ready'),
     armed: T('সময়ের অপেক্ষায়', 'Waiting for the time'),
@@ -60,9 +67,10 @@ export function RunStep({ plans, names, run, coach, legs, prefs, portalUrl, onNa
         </div>
       </section>
 
-      <div className="row sb wr">
+      <div className="row sb ids-h">
         <h2>{T(`${plans.length}টি ID একসাথে`, `${plans.length} ${plans.length === 1 ? 'ID' : 'IDs together'}`)}</h2>
         {waves > 1 && <span className="mu sm">{T(`একবারে 4টি, তাই ${waves} দফায়`, `Four at a time, so ${waves} rounds`)}</span>}
+        <input id="trip-name" className="idc-n" value={title} maxLength={60} placeholder={T('Trip-এর নাম', 'Trip name')} aria-label={T('Trip-এর নাম', 'Trip name')} onChange={(e) => onTitle(e.target.value)} />
       </div>
       <div className="ids">
         {plans.map((plan, i) => {
@@ -71,55 +79,69 @@ export function RunStep({ plans, names, run, coach, legs, prefs, portalUrl, onNa
           return (
             <article key={plan.index} className={`idc p${i % 4} ${at.stage}`}>
               <div className="row">
-                <input
-                  id={`id-name-${i}`}
-                  className="idc-n"
-                  value={names[i] ?? ''}
-                  maxLength={40}
-                  placeholder={T(`ID ${i + 1}, কার?`, `ID ${i + 1}, whose?`)}
-                  aria-label={T(`ID ${i + 1} কার`, `Owner of ID ${i + 1}`)}
-                  onChange={(e) => onName(i, e.target.value)}
+                <Ring part={step / (ORDER.length - 1)} seats={plan.seats} done={at.stage === 'paid'} label={T(`${plan.seats} সিট`, `${plan.seats} ${plan.seats === 1 ? 'seat' : 'seats'}`)} />
+                <div className="gr">
+                  <input
+                    id={`id-name-${i}`}
+                    className="idc-n"
+                    value={names[i] ?? ''}
+                    maxLength={40}
+                    placeholder={T(`ID ${i + 1}, কার?`, `ID ${i + 1}, whose?`)}
+                    aria-label={T(`ID ${i + 1} কার`, `Owner of ID ${i + 1}`)}
+                    onChange={(e) => onName(i, e.target.value)}
+                  />
+                  <p className="idc-t">
+                    <b role="status">{stage[at.stage]}</b>{' '}
+                    <span className="mu sm">
+                      {at.seats.length > 0
+                        ? T(`বগি ${at.coach}, সিট ${at.seats.join(', ')}`, `Coach ${at.coach}, seats ${at.seats.join(', ')}`)
+                        : legs.length > 1
+                          ? legs.join(T(', তারপর ', ', then '))
+                          : T(`আগে বগি ${plan.coach || coach}`, `Coach ${plan.coach || coach} first`)}
+                    </span>
+                  </p>
+                </div>
+              </div>
+              {at.stage === 'held' ? (
+                <button type="button" className="b1" onClick={() => run.markPaid(i)}>
+                  <Icon name="check" size={18} /> {T('Payment হয়েছে', 'Paid')}
+                </button>
+              ) : at.stage === 'paid' ? (
+                <span className="stamp">{T('টিকিট হয়েছে', 'Bought')}</span>
+              ) : byHand === i ? (
+                <ByHand
+                  id={i}
+                  coach={plan.coach || coach}
+                  onCancel={() => setByHand(null)}
+                  onSave={(c, seats) => {
+                    run.setBought(i, c, seats);
+                    setByHand(null);
+                  }}
                 />
-                <b className="idc-s">{T(`${plan.seats} সিট`, `${plan.seats} ${plan.seats === 1 ? 'seat' : 'seats'}`)}</b>
-              </div>
-              <div className="idc-p" aria-hidden="true">
-                {ORDER.slice(1).map((s, k) => (
-                  <i key={s} className={k < step ? 'd' : ''} />
-                ))}
-              </div>
-              <div className="idc-b">
-                <span className="gr">
-                  <b role="status">{stage[at.stage]}</b>
-                  <span className="mu sm">
-                    {at.seats.length > 0
-                      ? T(`বগি ${at.coach}, সিট ${at.seats.join(', ')}`, `Coach ${at.coach}, seats ${at.seats.join(', ')}`)
-                      : legs.length > 1
-                        ? legs.join(T(', তারপর ', ', then '))
-                        : T(`আগে বগি ${plan.coach || coach}`, `Coach ${plan.coach || coach} first`)}
-                  </span>
-                </span>
-                {at.stage === 'held' ? (
-                  <button type="button" className="b1" onClick={() => run.markPaid(i)}>
-                    {T('Payment হয়েছে', 'Paid')}
+              ) : (
+                <div className="idc-b">
+                  <select id={`id-coach-${i}`} className="in gr" value={plan.coach} aria-label={T(`ID ${i + 1} আগে কোন বগিতে খুঁজবে`, `Coach that ID ${i + 1} looks in first`)} onChange={(e) => onCoach(i, e.target.value)}>
+                    {!coaches.includes(plan.coach) && <option value={plan.coach}>{T('যেকোনো বগি', 'Any coach')}</option>}
+                    {coaches.map((c) => (
+                      <option key={c} value={c}>
+                        {T(`বগি ${c}`, `Coach ${c}`)}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" className="ib" onClick={() => onCopy(plan)} aria-label={T(`ID ${i + 1}-এর link copy`, `Copy the link of ID ${i + 1}`)} title="Link copy">
+                    <Icon name="file" size={18} />
                   </button>
-                ) : at.stage === 'paid' ? (
-                  <span className="good">
-                    <Icon name="check" />
-                  </span>
-                ) : (
-                  <span className="row">
-                    <button type="button" className="ib" onClick={() => onCopy(plan)} aria-label={T(`ID ${i + 1}-এর link copy`, `Copy the link of ID ${i + 1}`)} title="Link copy">
-                      <Icon name="file" size={18} />
-                    </button>
-                    <button type="button" className="ib" onClick={() => onShare(plan)} aria-label={T(`ID ${i + 1}-এর link WhatsApp-এ`, `Send the link of ID ${i + 1} on WhatsApp`)} title="WhatsApp">
-                      <Icon name="whatsapp" size={18} />
-                    </button>
-                    <a className="ib" href={portalUrl} target="_blank" rel="noopener noreferrer" aria-label={T('অফিশিয়াল পোর্টাল', 'Official portal')} title={T('পোর্টাল', 'Portal')}>
-                      <Icon name="external" size={18} />
-                    </a>
-                  </span>
-                )}
-              </div>
+                  <button type="button" className="ib" onClick={() => onShare(plan)} aria-label={T(`ID ${i + 1}-এর link WhatsApp-এ`, `Send the link of ID ${i + 1} on WhatsApp`)} title="WhatsApp">
+                    <Icon name="whatsapp" size={18} />
+                  </button>
+                  <a className="ib" href={portalUrl} target="_blank" rel="noopener noreferrer" aria-label={T('অফিশিয়াল পোর্টাল', 'Official portal')} title={T('পোর্টাল', 'Portal')}>
+                    <Icon name="external" size={18} />
+                  </a>
+                  <button type="button" className="ib" onClick={() => setByHand(i)} aria-label={T(`ID ${i + 1} হাতে কেনা হয়েছে`, `ID ${i + 1} was bought by hand`)} title={T('হাতে কেনা হয়েছে', 'Bought by hand')}>
+                    <Icon name="edit" size={18} />
+                  </button>
+                </div>
+              )}
             </article>
           );
         })}
@@ -148,5 +170,44 @@ export function RunStep({ plans, names, run, coach, legs, prefs, portalUrl, onNa
         </p>
       </section>
     </>
+  );
+}
+
+/** How far one ID is, drawn around its number of seats. It turns while the search runs. */
+function Ring({ part, seats, done, label }: { part: number; seats: number; done: boolean; label: string }) {
+  return (
+    <span className="idc-r" role="img" aria-label={label} style={{ '--p': part } as React.CSSProperties}>
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="21" />
+        <circle cx="24" cy="24" r="21" pathLength="1" />
+      </svg>
+      <b>{done ? <Icon name="check" size={22} /> : seats}</b>
+    </span>
+  );
+}
+
+/** Seats that were bought on the portal without a run. */
+function ByHand({ id, coach, onSave, onCancel }: { id: number; coach: string; onSave: (coach: string, seats: number[]) => void; onCancel: () => void }) {
+  const { T } = useUi();
+  const [at, setAt] = useState(coach);
+  const [text, setText] = useState('');
+  const seats = [...text.matchAll(/\d+/g)].map(Number);
+  return (
+    <form
+      className="idc-b"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(at.trim().toUpperCase(), seats);
+      }}
+    >
+      <input id={`hand-coach-${id}`} className="in idc-c" value={at} maxLength={8} aria-label={T('বগি', 'Coach')} onChange={(e) => setAt(e.target.value)} />
+      <input id={`hand-seats-${id}`} className="in gr" value={text} autoFocus placeholder={T('সিট 26, 27', 'Seats 26, 27')} aria-label={T('সিট নম্বর', 'Seat numbers')} onChange={(e) => setText(e.target.value)} />
+      <button type="submit" className="ib" disabled={!at.trim() || seats.length === 0} aria-label={T('কেনা হয়েছে', 'Bought')}>
+        <Icon name="check" size={18} />
+      </button>
+      <button type="button" className="ib" onClick={onCancel} aria-label={T('বাতিল', 'Cancel')}>
+        <Icon name="x" size={18} />
+      </button>
+    </form>
   );
 }

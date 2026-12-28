@@ -17,7 +17,12 @@ export const ROBOT_COLOURS = {
 } as const;
 export type RobotColour = keyof typeof ROBOT_COLOURS;
 
+/** Colour worlds of the app, painted in looks.css. */
+export const PALETTES = ['sunrise', 'dusk', 'mono'] as const;
+export type Palette = (typeof PALETTES)[number];
+
 export interface LookPrefs {
+  palette: Palette;
   textSize: TextSize;
   calm: boolean;
   robot: RobotColour;
@@ -25,7 +30,7 @@ export interface LookPrefs {
 }
 
 const KEY = 'rar-rail-look-v1';
-const DEFAULTS: LookPrefs = { textSize: 'normal', calm: false, robot: 'blue', startPage: 'home' };
+const DEFAULTS: LookPrefs = { palette: 'sunrise', textSize: 'normal', calm: false, robot: 'blue', startPage: 'home' };
 /** The admin page is not offered: it does not exist for everyone who may use the device. */
 export const START_PAGES = PAGE_KEYS.filter((key) => key !== 'admin');
 
@@ -33,6 +38,7 @@ export function loadLook(): LookPrefs {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<LookPrefs>;
     return {
+      palette: PALETTES.find((p) => p === saved.palette) ?? DEFAULTS.palette,
       textSize: saved.textSize && saved.textSize in TEXT_SIZES ? saved.textSize : DEFAULTS.textSize,
       calm: saved.calm === true,
       robot: saved.robot && saved.robot in ROBOT_COLOURS ? saved.robot : DEFAULTS.robot,
@@ -48,6 +54,7 @@ export function applyLook(look: LookPrefs): void {
   root.style.setProperty('--zoom', String(TEXT_SIZES[look.textSize]));
   root.style.setProperty('--bot1', ROBOT_COLOURS[look.robot][0]);
   root.style.setProperty('--bot2', ROBOT_COLOURS[look.robot][1]);
+  root.dataset.look = look.palette;
   root.classList.toggle('calm', look.calm);
 }
 

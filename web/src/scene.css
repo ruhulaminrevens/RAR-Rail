@@ -5,7 +5,7 @@
   inset: 0;
   overflow: hidden;
   container-type: size;
-  background: #6b833f;
+  background: var(--land);
 }
 .rs > * {
   --u: min(100cqh / 640, 100cqw / 900);
@@ -14,7 +14,7 @@
 }
 .rs-sky {
   inset: 0;
-  background: linear-gradient(#8fd0d3, #cfe5cf 34%, #fdeec6 56%, #fbcf9d 74%);
+  background: var(--sky);
 }
 .rs-sun {
   right: 16%;
@@ -22,8 +22,7 @@
   width: calc(110 * var(--u));
   aspect-ratio: 1;
   border-radius: 50%;
-  background: #fff3cf;
-  box-shadow: 0 0 calc(90 * var(--u)) calc(30 * var(--u)) #fff0c099;
+  background: var(--sun);
 }
 .rs-stars {
   inset: 0 0 45%;
@@ -40,8 +39,8 @@
   width: calc(100% + var(--tw));
   height: calc(var(--h) * var(--u));
   bottom: calc(var(--rail) + var(--y, 0) * var(--u));
-  background-repeat: repeat-x;
-  background-size: var(--tw) 100%;
+  background: var(--c);
+  mask: var(--m) 0 0 / var(--tw) 100% repeat-x;
   will-change: transform;
   animation: rs-run calc(var(--t) * var(--go, 1s)) linear infinite;
 }
@@ -55,52 +54,53 @@
   --h: 170;
   --y: 300;
   --t: 190;
-  opacity: 0.75;
-  background-image: url(./scene/clouds.svg);
+  --m: url(./scene/clouds.svg);
+  --c: var(--cloud);
 }
 .rs-hills {
   --w: 1600;
   --h: 190;
   --y: 60;
   --t: 110;
-  background-image: url(./scene/hills.svg);
+  --m: url(./scene/hills.svg);
+  --c: var(--far);
 }
 .rs-trees {
   --w: 1600;
   --h: 190;
   --y: 4;
   --t: 42;
-  background-image: url(./scene/trees.svg);
+  --m: url(./scene/trees.svg);
+  --c: var(--near);
 }
 .rs-station {
   --w: 3200;
   --h: 218;
   --y: 0;
   --t: 40;
-  background-image: url(./scene/station.svg);
+  --m: url(./scene/station.svg);
+  --c: var(--land);
 }
 .rs-poles {
   --w: 520;
   --h: 240;
   --y: 8;
   --t: 5.2;
-  background-image: url(./scene/poles.svg);
+  --m: url(./scene/poles.svg);
+  --c: var(--pole);
 }
 .rs-track {
   --w: 160;
   --h: 50;
   --y: -46;
   --t: 1.4;
-  background-image: url(./scene/track.svg);
+  --m: url(./scene/track.svg);
+  --c: var(--pole);
 }
 .rs-field {
-  --w: 900;
-  --h: 320;
-  --t: 7;
-  height: max(var(--h) * var(--u), var(--rail) - 38 * var(--u));
-  bottom: auto;
-  top: calc(100% - var(--rail) + 38 * var(--u));
-  background-image: url(./scene/field.svg);
+  inset: auto 0 0;
+  height: calc(var(--rail) - 38 * var(--u));
+  background: var(--land);
 }
 .rs-train {
   left: 0;
@@ -124,18 +124,26 @@
   flex: none;
   width: calc(430 * var(--u));
   height: calc(130 * var(--u));
-  background: url(./scene/coach.svg) 0 0 / 100% 100%;
+}
+/* Roof, body, stripe and skirt in the colours of the look, cut to the shape of the coach */
+.rs-coach::before,
+.rs-engine::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(var(--tr3) 21%, var(--tr1) 21% 60%, var(--tr2) 60% 68%, var(--tr1) 68% 75%, var(--tr3) 75% 80%, var(--pole) 80%);
+  mask: url(./scene/coach.svg) 0 0 / 100% 100%;
 }
 .rs-engine {
   width: calc(376 * var(--u));
-  background-image: url(./scene/engine.svg);
 }
-/* The windows, lit at night */
+.rs-engine::before {
+  mask-image: url(./scene/engine.svg);
+}
 .rs-train b {
   position: absolute;
   inset: 0;
-  opacity: 0;
-  background: linear-gradient(#ffe6a6, #ffc55c);
+  background: var(--glass);
   mask: url(./scene/coach-glass.svg) 0 0 / 100% 100%;
 }
 .rs-engine b {
@@ -165,34 +173,9 @@
   background: linear-gradient(90deg, #ffe9a8cc, #ffe9a800);
   clip-path: polygon(0 47%, 100% 0, 100% 100%, 0 55%);
 }
-[data-night] .rs {
-  background: #16241f;
-}
-[data-night] .rs-sky {
-  background: linear-gradient(#071a30, #123756 36%, #35577a 58%, #8a6f86 76%);
-}
 [data-night] .rs-stars {
   opacity: 0.8;
 }
-[data-night] .rs-sun {
-  width: calc(64 * var(--u));
-  bottom: calc(var(--rail) + 270 * var(--u));
-  background: #f3f1e2;
-  box-shadow: 0 0 calc(60 * var(--u)) calc(14 * var(--u)) #dfe9ff44;
-}
-[data-night] .rs-clouds {
-  opacity: 0.12;
-}
-[data-night] :is(.rs-hills, .rs-trees, .rs-station, .rs-poles, .rs-track, .rs-field) {
-  filter: brightness(0.4) saturate(0.65);
-}
-[data-night] :is(.rs-trees, .rs-field) {
-  filter: brightness(0.4) saturate(0.7) hue-rotate(62deg);
-}
-[data-night] .rs-hills {
-  filter: brightness(0.42) saturate(0.6) hue-rotate(195deg);
-}
-[data-night] .rs-train b,
 [data-night] .rs-beam {
   opacity: 1;
 }
@@ -203,12 +186,9 @@
   inset: 0;
   z-index: 100;
   overflow: hidden;
-  color: #0b2f45;
+  color: var(--over);
   font: 400 16px/1.45 'Anek Bangla Variable', system-ui, sans-serif;
   --go: 0.6s;
-}
-[data-night] .splash {
-  color: #f2faff;
 }
 .splash .rs-train {
   --nose: 90cqw;
@@ -241,10 +221,9 @@
   padding: 15px;
   box-sizing: border-box;
   border-radius: 20px;
-  background: linear-gradient(135deg, #17a2c9, #0369a1);
-  box-shadow: 0 12px 30px #0a3d5e40;
+  background: var(--sf);
   fill: none;
-  stroke: #fff;
+  stroke: var(--br);
   stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -263,7 +242,7 @@
   width: 45%;
   height: 100%;
   border-radius: 4px;
-  background: linear-gradient(90deg, #ffb52e00, #f39a12);
+  background: currentColor;
   animation: splash-line 1.4s cubic-bezier(0.5, 0, 0.4, 1) infinite;
 }
 @keyframes splash-line {
@@ -314,13 +293,10 @@ html:not([lang='en']) .splash [lang='en'] {
   height: clamp(200px, 100dvh - 410px, 430px);
   transition: height 0.6s cubic-bezier(0.65, 0, 0.25, 1);
   overflow: hidden;
-  color: #0b2f45;
+  color: var(--over);
 }
 [data-side='right'] .gate-scene {
   height: clamp(190px, 100dvh - 590px, 430px);
-}
-[data-night] .gate-scene {
-  color: #f2faff;
 }
 .gate-rs {
   position: absolute;
@@ -457,7 +433,7 @@ html:not([lang='en']) .splash [lang='en'] {
     background: var(--sf);
     box-shadow:
       0 0 0 1px var(--ln),
-      0 30px 80px light-dark(#0a3d5e2e, #0009);
+      0 30px 80px var(--shade);
   }
   /* The scene fills the card and shows through a window, which sweeps across when the form changes */
   .gate-scene {
@@ -535,12 +511,12 @@ html:not([lang='en']) .splash [lang='en'] {
     padding: 4px 22px;
     border: 1.5px solid;
     border-radius: 23px;
-    background: light-dark(#ffffff59, #ffffff1a);
+    background: #ffffff1f;
     font-weight: 650 !important;
     transition: background 0.2s;
   }
   .gate-go:hover {
-    background: light-dark(#ffffffa6, #ffffff38);
+    background: #ffffff3d;
   }
   .gate-form {
     grid-area: 1 / 2;

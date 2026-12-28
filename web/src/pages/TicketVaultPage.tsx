@@ -20,10 +20,10 @@ import {
   trainLabel,
   trainOptions,
 } from '../lib/format';
+import { PURCHASE_HISTORY_URL } from '../lib/links';
 import { loadVaultTickets, saveVaultTickets } from '../lib/storage';
 import { useUi, type Jump } from '../lib/ui';
 
-const PURCHASE_HISTORY_URL = 'https://eticket.railway.gov.bd/purchase-history';
 
 const EMPTY_FORM = {
   trainNumber: '',
@@ -199,7 +199,7 @@ export function TicketVaultPage({ jump }: { jump: Jump }) {
         </div>
       </div>
 
-      <section className="card">
+      <section className="card" id="vault-add">
         <div className="row tk-add">
           <span className="mark">
             <Icon name="file" />

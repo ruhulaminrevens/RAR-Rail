@@ -3,6 +3,7 @@ import { addDaysToIsoDate, getDhakaTodayIso } from '../../shared/booking-window'
 import { isExtensionLink, readExtensionLink } from '../../shared/extension-link';
 import type { AccountInfo } from '../../shared/account';
 import type { PublicUser, RouteNotice } from '../../shared/types';
+import { AppMenu } from './components/AppMenu';
 import { AuthGate } from './components/AuthGate';
 import { Avatar } from './components/Avatar';
 import { Icon, type IconName } from './components/Icon';
@@ -14,6 +15,7 @@ import { RailChat, useRailChat } from './components/RailChat';
 import type { Lang, Translate } from './i18n';
 import { api } from './lib/api';
 import { planName, roleName } from './lib/format';
+import { glide } from './lib/motion';
 import { useLock } from './lib/lock';
 import { applyLook, loadLook } from './lib/prefs';
 import { useLiveShare } from './lib/live-share';
@@ -76,6 +78,7 @@ export function App() {
   // Goes up when new train times arrive, so the open page is drawn again with them
   const [timesVersion, setTimesVersion] = useState(0);
   const [chatOpen, setChatOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
   // The robot leaves the screen while scrolling down, so it does not lie over what is being read
@@ -217,7 +220,11 @@ export function App() {
   // A new page starts at its top, not at the previous page's scroll position
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [page, visit.n]);
+    const spot = visit.jump.spot && document.getElementById(visit.jump.spot);
+    if (!spot) return;
+    spot.scrollIntoView({ block: 'center' });
+    spot.classList.add('spot');
+  }, [page, visit]);
 
   const say = useCallback((text: string) => {
     window.clearTimeout(toastTimer.current);
@@ -226,8 +233,10 @@ export function App() {
   }, []);
 
   const go = useCallback((next: PageKey, jump: Jump = {}) => {
-    setPage(next);
-    setVisit((prev) => ({ n: prev.n + 1, jump }));
+    glide('page', () => {
+      setPage(next);
+      setVisit((prev) => ({ n: prev.n + 1, jump }));
+    });
   }, []);
 
   // A browser extension opens the app with the held seats or with the seat counts of a search page.
@@ -382,6 +391,7 @@ export function App() {
                 <button key={p.key} type="button" className={p.key === lit ? 'on' : ''} aria-current={p.key === lit ? 'page' : undefined} onClick={() => go(p.key)}>
                   <Icon name={p.icon} size={20} />
                   {T(p.bn, p.en)}
+                  {p.key === lit && <i className="nav-i" />}
                 </button>
               ))}
             </nav>
@@ -390,11 +400,11 @@ export function App() {
               <span className={synced ? 'dot' : 'dot w'} />
               <span>{synced ? T('সিঙ্ক আছে', 'Synced') : T('অফলাইন', 'Offline')}</span>
             </span>
-            <button type="button" className="ib" onClick={() => changeTheme(dark ? 'light' : 'dark')} aria-label={dark ? T('লাইট থিম', 'Light theme') : T('ডার্ক থিম', 'Dark theme')}>
+            <button type="button" className="ib" onClick={() => glide('look', () => changeTheme(dark ? 'light' : 'dark'))} aria-label={dark ? T('লাইট থিম', 'Light theme') : T('ডার্ক থিম', 'Dark theme')}>
               <Icon name={dark ? 'sun' : 'moon'} />
             </button>
-            <button type="button" className="ib" onClick={() => changeLang(lang === 'bn' ? 'en' : 'bn')} aria-label={lang === 'bn' ? 'Switch to English' : 'বাংলায় দেখুন'}>
-              {lang === 'bn' ? 'EN' : 'বাং'}
+            <button type="button" className="ib am-o" onClick={() => setMenuOpen(true)} aria-label={T('সব ফিচার', 'All features')}>
+              <Icon name="menu" /> <span>{T('সব ফিচার', 'All features')}</span>
             </button>
             {user && (
               <button type="button" className="tb1-me" onClick={() => go('settings')} aria-label={T('অ্যাকাউন্ট', 'Account')} title={`${user.name} · ${roleName(user.role, T)} · ${planName(user.planTier)}`}>
@@ -464,6 +474,14 @@ export function App() {
               )}
             </main>
 
+        {menuOpen && (
+          <AppMenu
+            dark={dark}
+            onTheme={() => glide('look', () => changeTheme(dark ? 'light' : 'dark'))}
+            onLang={() => changeLang(lang === 'bn' ? 'en' : 'bn')}
+            onClose={() => setMenuOpen(false)}
+          />
+        )}
         {!chatOpen && (
           <button type="button" className={botAway ? 'fab away' : 'fab'} onClick={() => setChatOpen(true)} aria-label={T('RAR AI-কে জিজ্ঞাসা করুন', 'Ask RAR AI')}>
             <Robot size={50} />

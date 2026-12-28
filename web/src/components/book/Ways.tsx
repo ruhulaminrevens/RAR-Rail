@@ -188,7 +188,7 @@ export function Ways({
   };
 
   return (
-    <div className="wys">
+    <div id="ways" className="wys">
       {way(null)}
       {shown.map(way)}
       {hubs.length > shown.length && (

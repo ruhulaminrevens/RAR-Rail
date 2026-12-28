@@ -1,30 +1,39 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { BookingRuleMode } from '../../../../shared/booking-window';
 import { MAX_GROUP_SEATS } from '../../../../shared/planner';
 import { formatDate, stationName, stationOptions } from '../../lib/format';
 import { useUi } from '../../lib/ui';
 import { Icon } from '../Icon';
 import { Pick } from '../Pick';
+import { Scenery } from './Scenery';
 
-/** The journey, entered once and shown above every step. On phones it folds to one line after the first step. */
-export function JourneyBar({ folded }: { folded: boolean }) {
+/** The journey, entered once and shown above every step, in front of the train that carries it. It folds after the first step. */
+export function JourneyBar({ folded, speed }: { folded: boolean; speed: number }) {
   const { lang, T, trip, setTrip } = useUi();
   const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [folded]);
   const people = T(`${trip.seats} জন`, `${trip.seats} ${trip.seats === 1 ? 'person' : 'people'}`);
 
   return (
     <section className={folded && !open ? 'jb folded' : 'jb'} aria-label={T('যাত্রা', 'Journey')}>
-      <button type="button" className="jb-line" onClick={() => setOpen(true)}>
-        <span className="gr">
-          <b>
-            {stationName(trip.from, lang)} → {stationName(trip.to, lang)}
-          </b>
-          <span>
+      <div className="jb-sky">
+        <Scenery speed={speed} station={stationName(trip.to, lang)} />
+        <div className="jb-h">
+          <h1>
+            <span key={trip.from}>{stationName(trip.from, lang)}</span>
+            <Icon name="chevron" size={26} />
+            <span key={trip.to}>{stationName(trip.to, lang)}</span>
+          </h1>
+          <p>
             {formatDate(trip.date, lang)} · {people}
-          </span>
-        </span>
-        <Icon name="edit" size={18} /> {T('বদলান', 'Change')}
-      </button>
+          </p>
+        </div>
+        {folded && (
+          <button type="button" className="jb-e" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <Icon name={open ? 'check' : 'edit'} size={18} /> {open ? T('হয়েছে', 'Done') : T('বদলান', 'Change')}
+          </button>
+        )}
+      </div>
       <div className="jb-in">
         <div className="jb-route">
           <Pick
@@ -66,11 +75,6 @@ export function JourneyBar({ folded }: { folded: boolean }) {
             <option value="force_10day">{T('পুরোনো 10 দিন', 'Old 10 days')}</option>
           </select>
         </label>
-        {folded && (
-          <button type="button" className="b2 ho jb-ok" onClick={() => setOpen(false)}>
-            {T('হয়েছে', 'Done')}
-          </button>
-        )}
       </div>
     </section>
   );

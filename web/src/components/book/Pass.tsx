@@ -6,6 +6,7 @@ import type { TrainOnRoute } from '../../lib/booking';
 import { className, formatDate, stationName, trainName } from '../../lib/format';
 import { useUi } from '../../lib/ui';
 import { Icon } from '../Icon';
+import { Roll } from '../Roll';
 
 interface Props {
   item: TrainOnRoute | undefined;
@@ -27,7 +28,7 @@ export function Pass({ item, zone, cls, hub, shares, total, bought, watched, onW
   const { lang, T, trip } = useUi();
   const via = hub ? item?.train.stops.find((s) => s.stationId === hub) : undefined;
   return (
-    <aside className="pas" aria-label={T('আপনার বুকিং', 'Your booking')}>
+    <aside id="book-pass" className="pas" aria-label={T('আপনার বুকিং', 'Your booking')}>
       <div className="pas-t">
         {bought ? (
           <DaysLeft />
@@ -81,7 +82,9 @@ export function Pass({ item, zone, cls, hub, shares, total, bought, watched, onW
       <div className="pas-f">
         <div className="row sb">
           <span className="mu">{T('সবার ভাড়া', 'Fare for all')}</span>
-          <b className="pas-m">{total}</b>
+          <b className="pas-m">
+            <Roll text={total} />
+          </b>
         </div>
         {children}
       </div>
@@ -124,11 +127,14 @@ function Countdown({ zone }: { zone: RailwayZone }) {
       <p className="cd num" role="timer">
         {left.days > 0 && (
           <>
-            {left.days}
+            <Roll text={String(left.days)} />
             <small>{T('দিন', 'd')}</small>
           </>
         )}
-        {left.hours}:{left.minutes}:<em>{left.seconds}</em>
+        <Roll text={`${left.hours}:${left.minutes}:`} />
+        <em>
+          <Roll text={left.seconds} />
+        </em>
       </p>
       <p className="sm">{opening.opensAtDhakaLabel}</p>
     </div>
