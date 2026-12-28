@@ -6,6 +6,7 @@ import { AuthGate } from './components/AuthGate';
 import { Icon, type IconName } from './components/Icon';
 import { NoticeBanner } from './components/NoticeBanner';
 import { Robot } from './components/Robot';
+import { UpdatePrompt } from './components/UpdatePrompt';
 import { RailChat, useRailChat } from './components/RailChat';
 import type { Lang, Translate } from './i18n';
 import { api } from './lib/api';
@@ -265,6 +266,18 @@ export function App() {
     applyColorScheme(next);
   }
 
+  async function syncNow(): Promise<boolean> {
+    try {
+      const [me, fresh] = await Promise.all([api.getMe(), api.getNotices()]);
+      rememberApproval(me.user);
+      setUser(me.user);
+      setNotices(fresh.notices);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async function handleLogout() {
     if (share.train) share.stop();
     await disablePush().catch(() => {});
@@ -296,18 +309,21 @@ export function App() {
   // Everything below is for approved members, or a device last used by one when it is offline
   if (!offlineMode && user?.status !== 'approved') {
     return (
-      <AuthGate
-        lang={lang}
-        onChangeLang={changeLang}
-        user={user}
-        onAuthenticated={(u) => {
-          rememberApproval(u);
-          setUser(u);
-          setOfflineMode(false);
-        }}
-        onLogout={handleLogout}
-        onEnterOfflineMode={canUseOfflinePlanner() ? () => setOfflineMode(true) : undefined}
-      />
+      <>
+        <AuthGate
+          lang={lang}
+          onChangeLang={changeLang}
+          user={user}
+          onAuthenticated={(u) => {
+            rememberApproval(u);
+            setUser(u);
+            setOfflineMode(false);
+          }}
+          onLogout={handleLogout}
+          onEnterOfflineMode={canUseOfflinePlanner() ? () => setOfflineMode(true) : undefined}
+        />
+        <UpdatePrompt T={T} />
+      </>
     );
   }
 
@@ -435,6 +451,7 @@ export function App() {
                   theme={theme}
                   onChangeTheme={changeTheme}
                   onUserUpdated={setUser}
+                  onSync={syncNow}
                   onLogout={handleLogout}
                   onExitOfflineMode={() => setOfflineMode(false)}
                 />
@@ -449,6 +466,7 @@ export function App() {
           </button>
         )}
 
+        <UpdatePrompt T={T} />
         <div className="bot">
           {moreOpen && (
             <div className="more" id="more-menu">

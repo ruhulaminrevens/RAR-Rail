@@ -1,9 +1,24 @@
+import { execFileSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { version } from './package.json';
+
+/** The time of the commit, not of the build, so building the same code again is not a new version. */
+function releasedAt(): string {
+  try {
+    return new Date(execFileSync('git', ['log', '-1', '--format=%cI'], { encoding: 'utf8' }).trim()).toISOString();
+  } catch {
+    return new Date().toISOString();
+  }
+}
 
 export default defineConfig({
   root: '.',
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __APP_RELEASED_AT__: JSON.stringify(releasedAt()),
+  },
   plugins: [
     react(),
     VitePWA({
