@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { DATASET_REVISION } from '../../../shared/br-data';
 import type { BillingConfig, PaymentMethod, PaymentRequest, PublicUser } from '../../../shared/types';
+import { Icon } from '../components/Icon';
 import type { Lang } from '../i18n';
 import { api, ApiError } from '../lib/api';
 import type { ColorSchemePref } from '../lib/theme';
@@ -95,14 +96,14 @@ export function SettingsPage({
     <>
       <section className="card">
         <h1 className="section-title" style={{ marginBottom: '14px' }}>
-          ⚙️ {lang === 'bn' ? 'সেটিংস ও পছন্দসমূহ' : 'Settings & Preferences'}
+          {lang === 'bn' ? 'সেটিংস ও পছন্দসমূহ' : 'Settings & Preferences'}
         </h1>
 
         <div className="grid-2">
           {/* Language */}
           <div className="card-subtle">
-            <strong>🌐 {lang === 'bn' ? 'ভাষা (Language)' : 'Language'}</strong>
-            <div className="row-actions" style={{ marginTop: '10px' }}>
+            <strong>{lang === 'bn' ? 'ভাষা' : 'Language'}</strong>
+            <div className="segmented" style={{ marginTop: '10px' }}>
               <button
                 type="button"
                 className={`btn btn-sm ${lang === 'bn' ? 'btn-primary' : ''}`}
@@ -122,8 +123,8 @@ export function SettingsPage({
 
           {/* 3-State Color Scheme (Modern Web Guidance) */}
           <div className="card-subtle">
-            <strong>🎨 {lang === 'bn' ? 'থিম (Appearance)' : 'Color Scheme'}</strong>
-            <div className="row-actions" style={{ marginTop: '10px' }}>
+            <strong>{lang === 'bn' ? 'থিম' : 'Color Scheme'}</strong>
+            <div className="segmented" style={{ marginTop: '10px' }}>
               {(['system', 'light', 'dark'] as ColorSchemePref[]).map((opt) => (
                 <button
                   key={opt}
@@ -133,7 +134,7 @@ export function SettingsPage({
                 >
                   {opt === 'system'
                     ? lang === 'bn'
-                      ? 'সিস্টেম (Auto)'
+                      ? 'সিস্টেম'
                       : 'System'
                     : opt === 'light'
                       ? lang === 'bn'
@@ -152,7 +153,7 @@ export function SettingsPage({
       {/* Telegram Bot Linking */}
       <section className="card">
         <h2 className="section-title" style={{ marginBottom: '8px' }}>
-          ✈️ {lang === 'bn' ? 'Telegram বট ও Mini App সংযোগ' : 'Telegram Bot & Mini App Integration'}
+          {lang === 'bn' ? 'Telegram বট ও Mini App সংযোগ' : 'Telegram Bot & Mini App Integration'}
         </h2>
         <p className="muted" style={{ marginTop: 0 }}>
           {lang === 'bn'
@@ -161,10 +162,11 @@ export function SettingsPage({
         </p>
 
         {user && !offlineMode ? (
-          <form onSubmit={handleSaveTelegram} className="row-actions">
+          <form onSubmit={handleSaveTelegram} className="ask-form">
             <input
               className="input"
-              style={{ maxWidth: '280px' }}
+              aria-label="Telegram Chat ID"
+              inputMode="numeric"
               value={chatId}
               onChange={(e) => setChatId(e.target.value)}
               placeholder="e.g. 123456789"
@@ -181,7 +183,7 @@ export function SettingsPage({
 
         {msg && (
           <div className="notice-banner notice-info" style={{ marginTop: '10px' }}>
-            <span>ℹ️</span>
+            <Icon name="info" />
             <span>{msg}</span>
           </div>
         )}
@@ -193,7 +195,7 @@ export function SettingsPage({
           <div className="card-header">
             <div>
               <h2 className="section-title">
-                💎 {lang === 'bn' ? 'Pro সাবস্ক্রিপশন আপগ্রেড (bKash / Nagad / Rocket)' : 'Upgrade to Pro (bKash / Nagad / Rocket)'}
+                {lang === 'bn' ? 'Pro সাবস্ক্রিপশন আপগ্রেড (bKash / Nagad / Rocket)' : 'Upgrade to Pro (bKash / Nagad / Rocket)'}
               </h2>
               <p className="muted" style={{ margin: '2px 0 0' }}>
                 {lang === 'bn'
@@ -276,14 +278,14 @@ export function SettingsPage({
 
             <div>
               <button type="submit" className="btn btn-primary">
-                💳 {lang === 'bn' ? 'TrxID জমা দিন' : 'Submit TrxID for Verification'}
+                <Icon name="card" size={16} /> {lang === 'bn' ? 'TrxID জমা দিন' : 'Submit TrxID for Verification'}
               </button>
             </div>
           </form>
 
           {billingMsg && (
             <div className="notice-banner notice-info" style={{ marginTop: '10px' }}>
-              <span>ℹ️</span>
+              <Icon name="info" />
               <span>{billingMsg}</span>
             </div>
           )}
@@ -312,7 +314,7 @@ export function SettingsPage({
       {/* Account & System Status */}
       <section className="card">
         <h2 className="section-title" style={{ marginBottom: '10px' }}>
-          📋 {lang === 'bn' ? 'অ্যাকাউন্ট ও সিস্টেম তথ্য' : 'Account & System Info'}
+          {lang === 'bn' ? 'অ্যাকাউন্ট ও সিস্টেম তথ্য' : 'Account & System Info'}
         </h2>
         <div className="card-subtle" style={{ fontSize: '0.86rem', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div>Domain: <strong className="mono">https://rail.freebangla.com</strong></div>

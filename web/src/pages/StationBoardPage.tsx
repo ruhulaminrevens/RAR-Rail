@@ -3,6 +3,7 @@ import { BD_TRAIN_TRACKING_PLAY_URL, buildOfficial16318SmsUri } from '../../../s
 import { STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
 import { getStationBoardEntries, locateCoachOnPlatform } from '../../../shared/station-board';
 import type { FamilyCheckin, PublicUser } from '../../../shared/types';
+import { Icon } from '../components/Icon';
 import type { Lang } from '../i18n';
 import { api } from '../lib/api';
 
@@ -76,7 +77,7 @@ export function StationBoardPage({ lang, user, offlineMode, initialTrainNumber =
       setCheckins((prev) => [res.checkin, ...prev]);
       setCheckinNote('');
       setCheckinStatus(
-        lang === 'bn' ? '✅ ফ্যামিলির জন্য আপনার লাইভ অবস্থান আপডেট হয়েছে!' : '✅ Family train check-in posted!',
+        lang === 'bn' ? 'ফ্যামিলির জন্য আপনার লাইভ অবস্থান আপডেট হয়েছে!' : 'Family train check-in posted!',
       );
     } catch {
       setCheckinStatus('Failed to post check-in.');
@@ -90,12 +91,12 @@ export function StationBoardPage({ lang, user, offlineMode, initialTrainNumber =
         <div className="card-header">
           <div>
             <h1 className="section-title">
-              🚃 {lang === 'bn' ? 'আপনার বগি কোথায় থামবে (Coach Position Guide)' : 'Platform Coach Position Guide'}
+              {lang === 'bn' ? 'আপনার বগি কোথায় থামবে' : 'Platform Coach Position Guide'}
             </h1>
             <p className="muted" style={{ margin: '2px 0 0' }}>
               {lang === 'bn'
-                ? 'ট্রেন থামার আগেই প্ল্যাটফর্মের ঠিক জায়গায় দাঁড়ান — ১০০% অফলাইনে কাজ করে (স্ট্যান্ডিং টিকিটের কোচ নম্বরের জন্যও কার্যকর)।'
-                : 'Stand at the right platform zone before the train arrives — 100% offline rake layout.'}
+                ? 'ট্রেন থামার আগেই প্ল্যাটফর্মের ঠিক জায়গায় দাঁড়ান। অফলাইনেও কাজ করে, স্ট্যান্ডিং টিকিটের কোচ নম্বরেও চলে।'
+                : 'Stand at the right platform zone before the train arrives. Works offline.'}
             </p>
           </div>
           <span className="badge badge-brand">{selectedTrain.rakeType}</span>
@@ -149,7 +150,7 @@ export function StationBoardPage({ lang, user, offlineMode, initialTrainNumber =
                 className={`coach-box ${isSelected ? 'active' : ''} ${c.classCode === 'ENGINE' ? 'engine' : ''}`}
                 onClick={() => setSelectedCoachCode(c.code)}
               >
-                <div className="coach-code">{c.classCode === 'ENGINE' ? '🚂 LOCO' : c.code}</div>
+                <div className="coach-code">{c.classCode === 'ENGINE' ? 'LOCO' : c.code}</div>
                 <div className="coach-class">{c.classCode}</div>
                 <div className="coach-class">#{idx}</div>
               </button>
@@ -159,7 +160,7 @@ export function StationBoardPage({ lang, user, offlineMode, initialTrainNumber =
 
         {coachLocation && (
           <div className="notice-banner notice-info" style={{ marginTop: '8px' }}>
-            <span>📍</span>
+            <Icon name="pin" />
             <div>
               <strong>
                 {coachLocation.coach.code} ({coachLocation.coach.labelBn}) —{' '}
@@ -180,7 +181,7 @@ export function StationBoardPage({ lang, user, offlineMode, initialTrainNumber =
         <div className="card-header">
           <div>
             <h2 className="section-title">
-              🚉 {lang === 'bn' ? 'স্টেশন বোর্ড (আগের ও পরের ট্রেন)' : 'Station Board (±1h / ±2h)'}
+              {lang === 'bn' ? 'স্টেশন বোর্ড' : 'Station Board (±1h / ±2h)'}
             </h2>
             <p className="muted" style={{ margin: '2px 0 0' }}>
               {lang === 'bn' ? `বর্তমান ঢাকা সময়: ${nowDhaka.hhmm}` : `Current Dhaka Time: ${nowDhaka.hhmm}`}
@@ -272,7 +273,7 @@ export function StationBoardPage({ lang, user, offlineMode, initialTrainNumber =
         <div className="card-header">
           <div>
             <h2 className="section-title">
-              📡 {lang === 'bn' ? 'ফ্যামিলি লাইভ ট্র্যাক ("আমি ট্রেনে আছি")' : 'Private Family Live Train Relay'}
+              {lang === 'bn' ? 'ফ্যামিলি লাইভ ট্র্যাক ("আমি ট্রেনে আছি")' : 'Private Family Live Train Relay'}
             </h2>
             <p className="muted" style={{ margin: '2px 0 0' }}>
               {lang === 'bn'
@@ -282,7 +283,7 @@ export function StationBoardPage({ lang, user, offlineMode, initialTrainNumber =
           </div>
           <div className="row-actions">
             <a href={buildOfficial16318SmsUri(selectedTrain.number)} className="btn btn-sm">
-              📱 16318 SMS ({selectedTrain.number})
+              <Icon name="message" size={16} /> 16318 SMS ({selectedTrain.number})
             </a>
             <a
               href={BD_TRAIN_TRACKING_PLAY_URL}
@@ -290,7 +291,7 @@ export function StationBoardPage({ lang, user, offlineMode, initialTrainNumber =
               rel="noopener noreferrer"
               className="btn btn-primary btn-sm"
             >
-              📍 BD Train Tracking
+              <Icon name="pin" size={16} /> BD Train Tracking
             </a>
           </div>
         </div>
@@ -336,14 +337,14 @@ export function StationBoardPage({ lang, user, offlineMode, initialTrainNumber =
 
           <div>
             <button type="submit" className="btn btn-primary">
-              🚆 {lang === 'bn' ? 'ফ্যামিলিকে অবস্থান জানান' : 'Share Live Family Update'}
+              <Icon name="train" size={16} /> {lang === 'bn' ? 'ফ্যামিলিকে অবস্থান জানান' : 'Share Live Family Update'}
             </button>
           </div>
         </form>
 
         {checkinStatus && (
           <div className="notice-banner notice-info" style={{ marginBottom: '10px' }}>
-            <span>ℹ️</span>
+            <Icon name="info" />
             <span>{checkinStatus}</span>
           </div>
         )}

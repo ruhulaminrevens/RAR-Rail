@@ -186,8 +186,8 @@ export function answerRailQuery(rawQuery: string, now: Date = new Date()): RailA
     if (pos) {
       return {
         intent: 'COACH_POSITION',
-        answerBn: `🚃 ${train.nameBn} (${train.number})-এর ${pos.coach.code} (${pos.coach.labelBn}) বগি ইঞ্জিন থেকে #${pos.positionFromEngine} নম্বরে (${pos.platformZoneBn}, মোট ${pos.totalCoaches} ইউনিট)। প্ল্যাটফর্মে ইঞ্জিনের দিক দেখে দাঁড়াবেন।`,
-        answerEn: `🚃 On ${train.nameEn} (${train.number}), coach ${pos.coach.code} is #${pos.positionFromEngine} behind Engine (${pos.platformZoneEn}, ${pos.totalCoaches} units total). Verify locomotive direction on platform.`,
+        answerBn: `${train.nameBn} (${train.number})-এর ${pos.coach.code} (${pos.coach.labelBn}) বগি ইঞ্জিন থেকে #${pos.positionFromEngine} নম্বরে (${pos.platformZoneBn}, মোট ${pos.totalCoaches} ইউনিট)। প্ল্যাটফর্মে ইঞ্জিনের দিক দেখে দাঁড়াবেন।`,
+        answerEn: `On ${train.nameEn} (${train.number}), coach ${pos.coach.code} is #${pos.positionFromEngine} behind Engine (${pos.platformZoneEn}, ${pos.totalCoaches} units total). Verify locomotive direction on platform.`,
         smsUri: buildOfficial16318SmsUri(train.number),
         suggestedAction: { tab: 'board', trainNumber: train.number },
         asOf,
@@ -211,8 +211,8 @@ export function answerRailQuery(rawQuery: string, now: Date = new Date()): RailA
 
     return {
       intent: 'DROP_WINDOW',
-      answerBn: `🎯 ${dateIso} তারিখের যাত্রার (${matchedTrain ? `${matchedTrain.nameBn} ${matchedTrain.number}` : `${fromSt.nameBn} → ${toSt.nameBn}`}) টিকিট খুলবে: ${win.opensAtDhakaLabel} (${win.ruleLabelBn})। অবস্থা: ${win.isOpenNow ? 'এখন খোলা আছে!' : 'অপেক্ষমাণ'}।`,
-      answerEn: `🎯 Tickets for ${dateIso} (${matchedTrain ? `${matchedTrain.nameEn} ${matchedTrain.number}` : `${fromSt.nameEn} → ${toSt.nameEn}`}) open at ${win.opensAtDhakaLabel} (${win.ruleLabelEn}). Status: ${win.isOpenNow ? 'OPEN NOW' : 'Upcoming'}.`,
+      answerBn: `${dateIso} তারিখের যাত্রার (${matchedTrain ? `${matchedTrain.nameBn} ${matchedTrain.number}` : `${fromSt.nameBn} → ${toSt.nameBn}`}) টিকিট খুলবে: ${win.opensAtDhakaLabel} (${win.ruleLabelBn})। অবস্থা: ${win.isOpenNow ? 'এখন খোলা আছে!' : 'অপেক্ষমাণ'}।`,
+      answerEn: `Tickets for ${dateIso} (${matchedTrain ? `${matchedTrain.nameEn} ${matchedTrain.number}` : `${fromSt.nameEn} → ${toSt.nameEn}`}) open at ${win.opensAtDhakaLabel} (${win.ruleLabelEn}). Status: ${win.isOpenNow ? 'OPEN NOW' : 'Upcoming'}.`,
       portalUrl,
       smsUri: matchedTrain ? buildOfficial16318SmsUri(matchedTrain.number) : undefined,
       suggestedAction: { tab: 'home', trainNumber: matchedTrain?.number, fromStationId: fromSt.id, toStationId: toSt.id },
@@ -241,8 +241,8 @@ export function answerRailQuery(rawQuery: string, now: Date = new Date()): RailA
 
     return {
       intent: 'STATION_BOARD',
-      answerBn: `🚉 ${st.nameBn} স্টেশন বোর্ড (±৩ ঘণ্টা): ${summaryBn}।`,
-      answerEn: `🚉 ${st.nameEn} Station Board (±3h): ${summaryEn}.`,
+      answerBn: `${st.nameBn} স্টেশন বোর্ড (±৩ ঘণ্টা): ${summaryBn}।`,
+      answerEn: `${st.nameEn} Station Board (±3h): ${summaryEn}.`,
       suggestedAction: { tab: 'board' },
       asOf,
       datasetRevision: DATASET_REVISION,
@@ -278,8 +278,8 @@ export function answerRailQuery(rawQuery: string, now: Date = new Date()): RailA
 
       return {
         intent: 'ROUTE_SEARCH',
-        answerBn: `🚆 ${fromSt.nameBn} → ${toSt.nameBn} রুটে ${trains.length}টি আন্তঃনগর ট্রেন আছে: ${topListBn}। সরাসরি সিট না পেলে প্রধান স্প্লিট হাব (${hubs}) যাচাই করুন। (একসঙ্গে বসা পোর্টালে যাচাই করতে হবে।)`,
-        answerEn: `🚆 Found ${trains.length} intercity trains for ${fromSt.nameEn} → ${toSt.nameEn}: ${topListEn}. Check priority split hubs (${hubs}) if direct seats are full. Verify coach/seat availability on the official portal.`,
+        answerBn: `${fromSt.nameBn} → ${toSt.nameBn} রুটে ${trains.length}টি আন্তঃনগর ট্রেন আছে: ${topListBn}। সরাসরি সিট না পেলে প্রধান স্প্লিট হাব (${hubs}) যাচাই করুন। (একসঙ্গে বসা পোর্টালে যাচাই করতে হবে।)`,
+        answerEn: `Found ${trains.length} intercity trains for ${fromSt.nameEn} → ${toSt.nameEn}: ${topListEn}. Check priority split hubs (${hubs}) if direct seats are full. Verify coach/seat availability on the official portal.`,
         portalUrl,
         smsUri: buildOfficial16318SmsUri(trains[0].number),
         suggestedAction: { tab: 'split', trainNumber: trains[0].number, fromStationId: fromSt.id, toStationId: toSt.id },
@@ -292,8 +292,8 @@ export function answerRailQuery(rawQuery: string, now: Date = new Date()): RailA
 
     return {
       intent: 'ROUTE_SEARCH',
-      answerBn: `ℹ️ ${fromSt.nameBn} → ${toSt.nameBn} রুটে সরাসরি আন্তঃনগর ট্রেন পাওয়া যায়নি। কাছাকাছি বড় জংশন দিয়ে খুঁজে দেখুন বা অফিশিয়াল পোর্টালে যাচাই করুন।`,
-      answerEn: `ℹ️ No direct intercity train found in offline schedule for ${fromSt.nameEn} → ${toSt.nameEn}. Try a nearby major junction or verify on the official portal.`,
+      answerBn: `${fromSt.nameBn} → ${toSt.nameBn} রুটে সরাসরি আন্তঃনগর ট্রেন পাওয়া যায়নি। কাছাকাছি বড় জংশন দিয়ে খুঁজে দেখুন বা অফিশিয়াল পোর্টালে যাচাই করুন।`,
+      answerEn: `No direct intercity train found in offline schedule for ${fromSt.nameEn} → ${toSt.nameEn}. Try a nearby major junction or verify on the official portal.`,
       portalUrl,
       asOf,
       datasetRevision: DATASET_REVISION,
@@ -305,9 +305,9 @@ export function answerRailQuery(rawQuery: string, now: Date = new Date()): RailA
   return {
     intent: 'UNKNOWN',
     answerBn:
-      '💡 উদাহরণ হিসেবে জিজ্ঞাসা করুন: "ঢাকা থেকে সান্তাহার ট্রেন", "৭০৫ এর CHA বগি কোথায়?", "৭৫৩ টিকিট কখন খুলবে?", অথবা "ঢাকা স্টেশন বোর্ড"।',
+      'উদাহরণ হিসেবে জিজ্ঞাসা করুন: "ঢাকা থেকে সান্তাহার ট্রেন", "৭০৫ এর CHA বগি কোথায়?", "৭৫৩ টিকিট কখন খুলবে?", অথবা "ঢাকা স্টেশন বোর্ড"।',
     answerEn:
-      '💡 Try asking: "Dhaka to Santahar trains", "Where is coach CHA on 705?", "When do tickets open for 753?", or "Dhaka station board".',
+      'Try asking: "Dhaka to Santahar trains", "Where is coach CHA on 705?", "When do tickets open for 753?", or "Dhaka station board".',
     asOf,
     datasetRevision: DATASET_REVISION,
     sameCoachVerified: false,

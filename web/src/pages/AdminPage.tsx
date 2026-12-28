@@ -1,7 +1,15 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { PaymentRequest, PlanTier, PublicUser, RouteNotice, UserRole, UserStatus } from '../../../shared/types';
+import { Icon } from '../components/Icon';
 import type { Lang } from '../i18n';
 import { api } from '../lib/api';
+
+const USER_STATUS_BN: Record<UserStatus, string> = {
+  pending: 'অপেক্ষায়',
+  approved: 'অনুমোদিত',
+  suspended: 'স্থগিত',
+  rejected: 'বাতিল',
+};
 
 export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: PublicUser }) {
   const [users, setUsers] = useState<PublicUser[]>([]);
@@ -103,7 +111,7 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
         <div className="card-header">
           <div>
             <h1 className="section-title">
-              🛡️ {lang === 'bn' ? 'সুপার অ্যাডমিন প্যানেল — ইউজার অনুমোদন ও পেমেন্ট' : 'Super Admin — Approval & Subscriptions'}
+              {lang === 'bn' ? 'অ্যাডমিন প্যানেল' : 'Admin Panel'}
             </h1>
             <p className="muted" style={{ margin: '2px 0 0' }}>
               {lang === 'bn'
@@ -112,24 +120,24 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
             </p>
           </div>
           <button type="button" className="btn btn-sm" onClick={refreshAll}>
-            🔄 Refresh
+            <Icon name="refresh" size={16} /> Refresh
           </button>
         </div>
 
-        <div className="grid-3" style={{ marginBottom: '16px' }}>
+        <div className="stats">
           <div className="card-subtle">
             <div className="muted">{lang === 'bn' ? 'মোট ইউজার' : 'Total Users'}</div>
-            <div className="mono" style={{ fontSize: '1.35rem', fontWeight: 800 }}>{users.length}</div>
+            <div className="stat-value">{users.length}</div>
           </div>
           <div className="card-subtle">
             <div className="muted">{lang === 'bn' ? 'অনুমোদনের অপেক্ষায় ইউজার' : 'Pending Approvals'}</div>
-            <div className="mono" style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--warning)' }}>
+            <div className="stat-value">
               {pendingUsers.length}
             </div>
           </div>
           <div className="card-subtle">
             <div className="muted">{lang === 'bn' ? 'পেন্ডিং পেমেন্ট (TrxID)' : 'Pending Payments'}</div>
-            <div className="mono" style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--brand)' }}>
+            <div className="stat-value">
               {pendingPayments.length}
             </div>
           </div>
@@ -137,7 +145,7 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
 
         {feedback && (
           <div className="notice-banner notice-info" style={{ marginBottom: '12px' }}>
-            <span>ℹ️</span>
+            <Icon name="info" />
             <span>{feedback}</span>
           </div>
         )}
@@ -175,7 +183,7 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
                                 : 'badge-danger'
                           }`}
                         >
-                          {u.status}
+                          {lang === 'bn' ? USER_STATUS_BN[u.status] : u.status}
                         </span>
                       </td>
                       <td>
@@ -203,7 +211,7 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
                                     })
                                   }
                                 >
-                                  ✅ Approve (Family Free)
+                                  <Icon name="check" size={16} /> Approve (Family Free)
                                 </button>
                                 <button
                                   type="button"
@@ -217,7 +225,7 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
                                     })
                                   }
                                 >
-                                  💎 Approve Pro (30d)
+                                  <Icon name="check" size={16} /> Approve Pro (30d)
                                 </button>
                               </>
                             )}
@@ -227,7 +235,7 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
                                 className="btn btn-danger btn-sm"
                                 onClick={() => updateUser(u.id, { status: 'suspended' })}
                               >
-                                ⛔ Suspend
+                                <Icon name="ban" size={16} /> Suspend
                               </button>
                             )}
                           </div>
@@ -247,7 +255,7 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
         <div className="card-header">
           <div>
             <h2 className="section-title">
-              💳 {lang === 'bn' ? 'পেমেন্ট ভেরিফিকেশন কিউ (bKash / Nagad / Rocket)' : 'Subscription Payment Verification Queue'}
+              {lang === 'bn' ? 'পেমেন্ট ভেরিফিকেশন কিউ (bKash / Nagad / Rocket)' : 'Subscription Payment Verification Queue'}
             </h2>
             <p className="muted" style={{ margin: '2px 0 0' }}>
               {lang === 'bn'
@@ -297,14 +305,14 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
                             className="btn btn-primary btn-sm"
                             onClick={() => handleReviewPayment(p.id, 'approve')}
                           >
-                            ✅ Approve Pro
+                            <Icon name="check" size={16} /> Approve Pro
                           </button>
                           <button
                             type="button"
                             className="btn btn-danger btn-sm"
                             onClick={() => handleReviewPayment(p.id, 'reject')}
                           >
-                            ✕ Reject
+                            <Icon name="x" size={16} /> Reject
                           </button>
                         </div>
                       ) : (
@@ -324,7 +332,7 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
       {/* BR Route Notices Manager */}
       <section className="card">
         <h2 className="section-title" style={{ marginBottom: '12px' }}>
-          📢 {lang === 'bn' ? 'রেলওয়ে নোটিশ ব্যানার প্রকাশ করুন' : 'Publish Bangladesh Railway Notice Banner'}
+          {lang === 'bn' ? 'রেলওয়ে নোটিশ ব্যানার প্রকাশ করুন' : 'Publish Bangladesh Railway Notice Banner'}
         </h2>
         <form onSubmit={handleAddNotice} className="grid-2" style={{ marginBottom: '16px' }}>
           <div className="field">

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { PublicUser, RouteNotice, SeatClassCode } from '../../shared/types';
 import { AuthGate } from './components/AuthGate';
+import { Icon, type IconName } from './components/Icon';
 import { NoticeBanner } from './components/NoticeBanner';
 import { COPY, type Lang } from './i18n';
 import { api } from './lib/api';
@@ -97,6 +98,11 @@ export function App() {
     bootstrap();
   }, []);
 
+  // A new page starts at its top, not at the previous page's scroll position
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [route]);
+
   function handleChangeLang(next: Lang) {
     setLang(next);
     saveLang(next);
@@ -119,7 +125,7 @@ export function App() {
   if (!authChecked) {
     return (
       <div className="auth-wrap">
-        <div className="muted">🚆 RAR Rail লোড হচ্ছে...</div>
+        <div className="muted">RAR Rail লোড হচ্ছে...</div>
       </div>
     );
   }
@@ -142,14 +148,14 @@ export function App() {
     );
   }
 
-  const navItems: Array<{ key: RouteKey; icon: string; label: string; mobile?: boolean }> = [
-    { key: 'home', icon: '🎯', label: t.navHome, mobile: true },
-    { key: 'split', icon: '🧭', label: t.navSplit, mobile: true },
-    { key: 'board', icon: '🚉', label: t.navBoard, mobile: true },
-    { key: 'group', icon: '👨‍👩‍👧‍👦', label: t.navGroup, mobile: true },
-    { key: 'vault', icon: '🎫', label: t.navVault, mobile: true },
-    ...(user?.role === 'admin' ? [{ key: 'admin' as const, icon: '🛡️', label: t.navAdmin }] : []),
-    { key: 'settings', icon: '⚙️', label: t.navSettings },
+  const navItems: Array<{ key: RouteKey; icon: IconName; label: string; mobile?: boolean }> = [
+    { key: 'home', icon: 'timer', label: t.navHome, mobile: true },
+    { key: 'split', icon: 'split', label: t.navSplit, mobile: true },
+    { key: 'board', icon: 'board', label: t.navBoard, mobile: true },
+    { key: 'group', icon: 'users', label: t.navGroup, mobile: true },
+    { key: 'vault', icon: 'ticket', label: t.navVault, mobile: true },
+    ...(user?.role === 'admin' ? [{ key: 'admin' as const, icon: 'shield' as const, label: t.navAdmin }] : []),
+    { key: 'settings', icon: 'settings', label: t.navSettings },
   ];
 
   return (
@@ -157,7 +163,7 @@ export function App() {
       {/* Desktop Sidebar Navigation */}
       <aside className="desktop-sidebar">
         <div className="brand-lockup">
-          <div className="brand-mark">🚆</div>
+          <div className="brand-mark"><Icon name="train" size={20} /></div>
           <div>
             <div className="brand-title">{t.appName}</div>
             <div className="brand-sub">rail.freebangla.com</div>
@@ -173,7 +179,7 @@ export function App() {
               aria-current={route === item.key ? 'page' : undefined}
               onClick={() => setRoute(item.key)}
             >
-              <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+              <Icon name={item.icon} size={20} />
               <span>{item.label}</span>
             </button>
           ))}
@@ -192,8 +198,9 @@ export function App() {
       {/* Main Column */}
       <div className="app-main">
         <header className="topbar">
-          <div className="brand-lockup">
-            <div className="brand-mark">🚆</div>
+          <div className="topbar-page">{navItems.find((item) => item.key === route)?.label}</div>
+          <div className="brand-lockup topbar-brand">
+            <div className="brand-mark"><Icon name="train" size={20} /></div>
             <div>
               <div className="brand-title">{t.appName}</div>
               <div className="brand-sub">{t.appSubtitle}</div>
@@ -201,28 +208,41 @@ export function App() {
           </div>
 
           <div className="topbar-actions">
-            <span className={`badge ${isOnline && !offlineMode ? 'badge-brand' : 'badge-warning'}`}>
-              {!isOnline ? '✈️ Offline' : offlineMode ? t.offlineMode : '🟢 Synced'}
+            <span
+              className={`sync-status ${isOnline && !offlineMode ? 'is-synced' : 'is-offline'}`}
+              title={isOnline && !offlineMode ? t.synced : t.offlineMode}
+            >
+              <span className="sync-label">{isOnline && !offlineMode ? t.synced : t.offlineMode}</span>
             </span>
             <button
               type="button"
-              className="btn btn-sm"
+              className="icon-btn"
+              aria-label={lang === 'bn' ? 'Switch to English' : 'বাংলায় দেখুন'}
               onClick={() => handleChangeLang(lang === 'bn' ? 'en' : 'bn')}
             >
-              {lang === 'bn' ? 'EN' : 'বাংলা'}
+              {lang === 'bn' ? 'EN' : 'বাং'}
             </button>
             {user?.role === 'admin' && (
-              <button type="button" className="btn btn-sm" onClick={() => setRoute('admin')}>
-                🛡️
+              <button
+                type="button"
+                className="icon-btn topbar-nav"
+                aria-label={t.navAdmin}
+                title={t.navAdmin}
+                aria-current={route === 'admin' ? 'page' : undefined}
+                onClick={() => setRoute('admin')}
+              >
+                <Icon name="shield" size={20} />
               </button>
             )}
             <button
               type="button"
-              className="btn btn-sm"
+              className="icon-btn topbar-nav"
               aria-label={t.navSettings}
+              title={t.navSettings}
+              aria-current={route === 'settings' ? 'page' : undefined}
               onClick={() => setRoute('settings')}
             >
-              ⚙️
+              <Icon name="settings" size={20} />
             </button>
           </div>
         </header>
@@ -300,7 +320,7 @@ export function App() {
               aria-current={route === item.key ? 'page' : undefined}
               onClick={() => setRoute(item.key)}
             >
-              <span className="nav-icon" aria-hidden="true">{item.icon}</span>
+              <Icon name={item.icon} size={20} />
               <span>{item.label}</span>
             </button>
           ))}

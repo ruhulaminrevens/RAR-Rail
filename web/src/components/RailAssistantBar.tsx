@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { answerRailQuery, type RailAssistantAnswer } from '../../../shared/nl-query';
+import { Icon } from './Icon';
 import type { Lang } from '../i18n';
 
 interface RailAssistantBarProps {
@@ -45,7 +46,7 @@ export function RailAssistantBar({ lang, onJumpToSplit, onJumpToCoach }: RailAss
       <div className="card-header" style={{ marginBottom: '10px' }}>
         <div>
           <h2 className="section-title">
-            ✨ {lang === 'bn' ? 'RAR Rail অ্যাসিস্ট্যান্ট (তাৎক্ষণিক অফলাইন উত্তর)' : 'RAR Rail Instant Assistant (Zero-Cost Offline)'}
+            {lang === 'bn' ? 'রেল অ্যাসিস্ট্যান্ট' : 'Rail Assistant'}
           </h2>
           <p className="muted" style={{ margin: '2px 0 0' }}>
             {lang === 'bn'
@@ -53,13 +54,12 @@ export function RailAssistantBar({ lang, onJumpToSplit, onJumpToCoach }: RailAss
               : 'Ask in Bangla or English about routes, 7-day drop times, coach positions, or station boards.'}
           </p>
         </div>
-        <span className="badge badge-info">Read-Only · RAR-AI Ready</span>
       </div>
 
-      <form onSubmit={handleSubmit} className="row-actions" style={{ marginBottom: '10px' }}>
+      <form onSubmit={handleSubmit} className="ask-form">
         <input
           className="input"
-          style={{ flex: '1 1 240px' }}
+          aria-label={lang === 'bn' ? 'আপনার প্রশ্ন' : 'Your question'}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={
@@ -73,9 +73,9 @@ export function RailAssistantBar({ lang, onJumpToSplit, onJumpToCoach }: RailAss
         </button>
       </form>
 
-      <div className="row-actions" style={{ gap: '6px' }}>
+      <div className="chip-row">
         {examples.map((ex) => (
-          <button key={ex} type="button" className="btn btn-sm" onClick={() => runQuery(ex)}>
+          <button key={ex} type="button" className="chip" onClick={() => runQuery(ex)}>
             {ex}
           </button>
         ))}
@@ -89,12 +89,12 @@ export function RailAssistantBar({ lang, onJumpToSplit, onJumpToCoach }: RailAss
           <div className="row-actions">
             {result.portalUrl && (
               <a href={result.portalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
-                ⚡ {lang === 'bn' ? 'অফিশিয়াল পোর্টাল' : 'Official Portal'}
+                <Icon name="external" size={16} /> {lang === 'bn' ? 'অফিশিয়াল পোর্টাল' : 'Official Portal'}
               </a>
             )}
             {result.smsUri && (
               <a href={result.smsUri} className="btn btn-sm">
-                📱 16318 SMS
+                <Icon name="message" size={16} /> 16318 SMS
               </a>
             )}
             {result.suggestedAction?.tab === 'split' &&
@@ -112,7 +112,7 @@ export function RailAssistantBar({ lang, onJumpToSplit, onJumpToCoach }: RailAss
                     )
                   }
                 >
-                  🧭 {lang === 'bn' ? 'স্প্লিট ম্যাট্রিক্স খুলুন' : 'Open Split Matrix'}
+                  <Icon name="split" size={16} /> {lang === 'bn' ? 'স্প্লিট ম্যাট্রিক্স খুলুন' : 'Open Split Matrix'}
                 </button>
               )}
             {result.suggestedAction?.tab === 'board' && result.suggestedAction.trainNumber && (
@@ -121,12 +121,9 @@ export function RailAssistantBar({ lang, onJumpToSplit, onJumpToCoach }: RailAss
                 className="btn btn-sm"
                 onClick={() => onJumpToCoach(result.suggestedAction!.trainNumber!)}
               >
-                🚃 {lang === 'bn' ? 'বগি ম্যাপ দেখুন' : 'View Coach Map'}
+                <Icon name="coach" size={16} /> {lang === 'bn' ? 'বগি ম্যাপ দেখুন' : 'View Coach Map'}
               </button>
             )}
-            <span className="muted mono" style={{ marginLeft: 'auto', fontSize: '0.74rem' }}>
-              {result.datasetRevision} · sameCoachVerified: false
-            </span>
           </div>
         </div>
       )}
