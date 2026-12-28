@@ -41,7 +41,8 @@ import { handleTelegramWebhook } from './routes/telegram';
 function applySecurityHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
   headers.set('x-content-type-options', 'nosniff');
-  headers.set('x-frame-options', 'SAMEORIGIN');
+  // Telegram Web opens the Mini App in a frame; x-frame-options cannot allow a single other site.
+  headers.set('content-security-policy', "frame-ancestors 'self' https://web.telegram.org");
   headers.set('referrer-policy', 'strict-origin-when-cross-origin');
   headers.set('permissions-policy', 'geolocation=(self), camera=(), microphone=()');
   return new Response(response.body, {
@@ -105,7 +106,7 @@ export default {
         }
         if (path === '/api/auth/logout' && method === 'POST') {
           return applySecurityHeaders(
-            json({ ok: true }, 200, { 'set-cookie': clearSessionCookie(request.url) }),
+            json({ ok: true }, 200, { 'set-cookie': clearSessionCookie(request) }),
           );
         }
         if (path === '/api/auth/me' && method === 'GET') {

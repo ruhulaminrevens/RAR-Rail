@@ -63,22 +63,34 @@ function parseCookies(header: string | null): Record<string, string> {
   return out;
 }
 
-export function makeSessionCookie(token: string, requestUrl: string): string {
-  const isHttps = requestUrl.startsWith('https://');
+/** Sent by the web client only when it runs inside another site's frame (Telegram Web Mini App). */
+function isEmbedded(request: Request): boolean {
+  return request.url.startsWith('https://') && request.headers.get('x-rar-embedded') === '1';
+}
+
+export function makeSessionCookie(token: string, request: Request): string {
+  const isHttps = request.url.startsWith('https://');
   const attrs = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'Path=/',
     'HttpOnly',
-    'SameSite=Lax',
+    // Lax cookies are never sent from a cross-site frame; Partitioned keeps this one inside that frame only.
+    ...(isEmbedded(request) ? ['SameSite=None', 'Partitioned'] : ['SameSite=Lax']),
     `Max-Age=${60 * 60 * 24 * 14}`,
   ];
   if (isHttps) attrs.push('Secure');
   return attrs.join('; ');
 }
 
-export function clearSessionCookie(requestUrl: string): string {
-  const isHttps = requestUrl.startsWith('https://');
-  const attrs = [`${SESSION_COOKIE_NAME}=`, 'Path=/', 'HttpOnly', 'SameSite=Lax', 'Max-Age=0'];
+export function clearSessionCookie(request: Request): string {
+  const isHttps = request.url.startsWith('https://');
+  const attrs = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/',
+    'HttpOnly',
+    ...(isEmbedded(request) ? ['SameSite=None', 'Partitioned'] : ['SameSite=Lax']),
+    'Max-Age=0',
+  ];
   if (isHttps) attrs.push('Secure');
   return attrs.join('; ');
 }
@@ -173,7 +185,7 @@ export async function handleRegister(request: Request, env: Env): Promise<Respon
   return json(
     { user, message: status === 'approved' ? 'Admin account activated.' : 'Registration received. Awaiting admin approval.' },
     201,
-    { 'set-cookie': makeSessionCookie(token, request.url) },
+    { 'set-cookie': makeSessionCookie(token, request) },
   );
 }
 
@@ -226,7 +238,7 @@ export async function handleLogin(request: Request, env: Env): Promise<Response>
 
   const token = await signSessionToken(row.id, getSessionSecret(env));
   return json({ user: mapDbUser(row) }, 200, {
-    'set-cookie': makeSessionCookie(token, request.url),
+    'set-cookie': makeSessionCookie(token, request),
   });
 }
 
@@ -262,6 +274,6 @@ export async function handleTelegramMiniAppAuth(request: Request, env: Env): Pro
 
   const token = await signSessionToken(row.id, getSessionSecret(env));
   return json({ user: mapDbUser(row) }, 200, {
-    'set-cookie': makeSessionCookie(token, request.url),
+    'set-cookie': makeSessionCookie(token, request),
   });
 }
