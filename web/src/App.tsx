@@ -27,8 +27,9 @@ import { TicketVaultPage } from './pages/TicketVaultPage';
 
 type RouteKey = 'home' | 'split' | 'board' | 'group' | 'vault' | 'admin' | 'settings';
 
-interface TelegramWebAppWindow extends Window {
-  Telegram?: { WebApp?: { initData?: string; ready?: () => void } };
+/** Telegram passes the signed Mini App login data in the URL fragment. */
+function readTelegramInitData(): string | null {
+  return new URLSearchParams(window.location.hash.slice(1)).get('tgWebAppData');
 }
 
 export function App() {
@@ -70,15 +71,14 @@ export function App() {
     async function bootstrap() {
       try {
         // Check Telegram Mini App initData first if running inside Telegram
-        const tg = (window as TelegramWebAppWindow).Telegram?.WebApp;
-        tg?.ready?.();
+        const initData = readTelegramInitData();
         const me = await api.getMe();
         rememberApproval(me.user);
         if (me.user) {
           setUser(me.user);
-        } else if (tg?.initData) {
+        } else if (initData) {
           try {
-            const tgRes = await api.loginTelegramMiniApp(tg.initData);
+            const tgRes = await api.loginTelegramMiniApp(initData);
             rememberApproval(tgRes.user);
             setUser(tgRes.user);
           } catch {

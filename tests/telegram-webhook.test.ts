@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { makeSessionCookie } from '../worker/src/auth';
 import type { Env } from '../worker/src/env';
 import { handleTelegramWebhook } from '../worker/src/routes/telegram';
 
@@ -31,5 +32,15 @@ describe('Telegram webhook member gate', () => {
   it('refuses an approved member whose plan has expired', async () => {
     const member = { id: 'u1', status: 'approved', role: 'user', plan_tier: 'pro', plan_expires_at: '2020-01-01T00:00:00Z' };
     expect(await sendCommand('/board dhaka', member)).toContain('শুধু অনুমোদিত সদস্যদের জন্য');
+  });
+});
+
+describe('Session cookie inside Telegram Web', () => {
+  const cookieFor = (headers: Record<string, string>) =>
+    makeSessionCookie('t', new Request('https://rail.freebangla.com/api/auth/login', { headers }));
+
+  it('stays Lax normally and is partitioned only for the embedded client', () => {
+    expect(cookieFor({})).toContain('SameSite=Lax');
+    expect(cookieFor({ 'x-rar-embedded': '1' })).toContain('SameSite=None; Partitioned');
   });
 });

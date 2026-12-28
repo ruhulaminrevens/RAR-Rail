@@ -125,9 +125,12 @@ export async function verifySessionToken(token: string, secret: string): Promise
  * secret_key = HMAC_SHA256("WebAppData", bot_token)
  * hash = HMAC_SHA256(secret_key, data_check_string)
  */
+const INIT_DATA_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
 export async function verifyTelegramInitData(
   initData: string,
   botToken: string,
+  nowMs: number = Date.now(),
 ): Promise<{ telegramUserId: string; firstName: string; username?: string } | null> {
   const params = new URLSearchParams(initData);
   const receivedHash = params.get('hash');
@@ -160,6 +163,10 @@ export async function verifyTelegramInitData(
   const computedSig = new Uint8Array(await crypto.subtle.sign('HMAC', hmacKey, encoder.encode(dataCheckString)));
   const expectedBytes = fromHex(receivedHash);
   if (!timingSafeEqual(computedSig, expectedBytes)) return null;
+
+  // A signature never expires by itself, so a leaked initData would log in forever without this.
+  const authDateMs = Number(params.get('auth_date')) * 1000;
+  if (!(nowMs - authDateMs < INIT_DATA_MAX_AGE_MS)) return null;
 
   const userJson = params.get('user');
   if (!userJson) return null;

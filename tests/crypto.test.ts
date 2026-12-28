@@ -35,6 +35,7 @@ describe('Worker Web Crypto Auth & Telegram Mini App HMAC', () => {
     const botToken = '123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11';
     const userObj = JSON.stringify({ id: 987654321, first_name: 'Ruhul', username: 'ruhul' });
     const authDate = '1798390000';
+    const nowMs = Number(authDate) * 1000 + 60_000;
     const dataCheckString = `auth_date=${authDate}\nuser=${userObj}`;
 
     const enc = new TextEncoder();
@@ -45,11 +46,13 @@ describe('Worker Web Crypto Auth & Telegram Mini App HMAC', () => {
     const hexHash = Array.from(sig, (b) => b.toString(16).padStart(2, '0')).join('');
 
     const initData = new URLSearchParams({ auth_date: authDate, user: userObj, hash: hexHash }).toString();
-    const verified = await verifyTelegramInitData(initData, botToken);
+    const verified = await verifyTelegramInitData(initData, botToken, nowMs);
     expect(verified?.telegramUserId).toBe('987654321');
     expect(verified?.firstName).toBe('Ruhul');
 
     // Wrong bot token must reject
-    expect(await verifyTelegramInitData(initData, 'wrong-token')).toBeNull();
+    expect(await verifyTelegramInitData(initData, 'wrong-token', nowMs)).toBeNull();
+    // Login data older than a day must reject
+    expect(await verifyTelegramInitData(initData, botToken, nowMs + 24 * 60 * 60 * 1000)).toBeNull();
   });
 });

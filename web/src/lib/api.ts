@@ -20,11 +20,14 @@ export class ApiError extends Error {
   }
 }
 
+const EMBEDDED_HEADER: Record<string, string> = window.self !== window.top ? { 'x-rar-embedded': '1' } : {};
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     credentials: 'include',
     headers: {
       'content-type': 'application/json',
+      ...EMBEDDED_HEADER,
       ...(init?.headers ?? {}),
     },
     ...init,
