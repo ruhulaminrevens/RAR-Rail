@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { TRAIN_BY_NUMBER } from '../shared/br-data';
 import {
   buildDefaultGroupSlots,
+  calculateTicketNeed,
+  isValidTrainRoute,
   planSplitJourney,
   resolveOriginDateForBoarding,
 } from '../shared/planner';
@@ -123,5 +125,24 @@ describe('Smart Split-Journey Matrix Engine', () => {
     expect(slots8.map((s) => s.seatCount)).toEqual([4, 4]);
     const slots10 = buildDefaultGroupSlots(10, 'CHA');
     expect(slots10.map((s) => s.seatCount)).toEqual([4, 4, 2]);
+  });
+});
+
+describe('Ticket need per registered ID', () => {
+  it('counts a ticket per passenger on every leg', () => {
+    expect(calculateTicketNeed(1, 4)).toEqual({ totalTickets: 4, idsNeeded: 1, exceedsSingleId: false });
+    expect(calculateTicketNeed(2, 2)).toEqual({ totalTickets: 4, idsNeeded: 1, exceedsSingleId: false });
+    expect(calculateTicketNeed(2, 3)).toEqual({ totalTickets: 6, idsNeeded: 2, exceedsSingleId: true });
+    expect(calculateTicketNeed(2, 4)).toEqual({ totalTickets: 8, idsNeeded: 2, exceedsSingleId: true });
+  });
+});
+
+describe('Train route validation', () => {
+  it('accepts only stations the train serves, in travel order', () => {
+    const train = TRAIN_BY_NUMBER['705'];
+    expect(isValidTrainRoute(train, 'dhaka', 'santahar')).toBe(true);
+    expect(isValidTrainRoute(train, 'santahar', 'dhaka')).toBe(false);
+    expect(isValidTrainRoute(train, 'dhaka', 'dhaka')).toBe(false);
+    expect(isValidTrainRoute(train, 'dhaka', 'coxs_bazar')).toBe(false);
   });
 });

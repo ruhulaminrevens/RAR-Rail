@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { addDaysToIsoDate, buildOfficialPortalUrl, getDhakaTodayIso } from '../../../shared/booking-window';
 import { STATION_BY_ID, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
-import { makePairKey, planSplitJourney, resolveOriginDateForBoarding } from '../../../shared/planner';
+import { calculateTicketNeed, makePairKey, MAX_TICKETS_PER_ID, planSplitJourney, resolveOriginDateForBoarding } from '../../../shared/planner';
 import { makeSampleExtensionSnapshot, parseExtensionSnapshot } from '../../../shared/snapshot';
 import type { ObservationState, SeatClassCode, SeatObservation } from '../../../shared/types';
 import type { Lang } from '../i18n';
@@ -148,6 +148,8 @@ export function SplitMatrixPage({
       }),
     [train, fromStop, toStop, boardingDate, classCode, qty, observations],
   );
+
+  const ticketNeed = calculateTicketNeed(planResult.bestCandidate?.legs.length ?? 0, planResult.requiredSeats);
 
   const originInfo = resolveOriginDateForBoarding(train, fromStop.stationId, boardingDate);
 
@@ -310,7 +312,7 @@ export function SplitMatrixPage({
           </div>
           {snapshotMsg && (
             <div
-              className={`notice-banner ${snapshotMsg.startsWith('⛔') ? 'notice-warn' : 'notice-info'}`}
+              className={`notice-banner ${snapshotMsg.startsWith('⛔') ? 'notice-warning' : 'notice-info'}`}
               style={{ marginTop: '8px' }}
             >
               <span>{snapshotMsg}</span>
@@ -342,6 +344,17 @@ export function SplitMatrixPage({
               </span>
             </div>
 
+            {ticketNeed.exceedsSingleId && (
+              <div className="notice-banner notice-warning" role="status">
+                <span>⚠️</span>
+                <span>
+                  {lang === 'bn'
+                    ? `মোট ${ticketNeed.totalTickets}টি টিকিট লাগবে (${planResult.requiredSeats} জন × ${planResult.bestCandidate.legs.length} Leg)। এক ID দিয়ে এক যাত্রায় সর্বোচ্চ ${MAX_TICKETS_PER_ID}টি টিকিট কাটা যায়, তাই ${ticketNeed.idsNeeded}টি আলাদা Verified ID প্রস্তুত রাখুন।`
+                    : `You need ${ticketNeed.totalTickets} tickets in total (${planResult.requiredSeats} passengers × ${planResult.bestCandidate.legs.length} legs). One ID can buy at most ${MAX_TICKETS_PER_ID} tickets per journey, so keep ${ticketNeed.idsNeeded} separate verified IDs ready.`}
+                </span>
+              </div>
+            )}
+
             <div className="grid-2">
               {planResult.bestCandidate.legs.map((leg, idx) => (
                 <div key={idx} className="card-subtle" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -349,7 +362,11 @@ export function SplitMatrixPage({
                     <strong>
                       Leg {idx + 1}: {leg.fromStation.nameBn} → {leg.toStation.nameBn}
                     </strong>
-                    <span className="badge badge-brand">{leg.availableCount} seats</span>
+                    <span className="badge badge-brand">
+                      {lang === 'bn'
+                        ? `খালি: ${leg.availableCount} সিট · কিনবেন: ${planResult.requiredSeats}টি`
+                        : `${leg.availableCount} available · buy ${planResult.requiredSeats}`}
+                    </span>
                   </div>
                   <div className="muted">
                     {leg.fromStop.departure ?? leg.fromStop.arrival} → {leg.toStop.arrival ?? leg.toStop.departure} ·
