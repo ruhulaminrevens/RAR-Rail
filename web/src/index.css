@@ -1147,14 +1147,6 @@ ol.how .bt {
   line-height: 1.45;
   max-width: 520px;
 }
-.auth {
-  max-width: 440px;
-  width: 100%;
-  margin: 0 auto;
-  padding: 14px 10px;
-  display: grid;
-  gap: 10px;
-}
 .cols {
   display: grid;
   gap: 8px;

@@ -1,6 +1,11 @@
 /** What changed, newest first. The first entry belongs to the version in package.json. */
 export const RELEASES: ReadonlyArray<{ version: string; bn: string[]; en: string[] }> = [
   {
+    version: '1.4.0',
+    bn: ['নতুন login page: চলন্ত ট্রেনের দৃশ্য, দিনে দিন আর dark theme-এ রাত', 'App খোলার সময় ট্রেনের animated loading screen', 'Password দেখার button'],
+    en: ['A new sign-in page with a moving train, by day or, in the dark theme, by night', 'An animated train while the app opens', 'A button to show the password'],
+  },
+  {
     version: '1.3.0',
     bn: [
       'Railway-র নোটিশ নিজে নিজে আসে',

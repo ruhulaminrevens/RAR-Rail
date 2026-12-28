@@ -3,6 +3,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { version } from './package.json';
+import { SCENE_HTML } from './web/src/lib/scene';
 
 /** The time of the commit, not of the build, so building the same code again is not a new version. */
 function releasedAt(): string {
@@ -21,6 +22,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    { name: 'railway-scene', transformIndexHtml: { order: 'pre', handler: (html) => html.replace('<!--railway-scene-->', SCENE_HTML) } },
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/*'],
@@ -45,7 +47,7 @@ export default defineConfig({
         // Cache only static UI shell and reviewed offline timetables. Never cache private /api responses.
         cacheId: 'rar-rail',
         importScripts: ['/sw-extra.js'],
-        globPatterns: ['**/*.{js,css,html}', 'assets/anek-bangla-{bengali,latin}-wght-*.woff2'],
+        globPatterns: ['**/*.{js,css,html}', 'assets/anek-bangla-{bengali,latin}-wght-*.woff2', 'assets/*.svg'],
         globIgnores: ['sw-extra.js', 'assets/Train3d-*'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],

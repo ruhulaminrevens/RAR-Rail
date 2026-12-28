@@ -22,6 +22,7 @@ import { addSeatCounts, canUseOfflinePlanner, clearPrivateClientCache, loadLang,
 import { refreshTimetable } from './lib/timetable';
 import { applyColorScheme, getStoredColorScheme, syncColorSchemeAcrossTabs, type ColorSchemePref } from './lib/theme';
 import { PAGE_KEYS, UiContext, type Jump, type PageKey, type Trip, type Ui } from './lib/ui';
+import { endSplash } from './lib/splash';
 import { AdminPage } from './pages/AdminPage';
 import { GroupBookingPage } from './pages/GroupBookingPage';
 import { HomePage } from './pages/HomePage';
@@ -184,6 +185,10 @@ export function App() {
     };
   }, [offlineMode]);
 
+  useEffect(() => {
+    if (authChecked) endSplash();
+  }, [authChecked]);
+
   const approvedId = user?.status === 'approved' ? user.id : null;
   useEffect(() => {
     if (approvedId) refreshPush().catch(() => {});
@@ -329,21 +334,8 @@ export function App() {
     setPage('home');
   }
 
-  if (!authChecked) {
-    return (
-      <div className="rr">
-        <div className="auth">
-          <div className="brand">
-            <span className="mark">
-              <Icon name="train" />
-            </span>
-            RAR Rail
-          </div>
-          <p className="mu">{T('লোড হচ্ছে', 'Loading')}</p>
-        </div>
-      </div>
-    );
-  }
+  // The loading screen of index.html covers the page until then
+  if (!authChecked) return null;
 
   // Everything below is for approved members, or a device last used by one when it is offline
   if (!offlineMode && user?.status !== 'approved') {
