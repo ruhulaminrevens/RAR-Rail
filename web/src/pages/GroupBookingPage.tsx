@@ -1,8 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { buildOfficialPortalUrl } from '../../../shared/booking-window';
 import { SEAT_CLASS_LABELS, STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shared/br-data';
+import { seatsGot } from '../../../shared/family-launch';
 import { ANY_COACH, buildDefaultGroupSlots, isValidTrainRoute, MAX_GROUP_SEATS, splitGroupSeats } from '../../../shared/planner';
 import type { GroupBookingPlan, GroupBookingSlot, SeatClassCode, TrainDefinition } from '../../../shared/types';
+import { FamilyLaunch } from '../components/FamilyLaunch';
 import { Inp, Sel } from '../components/fields';
 import { Icon } from '../components/Icon';
 import { Pick } from '../components/Pick';
@@ -298,7 +300,7 @@ function PlanCard({
   const to = STATION_BY_ID[plan.toStationId];
   const portalUrl = from && to ? buildOfficialPortalUrl(from, to, plan.journeyDate, plan.classCode) : '#';
   const booked = plan.slots.filter((s) => s.status === 'booked');
-  const bookedSeats = booked.reduce((sum, s) => sum + s.seatCount, 0);
+  const bookedSeats = booked.reduce((sum, s) => sum + seatsGot(s), 0);
   const slotName = (slot: GroupBookingSlot) => T(`ফ্যামিলি ID ${slot.slotIndex}`, `Family ID ${slot.slotIndex}`);
   const slotSeats = (slot: GroupBookingSlot) => T(`${slot.seatCount} সিট`, `${slot.seatCount} seats`);
   const place = (slot: GroupBookingSlot) => `${coachName(slot.bookedCoach ?? slot.targetCoach, T)}${slot.bookedSeats ? ` · ${slot.bookedSeats}` : ''}`;
@@ -355,6 +357,7 @@ function PlanCard({
           </div>
         </div>
       )}
+      {open && <FamilyLaunch plan={plan} />}
       {open && (
         <div className="slots">
           {plan.slots.map((slot) => (
@@ -365,7 +368,7 @@ function PlanCard({
               detail={slot.status === 'booked' ? `${slotSeats(slot)} · ${place(slot)}` : slotSeats(slot)}
               train={TRAIN_BY_NUMBER[plan.trainNumber]}
               onTargetCoach={(coach) => onTargetCoach(slot, coach)}
-              status={status[slot.status]}
+              status={seatsGot(slot) > 0 && seatsGot(slot) < slot.seatCount ? ['tag a', T(`বাকি ${slot.seatCount - seatsGot(slot)} সিট`, `${slot.seatCount - seatsGot(slot)} seats left`)] : status[slot.status]}
               portalUrl={portalUrl}
               onMark={(next, coach, seats) => onMark(slot, next, coach, seats)}
               onSeatAssistant={() =>
@@ -375,8 +378,8 @@ function PlanCard({
                   to: plan.toStationId,
                   date: plan.journeyDate,
                   cls: plan.classCode,
-                  seats: slot.seatCount,
-                  coach: slot.targetCoach === ANY_COACH ? undefined : slot.targetCoach,
+                  seats: slot.seatCount - seatsGot(slot) || slot.seatCount,
+                  coach: [slot.bookedCoach, slot.targetCoach].find((c) => c && c !== ANY_COACH) ?? undefined,
                 })
               }
             />
@@ -413,6 +416,8 @@ function SlotCard({
   const [coach, setCoach] = useState('');
   const [seats, setSeats] = useState('');
   const booked = slot.status === 'booked';
+  const got = seatsGot(slot);
+  const partly = got > 0 && got < slot.seatCount;
 
   function save(e: FormEvent) {
     e.preventDefault();
@@ -432,7 +437,7 @@ function SlotCard({
             {detail}
             <span className="gs" aria-hidden="true">
               {Array.from({ length: slot.seatCount }, (_, i) => (
-                <i key={i} className={booked ? 'd' : ''} />
+                <i key={i} className={i < got ? 'd' : ''} />
               ))}
             </span>
           </div>
@@ -445,7 +450,7 @@ function SlotCard({
               label={T(`${name} কোন বগিতে`, `Coach for ${name}`)}
               placeholder={T('যেকোনো বগি', 'Any coach')}
               value={slot.targetCoach}
-              options={[{ value: ANY_COACH, label: T('যেকোনো বগি', 'Any coach') }, ...coachOptions(train)]}
+              options={[{ value: ANY_COACH, label: T('যেকোনো বগি', 'Any coach') }, ...coachOptions(train).map((o) => ({ ...o, label: o.value, note: o.label.split(' · ')[1] }))]}
               onChange={onTargetCoach}
             />
           </div>
@@ -468,7 +473,15 @@ function SlotCard({
         </form>
       ) : (
         <div className="slot-b">
-          {booked ? (
+          {partly ? (
+            <button type="button" className="b1" onClick={() => {
+                setCoach(slot.bookedCoach === ANY_COACH ? '' : (slot.bookedCoach ?? ''));
+                setSeats(slot.bookedSeats ?? '');
+                setEditing(true);
+              }}>
+              <Icon name="plus" /> {T('সিট যোগ', 'Add')}
+            </button>
+          ) : booked ? (
             <button type="button" className="b2" onClick={() => onMark('ready')}>
               <Icon name="refresh" /> {T('খুলুন', 'Reopen')}
             </button>
