@@ -6,6 +6,7 @@ import {
   matchPosition,
   measuredStops,
   plannedKmAt,
+  plannedMoment,
   plannedPosition,
   plannedStops,
   positionAt,
@@ -13,7 +14,7 @@ import {
   runMinutesToMs,
   type TrackPoint,
 } from '../shared/live-train';
-import { distanceKm, GEO_BY_STATION, trainPath } from '../shared/rail-map';
+import { distanceKm, GEO_BY_STATION, headingAtKm, pathBetween, trainPath } from '../shared/rail-map';
 
 const train = TRAIN_BY_NUMBER['705'];
 const plan = plannedStops(train);
@@ -21,6 +22,36 @@ const RUN = '2026-12-28';
 const stop = (id: string) => plan.find((s) => s.stationId === id)!;
 
 describe('Train positions', () => {
+  it('says what the timetable has a train doing: standing, then on its way to the next stop', () => {
+    const i = plan.findIndex((s) => s.arrives !== null && s.departs !== null && s.departs - s.arrives >= 2);
+    const [here, next] = [plan[i], plan[i + 1]];
+    const standing = plannedMoment(train, runMinutesToMs(RUN, here.arrives! + 1))!;
+    expect(standing).toMatchObject({ standing: here, next, speed: 0, leavesAtMs: runMinutesToMs(RUN, here.departs!) });
+    const moving = plannedMoment(train, runMinutesToMs(RUN, here.departs! + 1))!;
+    expect(moving).toMatchObject({ standing: null, before: here, next, nextAtMs: runMinutesToMs(RUN, next.arrives!) });
+    expect(moving.speed).toBeCloseTo(((next.km - here.km) / (next.arrives! - here.departs!)) * 60);
+  });
+
+  it('has a next stop for every train on its way at any time of a day', () => {
+    for (let minute = 0; minute < 1440; minute += 20)
+      for (const t of TRAINS) {
+        const at = runMinutesToMs(RUN, minute);
+        const moment = plannedMoment(t, at);
+        if (moment) expect(moment.nextAtMs, t.number).toBeGreaterThan(at);
+        expect(moment === null, t.number).toBe(plannedPosition(t, at) === null);
+      }
+  });
+
+  it('cuts a part out of the way and knows its direction', () => {
+    const path = trainPath(train);
+    const part = pathBetween(path, 20, 60);
+    expect(distanceKm(part[0], positionAt(train, 20)!)).toBeLessThan(0.01);
+    expect(distanceKm(part.at(-1)!, positionAt(train, 60)!)).toBeLessThan(0.01);
+    // Dhaka to Joydebpur goes north, up to the very end of the way there is a direction
+    expect(Math.cos(headingAtKm(path, 20))).toBeGreaterThan(0.5);
+    expect(Number.isFinite(headingAtKm(path, path.at(-1)!.km))).toBe(true);
+  });
+
   it('turns a phone position into the place and delay of the run', () => {
     const santahar = stop('santahar');
     const now = runMinutesToMs(RUN, santahar.departs! + 25);

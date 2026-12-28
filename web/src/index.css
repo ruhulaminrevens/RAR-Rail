@@ -2078,9 +2078,269 @@ ol.how .bt {
   padding-inline: 2px;
 }
 /* Live trains */
+.lvp,
+.lvs {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.lvc {
+  margin-left: 8px;
+}
+.lmh {
+  height: min(44dvh, 460px);
+  display: grid;
+}
+.lmw {
+  position: relative;
+  isolation: isolate;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid var(--ln);
+  background: light-dark(#e3ecf2, #0a1825);
+  min-width: 0;
+}
+.lm {
+  position: absolute !important;
+  inset: 0;
+}
+.lm-b {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  z-index: 5;
+  display: flex;
+  gap: 6px;
+}
+.lm-b .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--sf);
+}
+.lm-b .chip.on {
+  background: var(--br);
+  border-color: var(--br);
+  color: var(--on);
+}
+/* The buttons of the map library in the colours of the app */
+.rr .maplibregl-ctrl-group,
+.rr .maplibregl-ctrl-attrib {
+  background-color: var(--sf);
+  color: var(--tx);
+}
+.rr .maplibregl-ctrl-attrib a {
+  color: var(--tx);
+}
+.rr .maplibregl-ctrl-group button + button {
+  border-top-color: var(--ln);
+}
+.rr .dk .maplibregl-ctrl-icon,
+.rr .dk .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+/* A train on the map: its number, and an arrow around it in the direction of travel */
+.rr .tm-mk {
+  border: 2px solid var(--br);
+  background: var(--sf);
+  color: var(--tx);
+  border-radius: 9px;
+  height: 21px;
+  padding: 0 5px;
+  font: 700 12px/1 'Anek Bangla Variable', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+}
+.tm-mk i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+}
+.tm-mk i:before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: -25px;
+  border: 5px solid transparent;
+  border-top-width: 0;
+  border-bottom: 8px solid var(--br);
+}
+.rr .tm-mk:hover {
+  z-index: 3;
+  background: var(--brs);
+}
+.rr .tm-mk.on {
+  z-index: 4;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 14px;
+  background: var(--br);
+  color: var(--on);
+  box-shadow: 0 0 0 3px var(--sf);
+}
+.tm-mk.on i:before {
+  top: -30px;
+}
+.rr .tm-mk.lv {
+  z-index: 3;
+  background: var(--sig);
+  border-color: var(--sig);
+  color: var(--sigi);
+}
+.tm-mk.lv i:before {
+  border-bottom-color: var(--sig);
+}
+.tm-mk.on:after,
+.tm-mk.lv:after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 9px;
+  border: 2px solid var(--br);
+  pointer-events: none;
+}
+.tm-mk.lv:after {
+  border-color: var(--sig);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tm-mk.on:after,
+  .tm-mk.lv:after {
+    animation: tm-ring 1.8s ease-out infinite;
+  }
+}
+@keyframes tm-ring {
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+/* The time of the map */
+.ts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ts-r {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+/* The present is in the middle */
+.ts-r:before {
+  content: '';
+  position: absolute;
+  left: calc(50% - 1px);
+  top: 50%;
+  height: 16px;
+  margin-top: -8px;
+  border-left: 2px solid var(--ln2);
+}
+.ts-r input {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin: 0;
+}
+.ts b {
+  min-width: 68px;
+  text-align: right;
+}
+.ts .b2 {
+  min-height: 40px;
+}
+.ts .b2:disabled {
+  opacity: 0.45;
+}
+.tf-next {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+.tf-next span {
+  display: block;
+}
+.tf-st {
+  font-size: 19px;
+  line-height: 1.25;
+}
+.tf-cd {
+  text-align: right;
+}
+.tf-cd b {
+  display: block;
+  font-size: 27px;
+  line-height: 1.1;
+  color: var(--sig);
+}
+.trk.stops u {
+  position: absolute;
+  top: 11px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  border-radius: 50%;
+  background: var(--hero);
+  border: 2px solid var(--hln);
+}
+.trk.stops u.dn {
+  background: var(--sig);
+  border-color: var(--sig);
+}
+.tr {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 50px;
+  padding: 5px 0;
+  border: 0;
+  border-bottom: 2px solid var(--ln);
+  background: none;
+  text-align: left;
+}
+.tr > i {
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  height: 2px;
+  background: var(--br);
+}
+.tr .mu {
+  display: block;
+}
+.tr .no {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tr .no.lv {
+  background: var(--sig);
+  color: var(--sigi);
+  border-radius: 7px;
+  text-align: center;
+}
+.tr.on,
+.tr:hover {
+  background: var(--brs);
+  box-shadow:
+    -11px 0 0 var(--brs),
+    11px 0 0 var(--brs);
+}
+.tr-t {
+  text-align: right;
+  white-space: nowrap;
+}
 /* The other half of a two-column page: beside the chosen one on a wide screen, not shown on a phone */
 @media (max-width: 959px) {
-  .beside {
+  .beside,
+  .stack.beside {
     display: none;
   }
 }
@@ -2863,9 +3123,63 @@ ol.how .bt {
     height: auto !important;
     contain: size;
   }
-  /* The map is always beside the list here */
-  .lv-seg .seg button:nth-child(2) {
-    display: none;
+  /* The whole country, one train and the list fill one screen */
+  .lvp {
+    grid-template-columns: minmax(0, 1.7fr) minmax(340px, 1fr);
+    height: calc(100dvh - 118px);
+    min-height: 640px;
+    max-height: 980px;
+  }
+  .lvp .lvm {
+    display: flex;
+    flex-direction: column;
+  }
+  .lvp .lmh,
+  .lvp .lvm > .map {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+  }
+  .lvs {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .lvs .toph {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lvl {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .lvr {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0 -11px;
+    padding: 0 11px;
+    scrollbar-width: thin;
+  }
+  .bd {
+    display: flex;
+    flex-direction: column;
+  }
+  .bd-r {
+    flex: 1 0 230px;
+    contain: size;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .grow > .lmh {
+    flex: 1;
+    min-height: 420px;
+  }
+  .grow:has(> .lmh) {
+    display: flex;
+    flex-direction: column;
   }
   .hand {
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -2874,11 +3188,20 @@ ol.how .bt {
   .hand > * {
     grid-column: span 2;
   }
+  .stack .hand > :not(button) {
+    grid-column: 1 / -1;
+  }
   .hand > button {
     grid-column: span 3;
   }
+  /* A large screen gives the map its room */
+  .main:has(> .lvp),
+  .main:has(.lmh),
+  .main:has(.sc) {
+    max-width: 1640px;
+  }
   .sc-map {
-    height: calc(100dvh - 290px);
+    height: calc(100dvh - 385px);
     min-height: 420px;
   }
   .toph {
