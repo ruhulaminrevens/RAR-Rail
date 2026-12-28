@@ -47,49 +47,6 @@
   --id2: #d9c3ec;
   --id3: #f5cdb0;
 }
-/* Night line: #1D356D #52366F #86396E #C23E73 */
-:root[data-look='night'] {
-  --r: 18px;
-  --r2: 24px;
-  --bg: light-dark(#f6f4fa, #0d1430);
-  --sf: light-dark(#fff, #161f45);
-  --s2: light-dark(#f1eef8, #202a56);
-  --ln: light-dark(#e0dbec, #303b6c);
-  --ln2: light-dark(#9288b3, #6f7bb0);
-  --tx: light-dark(#141f42, #f1effb);
-  --mu: light-dark(#57507a, #b8b8dd);
-  --br: light-dark(#1d356d, #ff8db4);
-  --brs: light-dark(#ebe2f2, #43285c);
-  --on: light-dark(#fff, #33061a);
-  --hero: light-dark(#1d356d, #1d356d);
-  --hero2: light-dark(#52366f, #52366f);
-  --glow: light-dark(#86396e, #86396e);
-  --htx: #fff;
-  --hmu: #dcd4f0;
-  --hln: #a791c9;
-  --sig: #c23e73;
-  --sigi: #fff;
-  --sigs: light-dark(#fbe3ed, #4a2148);
-  --sigt: light-dark(#8c2350, #ffb3cd);
-  --hot: #ff9dc0;
-  --shade: #1d356d1a;
-  --over: #fff;
-  --sky: linear-gradient(light-dark(#1d356d, #0f1c40) 14%, light-dark(#52366f, #33224a) 46%, light-dark(#86396e, #5c274d) 72%, light-dark(#c23e73, #86396e));
-  --sun: light-dark(#ffc3d6, #ffb0ca);
-  --cloud: light-dark(#ffffff24, #ffffff12);
-  --far: light-dark(#6a3a72, #3c2452);
-  --near: light-dark(#3c2c63, #241c45);
-  --land: light-dark(#14244d, #0a1128);
-  --pole: light-dark(#0d1938, #060b1c);
-  --tr1: light-dark(#fff, #f6eefa);
-  --tr2: #c23e73;
-  --tr3: light-dark(#c9b5dc, #a288bd);
-  --glass: light-dark(#1d356d, #ffd98a);
-  --id0: #ff8db4;
-  --id1: #b7c6ff;
-  --id2: #d2b3ee;
-  --id3: #ffc7a8;
-}
 /* Open sky: #FA7768 #E8A468 #D6909E #98C0D6 #5870C6 */
 :root[data-look='sky'] {
   --r: 22px;
@@ -132,6 +89,57 @@
   --id1: #98c0d6;
   --id2: #e8a468;
   --id3: #d6909e;
+}
+/* Slate: #F67280 #C06C84 #6C5B7B #355C7D on clean white or navy */
+:root[data-look='slate'] {
+  --r: 14px;
+  --r2: 10px;
+  --bg: light-dark(#f8f9fb, #12192c);
+  --sf: light-dark(#fff, #1d2939);
+  --s2: light-dark(#f1f4f7, #273649);
+  --ln: light-dark(#e0e6ec, #35455a);
+  --ln2: light-dark(#8293a5, #6f8299);
+  --tx: light-dark(#1b2738, #f4f6f9);
+  --mu: light-dark(#546375, #b4c0cd);
+  --br: light-dark(#355c7d, #f67280);
+  --brs: light-dark(#e5edf3, #26354a);
+  --on: light-dark(#fff, #2b0a10);
+  --hero: light-dark(#355c7d, #1f3043);
+  --hero2: light-dark(#486786, #35506b);
+  --glow: light-dark(#6c5b7b, #6c5b7b);
+  --htx: #fff;
+  --hmu: light-dark(#e3eaf1, #c9d3de);
+  --hln: light-dark(#9fb6ca, #7f95aa);
+  --sig: #f67280;
+  --sigi: #26080d;
+  --sigs: light-dark(#fde8ea, #43293a);
+  --sigt: light-dark(#8f2f40, #ffb9c0);
+  --hot: #ffc9cf;
+  --shade: #1b27381a;
+  --over: #fff;
+  --body: light-dark(#fff, #1d2939);
+  --seat: light-dark(#dbe2e8, #3b485e);
+  --k1: light-dark(#6c5b7b, #a893bd);
+  --k2: light-dark(#a34d67, #e096a8);
+  --k3: light-dark(#355c7d, #8db4d3);
+  --k1s: light-dark(#efebf3, #372f49);
+  --k2s: light-dark(#f8eaee, #432c3c);
+  --k3s: light-dark(#e5edf3, #24394f);
+  --sky: linear-gradient(light-dark(#355c7d, #16223a) 12%, light-dark(#6c5b7b, #40395a) 42%, light-dark(#c06c84, #84495f) 70%, light-dark(#f67280, #c06c84));
+  --sun: light-dark(#ffe1d6, #ffd0c4);
+  --cloud: light-dark(#ffffff2e, #ffffff14);
+  --far: light-dark(#6c5b7b, #3b3550);
+  --near: light-dark(#4a4766, #262b42);
+  --land: light-dark(#24384f, #12192c);
+  --pole: light-dark(#1a2a3d, #0b1120);
+  --tr1: light-dark(#fff, #f4f6f9);
+  --tr2: #f67280;
+  --tr3: light-dark(#a9bccd, #6f8fae);
+  --glass: light-dark(#355c7d, #ffd9a0);
+  --id0: #f67280;
+  --id1: #84adcd;
+  --id2: #ab97c0;
+  --id3: #e6a9b8;
 }
 :root[data-look] {
   --btn: linear-gradient(var(--br), var(--br));
@@ -486,6 +494,58 @@
 }
 .jb-swap:active {
   transform: rotate(180deg);
+}
+
+/* Slate: the form is one solid panel, a class keeps its own colour, and the coach is drawn on white */
+:root[data-look='slate'] {
+  .jb-in {
+    background: light-dark(var(--hero), var(--sf));
+    border-color: light-dark(var(--hero), var(--ln));
+  }
+  .jb .f > span {
+    color: light-dark(#fff, var(--mu));
+  }
+  .jb .pick,
+  .jb .f > input,
+  .jb .f > select,
+  .jb-n {
+    background: light-dark(#fff, var(--s2));
+  }
+  .jb-swap {
+    background: light-dark(#fff, transparent);
+  }
+  .jb-swap:hover {
+    background: var(--brs);
+  }
+  .btr-f button {
+    --k: var(--k3);
+    --ks: var(--k3s);
+    background: var(--ks);
+    border-color: transparent;
+    color: var(--k);
+  }
+  .btr-f button[data-k='1'] {
+    --k: var(--k1);
+    --ks: var(--k1s);
+  }
+  .btr-f button[data-k='2'] {
+    --k: var(--k2);
+    --ks: var(--k2s);
+  }
+  .btr-f button:hover:enabled {
+    border-color: var(--k);
+  }
+  .btr-f button.on {
+    background: var(--k);
+    color: var(--on);
+  }
+  .smap-b {
+    background: var(--body);
+    border: 2px solid var(--ln2);
+  }
+  .smap-b i:not(.p) {
+    background: var(--seat);
+  }
 }
 
 /* Steps */
@@ -860,11 +920,11 @@
 .sw-rose {
   --p: 180deg, #f67280 0% 25%, #c06c84 25% 50%, #6c5b7b 50% 75%, #355c7d 75% 100%;
 }
-.sw-night {
-  --p: 180deg, #1d356d 0% 25%, #52366f 25% 50%, #86396e 50% 75%, #c23e73 75% 100%;
-}
 .sw-sky {
   --p: 180deg, #fa7768 0% 20%, #e8a468 20% 40%, #d6909e 40% 60%, #98c0d6 60% 80%, #5870c6 80% 100%;
+}
+.sw-slate {
+  --p: 180deg, #355c7d 0% 33%, #dbe2e8 33% 67%, #f67280 67% 100%;
 }
 
 /* Every press answers */

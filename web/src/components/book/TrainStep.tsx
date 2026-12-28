@@ -14,6 +14,9 @@ import { Icon } from '../Icon';
 import { Star } from '../Pick';
 import { Ways, type SeatBook } from './Ways';
 
+/** The colour group of a class: berth and AC seat, Snigdha, or a plain seat. */
+const classKind = (c: SeatClassCode) => (c === 'SNIGDHA' ? 2 : c === 'AC_B' || c === 'AC_S' || c === 'F_BERTH' ? 1 : 3);
+
 type Sort = 'departure' | 'duration' | 'daytime' | 'favourite';
 const TRAINS_SHOWN = 5;
 
@@ -182,7 +185,7 @@ function TrainRow({
       </div>
       <div className="btr-f">
         {train.classes.map((c) => (
-          <button key={c} type="button" className={on && c === trip.cls ? 'on' : ''} aria-pressed={on && c === trip.cls} disabled={!runs} onClick={() => onPick(train.number, c)}>
+          <button key={c} type="button" data-k={classKind(c)} className={on && c === trip.cls ? 'on' : ''} aria-pressed={on && c === trip.cls} disabled={!runs} onClick={() => onPick(train.number, c)}>
             <span>{className(c, lang)}</span> <b>{formatFare(quoteFare(train, trip.from, trip.to, c))}</b>
           </button>
         ))}

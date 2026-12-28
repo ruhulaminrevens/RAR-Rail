@@ -18,7 +18,7 @@ export const ROBOT_COLOURS = {
 export type RobotColour = keyof typeof ROBOT_COLOURS;
 
 /** Colour worlds of the app, painted in looks.css. */
-export const PALETTES = ['rose', 'night', 'sky'] as const;
+export const PALETTES = ['rose', 'sky', 'slate'] as const;
 export type Palette = (typeof PALETTES)[number];
 
 export interface LookPrefs {
