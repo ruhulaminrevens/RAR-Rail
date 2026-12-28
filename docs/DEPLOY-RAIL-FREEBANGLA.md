@@ -66,7 +66,7 @@ Cloudflare automatically issues free SSL for `https://rail.freebangla.com` and s
      -d '{"url":"https://rail.freebangla.com/api/telegram/webhook","secret_token":"<YOUR_WEBHOOK_SECRET>"}'
    ```
 4. In `@BotFather` → `/mybots` → Bot Settings → Menu Button / Main Mini App → set URL to `https://rail.freebangla.com`.
-5. Each approved family member sends `/id` to the bot and pastes their numeric Chat ID into **Settings → Telegram Chat ID**.
+5. Each approved family member sends `/id` to the bot and pastes their numeric Chat ID into **Settings → Telegram Chat ID**. `/drop`, `/coach` and `/board` answer only approved members with a linked Chat ID.
 
 ## 6. Phase 3 Upgrades (`0002_subscriptions.sql`, `RAR-AI` & Optional Billing)
 

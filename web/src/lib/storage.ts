@@ -1,8 +1,9 @@
-import type { GroupBookingPlan, LocalVaultTicket } from '../../../shared/types';
+import type { GroupBookingPlan, LocalVaultTicket, PublicUser } from '../../../shared/types';
 
 const VAULT_KEY = 'rar-rail-offline-ticket-vault-v1';
 const LOCAL_GROUP_PLANS_KEY = 'rar-rail-local-group-plans-v1';
 const LANG_KEY = 'rar-rail-lang';
+const APPROVED_DEVICE_KEY = 'rar-rail-approved-device-v1';
 
 export function loadVaultTickets(): LocalVaultTicket[] {
   try {
@@ -42,9 +43,31 @@ export function saveLocalGroupPlans(plans: GroupBookingPlan[]): void {
   }
 }
 
+/**
+ * Remembers whether the last account the server confirmed on this device was approved,
+ * so approved members keep the planner without a network and nobody else gets it.
+ */
+export function rememberApproval(user: Pick<PublicUser, 'status'> | null): void {
+  try {
+    if (user?.status === 'approved') localStorage.setItem(APPROVED_DEVICE_KEY, '1');
+    else localStorage.removeItem(APPROVED_DEVICE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export function canUseOfflinePlanner(): boolean {
+  try {
+    return localStorage.getItem(APPROVED_DEVICE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export function clearPrivateClientCache(): void {
   try {
     localStorage.removeItem(LOCAL_GROUP_PLANS_KEY);
+    localStorage.removeItem(APPROVED_DEVICE_KEY);
   } catch {
     // ignore
   }
