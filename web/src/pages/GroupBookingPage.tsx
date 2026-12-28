@@ -357,7 +357,18 @@ function PlanCard({
           </div>
         </div>
       )}
-      {open && <FamilyLaunch plan={plan} />}
+      {open && (
+        <FamilyLaunch
+          plan={plan}
+          onBooked={(slotId, held) => {
+            const slot = plan.slots.find((s) => s.id === slotId);
+            if (!slot) return;
+            // Seats bought earlier for the same ID stay on the list
+            const before = seatsGot(slot) > 0 && slot.bookedSeats ? `${slot.bookedSeats}, ` : '';
+            onMark(slot, 'booked', held.coach, before + held.seats.map((seat) => seat.replace(/^.*-/, '')).join(', '));
+          }}
+        />
+      )}
       {open && (
         <div className="slots">
           {plan.slots.map((slot) => (

@@ -2899,10 +2899,30 @@ ol.how .bt {
 .launch {
   border: 1px solid var(--ln);
   border-radius: 11px;
-  padding: 0 9px;
+  padding: 9px;
+  display: grid;
+  gap: 8px;
 }
-.launch[open] {
-  padding-bottom: 9px;
+.launch button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+.launch .lids li {
+  flex-wrap: wrap;
+}
+.launch .lids .gr {
+  min-width: 190px;
+}
+.launch .lids b {
+  white-space: nowrap;
+}
+.run-msg {
+  overflow-wrap: anywhere;
+}
+/* The small window that stays above the railway windows during a Run */
+.rr.run-float {
+  padding: 4px 10px 10px;
+  gap: 8px;
 }
 .lids {
   list-style: none;

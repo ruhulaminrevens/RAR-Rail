@@ -3,6 +3,7 @@ import type { ChatMessage, RailChatAnswer } from '../../../shared/ai-chat';
 import type { ExtensionFile, ExtensionInfo } from '../../../shared/extension-files';
 import type { DayReport, LiveTrain, LiveTrainDetail, TrainMessage, TrainStatus } from '../../../shared/live-train';
 import type { NotifyPrefs, NotifySettings } from '../../../shared/notify';
+import type { RunItem, RunWindow } from '../../../shared/run-windows';
 import type { TimetableUpdates } from '../../../shared/portal-timetable';
 import type {
   FamilyCheckin,
@@ -51,6 +52,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  // Railway windows that the app can start and stop
+  getWindows: () => request<{ windows: RunWindow[] }>('/api/windows'),
+  linkWindow: (number: number) => request<{ code: string }>('/api/windows', { method: 'POST', body: JSON.stringify({ number }) }),
+  unlinkWindow: (number: number) => request<{ ok: boolean }>(`/api/windows/${number}`, { method: 'DELETE' }),
+  runWindows: (items: RunItem[], releaseAt: number | null) =>
+    request<{ windows: RunWindow[] }>('/api/windows/run', { method: 'POST', body: JSON.stringify({ items, releaseAt }) }),
+  stopWindows: () => request<{ windows: RunWindow[] }>('/api/windows/stop', { method: 'POST', body: '{}' }),
   getMe: () => request<{ user: PublicUser | null }>('/api/auth/me'),
   register: (payload: { email: string; password: string; name: string; phone?: string }) =>
     request<{ user: PublicUser; message: string }>('/api/auth/register', {

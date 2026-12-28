@@ -58,6 +58,7 @@ import {
   handleTestNotify,
   handleUnsubscribePush,
 } from './routes/notify';
+import { handleWindowClientRoute, handleWindowsRoute } from './routes/run-windows';
 import { handleTelegramWebhook } from './routes/telegram';
 
 function applySecurityHeaders(response: Response): Response {
@@ -104,6 +105,11 @@ export default {
         // Public timetable changes since this version of the app was built
         if (path === '/api/timetable' && method === 'GET') {
           return applySecurityHeaders(json(await getTimetableUpdates(env)));
+        }
+
+        // Railway windows of the extension, each with its own key instead of a session
+        if (path.startsWith('/api/window/')) {
+          return applySecurityHeaders(await handleWindowClientRoute(request, path, env, ctx));
         }
 
         // Everything below may use train times
@@ -302,6 +308,11 @@ export default {
         const slotMatch = path.match(/^\/api\/group-plans\/([^/]+)\/slots\/([^/]+)$/);
         if (slotMatch && method === 'PATCH') {
           return applySecurityHeaders(await handleUpdateGroupSlot(user, slotMatch[1], slotMatch[2], request, env));
+        }
+
+        // Runs in the family's railway windows
+        if (path === '/api/windows' || path.startsWith('/api/windows/')) {
+          return applySecurityHeaders(await handleWindowsRoute(user, request, path, env));
         }
 
         // Live trains, day reports and train chat
