@@ -28,6 +28,11 @@ describe('Bangladesh Railway Booking Window Engine (Jan 1, 2027 7-Day Rule)', ()
     expect(east.opensAtIso).toBe('2027-03-10T08:00:00.000Z');
   });
 
+  it("uses the portal's own spelling of Cox's Bazar", () => {
+    const url = buildOfficialPortalUrl(STATION_BY_ID.coxs_bazar, STATION_BY_ID.dhaka, '2027-01-04', 'SNIGDHA');
+    expect(new URL(url).searchParams.get('fromcity')).toBe("Cox's Bazar");
+  });
+
   it('builds pre-filled official eticket.railway.gov.bd search URL', () => {
     const url = buildOfficialPortalUrl(STATION_BY_ID.dhaka, STATION_BY_ID.santahar, '2027-01-05', 'SNIGDHA');
     expect(formatPortalDoj('2027-01-05')).toBe('05-Jan-2027');

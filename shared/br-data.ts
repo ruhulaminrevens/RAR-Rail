@@ -105,7 +105,7 @@ export const STATIONS: Station[] = [
   { id: 'noakhali', code: 'NKL', nameEn: 'Noakhali', nameBn: 'নোয়াখালী', portalName: 'Noakhali', zone: 'east', aliases: ['নোয়াখালী', 'noakhali'], isMajorHub: true },
   { id: 'feni', code: 'FNI', nameEn: 'Feni', nameBn: 'ফেনী', portalName: 'Feni', zone: 'east', aliases: ['ফেনী', 'feni'], isMajorHub: true },
   { id: 'chattogram', code: 'CTG', nameEn: 'Chattogram', nameBn: 'চট্টগ্রাম', portalName: 'Chattogram', zone: 'east', aliases: ['চট্টগ্রাম', 'chittagong', 'ctg'], isMajorHub: true },
-  { id: 'coxs_bazar', code: 'CXB', nameEn: "Cox's Bazar", nameBn: 'কক্সবাজার', portalName: 'Coxs_Bazar', zone: 'east', aliases: ['কক্সবাজার', 'cox'], isMajorHub: true },
+  { id: 'coxs_bazar', code: 'CXB', nameEn: "Cox's Bazar", nameBn: 'কক্সবাজার', portalName: "Cox's Bazar", zone: 'east', aliases: ['coxs bazar', 'কক্সবাজার', 'cox'], isMajorHub: true },
   { id: 'shaistaganj', code: 'STG', nameEn: 'Shaistaganj', nameBn: 'শায়েস্তাগঞ্জ', portalName: 'Shaistaganj', zone: 'east', aliases: ['শায়েস্তাগঞ্জ', 'habiganj'] },
   { id: 'sreemangal', code: 'SML', nameEn: 'Sreemangal', nameBn: 'শ্রীমঙ্গল', portalName: 'Sreemangal', zone: 'east', aliases: ['শ্রীমঙ্গল'], isMajorHub: true },
   { id: 'kulaura', code: 'KLA', nameEn: 'Kulaura', nameBn: 'কুলাউড়া', portalName: 'Kulaura', zone: 'east', aliases: ['কুলাউড়া'] },
@@ -892,7 +892,7 @@ const PRIMARY_TRAINS: TrainDefinition[] = [
     nameEn: "Cox's Bazar Express",
     nameBn: 'কক্সবাজার এক্সপ্রেস',
     zone: 'east',
-    offDay: 2,
+    offDay: 1,
     classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'],
     rakeType: 'Korean Modern Intercity',
     priorityHubIds: ['biman_bandar', 'chattogram'],
@@ -911,7 +911,7 @@ const PRIMARY_TRAINS: TrainDefinition[] = [
     nameBn: 'পর্যটক এক্সপ্রেস',
     zone: 'east',
     offDay: 3,
-    classes: ['SNIGDHA', 'S_CHAIR'],
+    classes: ['AC_S', 'SNIGDHA', 'S_CHAIR'],
     rakeType: 'Korean Modern Day Intercity',
     priorityHubIds: ['biman_bandar', 'chattogram'],
     indicativeBasePerKm: INDICATIVE_RATES,
@@ -1083,6 +1083,12 @@ const PRIMARY_TRAINS: TrainDefinition[] = [
 
 const byNum = Object.fromEntries(PRIMARY_TRAINS.map((t) => [t.number, t]));
 
+/** Replaces a calculated final arrival with the one the official portal shows. */
+const arrivingAt = (arrival: string, dayOffset: number, train: TrainDefinition): TrainDefinition => ({
+  ...train,
+  stops: train.stops.map((s, i) => (i === train.stops.length - 1 ? { ...s, arrival, dayOffset } : s)),
+});
+
 const RETURN_TRAINS: TrainDefinition[] = [
   buildReturnTrain(byNum['705'], '706', '21:10', null),
   buildReturnTrain(byNum['757'], '758', '07:20', null),
@@ -1113,8 +1119,8 @@ const RETURN_TRAINS: TrainDefinition[] = [
   buildReturnTrain(byNum['788'], '787', '17:00', 2),
   buildReturnTrain(byNum['742'], '741', '23:00', null),
   buildReturnTrain(byNum['704'], '703', '15:00', null),
-  buildReturnTrain(byNum['814'], '813', '12:30', 1),
-  buildReturnTrain(byNum['816'], '815', '19:45', 3),
+  arrivingAt('21:00', 0, { ...buildReturnTrain(byNum['814'], '813', '12:30', 2), classes: ['AC_S', 'SNIGDHA', 'S_CHAIR'] }),
+  arrivingAt('04:20', 1, { ...buildReturnTrain(byNum['816'], '815', '19:45', 3), classes: ['AC_B', 'SNIGDHA', 'S_CHAIR'] }),
   buildReturnTrain(byNum['712'], '711', '06:00', 3),
   buildReturnTrain(byNum['729'], '730', '05:00', null),
   buildReturnTrain(byNum['709'], '710', '15:45', 2),
@@ -1153,6 +1159,8 @@ export function findTrainsBetween(fromStationId: string, toStationId: string): T
 /** Fares read from the official portal. Everything else in the app is an estimate and is shown with "~". */
 const OFFICIAL_FARES: Record<string, Partial<Record<SeatClassCode, number>>> = {
   'dhaka>santahar': { S_CHAIR: 475, SNIGDHA: 909, AC_S: 1087 },
+  'dhaka>coxs_bazar': { S_CHAIR: 754, SNIGDHA: 1443, AC_S: 1728, AC_B: 2644 },
+  'coxs_bazar>dhaka': { S_CHAIR: 754, SNIGDHA: 1443, AC_S: 1728, AC_B: 2644 },
 };
 
 export function quoteFare(
