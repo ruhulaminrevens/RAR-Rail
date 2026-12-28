@@ -3126,7 +3126,7 @@ ol.how .bt {
   /* The whole country, one train and the list fill one screen */
   .lvp {
     grid-template-columns: minmax(0, 1.7fr) minmax(340px, 1fr);
-    height: calc(100dvh - 118px);
+    height: calc(100dvh - 122px);
     min-height: 640px;
     max-height: 980px;
   }
@@ -3139,6 +3139,14 @@ ol.how .bt {
     flex: 1;
     height: auto;
     min-height: 0;
+  }
+  .lvp .lvm > .map {
+    display: flex;
+  }
+  .lvp .lvm > .map > .ms {
+    flex: 1;
+    height: auto !important;
+    contain: size;
   }
   .lvs {
     display: flex;

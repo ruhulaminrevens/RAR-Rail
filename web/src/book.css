@@ -282,26 +282,26 @@
   overflow: hidden;
   box-shadow: var(--lift);
 }
-.tr {
+.btr {
   display: grid;
   gap: 8px;
   padding: 10px 12px;
   border-top: 1px solid var(--ln);
 }
-.tr:first-child {
+.btr:first-child {
   border-top: 0;
 }
-.tr.on {
+.btr.on {
   background: color-mix(in srgb, var(--brs) 45%, var(--sf));
   box-shadow: inset 0 0 0 2px var(--br);
 }
-.tr:first-child.on {
+.btr:first-child.on {
   border-radius: 12px 12px 0 0;
 }
-.tr:last-child.on {
+.btr:last-child.on {
   border-radius: 0 0 12px 12px;
 }
-.tr.any {
+.btr.any {
   width: 100%;
   display: flex;
   align-items: center;
@@ -311,11 +311,11 @@
   background: none;
   text-align: left;
 }
-.tr.any.on {
+.btr.any.on {
   background: color-mix(in srgb, var(--brs) 45%, var(--sf));
 }
-.tr .gr > span,
-.tr .gr > b {
+.btr .gr > span,
+.btr .gr > b {
   display: block;
 }
 .rd,
@@ -328,17 +328,17 @@
   background: var(--sf);
 }
 .on > .rd,
-.tr.on .rd,
+.btr.on .rd,
 .wy.on .wy-h > i {
   border: 6px solid var(--br);
 }
-.tr-m {
+.btr-m {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 4px 8px;
   align-items: center;
 }
-.tr-n {
+.btr-n {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -348,54 +348,54 @@
   background: none;
   text-align: left;
 }
-.tr-n b {
+.btr-n b {
   font-size: 17px;
   line-height: 1.25;
 }
-.tr-t {
+.btr-t {
   grid-area: 2 / 1 / auto / span 2;
   display: grid;
   grid-template-columns: auto minmax(40px, 1fr) auto;
   gap: 10px;
   align-items: center;
 }
-.tr-t b {
+.btr-t b {
   font-size: 19px;
   white-space: nowrap;
 }
-.tr-t small {
+.btr-t small {
   font-size: 13px;
   font-weight: 500;
 }
-.tr-l {
+.btr-l {
   display: grid;
   align-items: center;
   text-align: center;
   font-size: 13px;
   color: var(--mu);
 }
-.tr-l::before {
+.btr-l::before {
   content: '';
   grid-area: 1 / 1;
   height: 2px;
   background: var(--ln2);
 }
-.tr-l span {
+.btr-l span {
   grid-area: 1 / 1;
   justify-self: center;
   padding: 0 8px;
   background: var(--sf);
 }
-.tr.on .tr-l span {
+.btr.on .btr-l span {
   background: color-mix(in srgb, var(--brs) 45%, var(--sf));
 }
-.tr-f {
+.btr-f {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   gap: 6px;
 }
-.tr-f button {
+.btr-f button {
   display: grid;
   justify-items: start;
   align-content: center;
@@ -408,20 +408,20 @@
   background: var(--sf);
   font-size: 14px;
 }
-.tr-f button:hover:enabled {
+.btr-f button:hover:enabled {
   border-color: var(--br);
 }
-.tr-f button.on {
+.btr-f button.on {
   background: var(--br);
   border-color: var(--br);
   color: var(--on);
 }
-.tr-x {
+.btr-x {
   display: flex;
   flex-wrap: wrap;
   gap: 0 14px;
 }
-.tr-x .b3 {
+.btr-x .b3 {
   font-size: 14px;
   gap: 5px;
 }
@@ -461,11 +461,11 @@
   background: none;
   text-align: left;
 }
-.tr .wy-h .gr > b {
+.btr .wy-h .gr > b {
   display: inline;
   margin-right: 8px;
 }
-.tr .wy-h .gr > .tag {
+.btr .wy-h .gr > .tag {
   display: inline-flex;
 }
 .wy-f {
@@ -920,18 +920,18 @@
   .jb {
     padding: 18px 16px 20px;
   }
-  .tr-m {
+  .btr-m {
     grid-template-columns: minmax(0, 1fr) minmax(230px, 300px) auto;
     gap: 14px;
   }
-  .tr-t {
+  .btr-t {
     grid-area: auto;
   }
-  .tr-f {
+  .btr-f {
     display: flex;
     flex-wrap: wrap;
   }
-  .tr-f button {
+  .btr-f button {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -945,7 +945,7 @@
   .tk-add > .b2 {
     flex: none;
   }
-  .tr > :not(.tr-m, .rd, .gr) {
+  .btr > :not(.btr-m, .rd, .gr) {
     margin-left: 30px;
   }
   .opts-3 {

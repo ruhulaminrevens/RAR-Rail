@@ -93,7 +93,7 @@ export function TrainStep(props: TrainStepProps) {
 
       <div className="trs">
         {listed.length > 1 && (
-          <button type="button" className={chosen === '' ? 'tr any on' : 'tr any'} aria-pressed={chosen === ''} onClick={() => onPick('')}>
+          <button type="button" className={chosen === '' ? 'btr any on' : 'btr any'} aria-pressed={chosen === ''} onClick={() => onPick('')}>
             <i className="rd" />
             <span className="gr">
               <b>{T('যে ট্রেনে আগে সিট মেলে', 'Whichever train has seats first')}</b>
@@ -109,7 +109,7 @@ export function TrainStep(props: TrainStepProps) {
           </TrainRow>
         ))}
         {listed.length === 0 && (
-          <div className="tr">
+          <div className="btr">
             <p className="mu">
               {trains.length === 0
                 ? T('এই দুই স্টেশনের মধ্যে সরাসরি ট্রেন নেই। কাছের বড় জংশন দিয়ে দেখুন।', 'No direct train between these stations. Try a nearby junction.')
@@ -144,9 +144,9 @@ function TrainRow({
   const [stops, setStops] = useState(false);
   const origin = resolveOriginDateForBoarding(train, trip.from, trip.date);
   return (
-    <article className={on ? 'tr on' : 'tr'}>
-      <div className="tr-m">
-        <button type="button" className="tr-n" aria-pressed={on} onClick={() => onPick(train.number)}>
+    <article className={on ? 'btr on' : 'btr'}>
+      <div className="btr-m">
+        <button type="button" className="btr-n" aria-pressed={on} onClick={() => onPick(train.number)}>
           <i className="rd" />
           <span className="gr">
             <b>{trainName(train, lang)}</b>
@@ -164,11 +164,11 @@ function TrainRow({
             </span>
           </span>
         </button>
-        <div className="tr-t">
+        <div className="btr-t">
           <b>
             <Clock time={leg.departure} />
           </b>
-          <span className="tr-l">
+          <span className="btr-l">
             <span>{formatDuration(leg.minutes, T)}</span>
           </span>
           <b>
@@ -177,7 +177,7 @@ function TrainRow({
         </div>
         <Star number={train.number} />
       </div>
-      <div className="tr-f">
+      <div className="btr-f">
         {train.classes.map((c) => (
           <button key={c} type="button" className={on && c === trip.cls ? 'on' : ''} aria-pressed={on && c === trip.cls} disabled={!runs} onClick={() => onPick(train.number, c)}>
             <span>{className(c, lang)}</span> <b>{formatFare(quoteFare(train, trip.from, trip.to, c))}</b>
@@ -187,7 +187,7 @@ function TrainRow({
       {on && (
         <>
           {children}
-          <div className="tr-x">
+          <div className="btr-x">
             <button type="button" className="b3" aria-expanded={stops} onClick={() => setStops(!stops)}>
               <Icon name="pin" size={17} /> {T('সব স্টেশন', 'All stops')}
             </button>
