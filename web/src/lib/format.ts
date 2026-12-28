@@ -124,6 +124,23 @@ export const coachOptions = (train: TrainDefinition | undefined): Option[] =>
 
 export const coachName = (code: string, T: Translate): string => (code === ANY_COACH ? T('যেকোনো বগি', 'any coach') : T(`বগি ${code}`, `coach ${code}`));
 
+/** Minutes after midnight, also past the first day, as a clock time. */
+export function clockAt(minutes: number): string {
+  const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
+  return formatClock(`${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`);
+}
+
+export function delayText(minutes: number, T: Translate): string {
+  return minutes >= 5 ? T(`${formatDuration(minutes, T)} দেরি`, `${formatDuration(minutes, T)} late`) : T('সময়মতো', 'On time');
+}
+
+export function timeAgo(iso: string, T: Translate): string {
+  const minutes = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60_000));
+  if (minutes < 1) return T('এইমাত্র', 'just now');
+  if (minutes < 1440) return T(`${formatDuration(minutes, T)} আগে`, `${formatDuration(minutes, T)} ago`);
+  return T(`${Math.floor(minutes / 1440)} দিন আগে`, `${Math.floor(minutes / 1440)}d ago`);
+}
+
 export function shareOnWhatsApp(text: string): void {
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
 }
@@ -137,6 +154,10 @@ const ERRORS_BN: Record<string, string> = {
   DUPLICATE_TRX_ID: 'এই TrxID আগেই জমা দেওয়া হয়েছে।',
   BILLING_DISABLED: 'Pro প্ল্যান এখন বন্ধ আছে।',
   VALIDATION_ERROR: 'কিছু তথ্য ঠিক নেই। দেখে আবার চেষ্টা করুন।',
+  OFF_ROUTE: 'আপনার location এই ট্রেনের পথের কাছে নয়।',
+  NOT_RUNNING: 'সময়সূচি অনুযায়ী ট্রেনটি এখন আপনার জায়গায় থাকার কথা নয়।',
+  NOT_ON_TRAIN: 'আগে “আমি এই ট্রেনে আছি” চালু করুন।',
+  TOO_MANY_MESSAGES: 'একটু পরে আবার লিখুন।',
   UNAUTHENTICATED: 'লগইনের মেয়াদ শেষ। আবার লগইন করুন।',
 };
 
