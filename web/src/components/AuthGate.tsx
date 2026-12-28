@@ -149,7 +149,7 @@ export function AuthGate({ lang, onChangeLang, user, onAuthenticated, onLogout, 
               )}
               <Inp label={T('ইমেইল', 'Email')} value={email} onChange={setEmail} type="email" required autoComplete="email" />
               <Inp
-                label={T('পাসওয়ার্ড (৮+ অক্ষর)', 'Password (8+ characters)')}
+                label={T('পাসওয়ার্ড (8+ অক্ষর)', 'Password (8+ characters)')}
                 value={password}
                 onChange={setPassword}
                 type="password"

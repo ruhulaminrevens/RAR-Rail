@@ -2,6 +2,7 @@ import type { GroupBookingPlan, LocalVaultTicket, PublicUser } from '../../../sh
 
 const VAULT_KEY = 'rar-rail-offline-ticket-vault-v1';
 const LOCAL_GROUP_PLANS_KEY = 'rar-rail-local-group-plans-v1';
+const LAST_TRAIN_KEY = 'rar-rail-last-train';
 const LANG_KEY = 'rar-rail-lang';
 const APPROVED_DEVICE_KEY = 'rar-rail-approved-device-v1';
 
@@ -67,7 +68,25 @@ export function canUseOfflinePlanner(): boolean {
 export function clearPrivateClientCache(): void {
   try {
     localStorage.removeItem(LOCAL_GROUP_PLANS_KEY);
+    localStorage.removeItem(LAST_TRAIN_KEY);
     localStorage.removeItem(APPROVED_DEVICE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+/** The train looked at last, so a page can open on it instead of on a fixed one. */
+export function loadLastTrain(): string {
+  try {
+    return localStorage.getItem(LAST_TRAIN_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveLastTrain(trainNumber: string): void {
+  try {
+    localStorage.setItem(LAST_TRAIN_KEY, trainNumber);
   } catch {
     // ignore
   }

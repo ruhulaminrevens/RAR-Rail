@@ -27,7 +27,7 @@ describe('Deterministic Bangla/EN Rail Assistant (nl-query)', () => {
     const res = answerRailQuery('৭৫৩ টিকিট 2027-01-10 কখন খুলবে?', fixedNow);
     expect(res.intent).toBe('DROP_WINDOW');
     expect(res.answerBn).toContain('সিল্কসিটি এক্সপ্রেস');
-    expect(res.answerBn).toContain('03 Jan 2027 · 08:00 AM BST');
+    expect(res.answerBn).toContain('3 Jan 2027 · 8:00 AM');
     expect(res.portalUrl).toContain('eticket.railway.gov.bd/booking/train/search');
     expect(res.sameCoachVerified).toBe(false);
     expect(res.ticketConfirmed).toBe(false);

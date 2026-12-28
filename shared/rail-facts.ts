@@ -3,6 +3,7 @@ import {
   calculateBookingWindow,
   getDhakaTodayIso,
 } from './booking-window';
+import { formatClock } from './clock';
 import { findTrainsBetween, formatFare, quoteFare, STATION_BY_ID } from './br-data';
 import {
   detectDateFromQuery,
@@ -102,7 +103,7 @@ export function buildRailFacts(question: string, earlierQuestions: string[] = []
       `Stops: ${train.stops.map((s) => `${STATION_BY_ID[s.stationId]?.nameEn ?? s.stationId} ${s.departure ?? s.arrival}`).join(' > ')}.`,
     );
     lines.push(
-      `Coaches from the engine: ${train.coaches.map((c, i) => `#${i} ${c.code} (${c.classCode})`).join(', ')}. Front third is near the engine; the rake can be reversed.`,
+      `Coaches from the engine: ${train.coaches.map((c, i) => `#${i} ${c.code} (${c.classCode})`).join(', ')}. Front third is near the engine; the rake can be reversed. This is the usual layout, not checked for this train or day: say so when you use it.`,
     );
   }
 
@@ -140,4 +141,15 @@ export function isGroundedAnswer(answer: string, facts: string, question = ''): 
     if (!amounts.has((m[1] ?? m[2]).replace(/,/g, ''))) return false;
   }
   return true;
+}
+
+/**
+ * Writes the answer the way the rest of the app does: 12-hour times and one kind of digits.
+ * Only a 24-hour time taken from the facts is changed; one the model already wrote as 12-hour stays.
+ */
+export function toReadableAnswer(answer: string, facts: string): string {
+  const known = new Set(Array.from(facts.matchAll(/\b\d{2}:\d{2}\b(?!\s*[AP]M)/g), (m) => m[0]));
+  return normalizeBengaliDigits(answer).replace(/\b\d{2}:\d{2}\b(?!\s*[AP]\.?M)/gi, (time) =>
+    known.has(time) ? formatClock(time) : time,
+  );
 }

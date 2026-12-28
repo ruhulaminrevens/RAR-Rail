@@ -4,9 +4,11 @@ import type { PublicUser, RouteNotice } from '../../shared/types';
 import { AuthGate } from './components/AuthGate';
 import { Icon, type IconName } from './components/Icon';
 import { NoticeBanner } from './components/NoticeBanner';
+import { Robot } from './components/Robot';
 import { RailChat, useRailChat } from './components/RailChat';
 import type { Lang } from './i18n';
 import { api } from './lib/api';
+import { planName, roleName } from './lib/format';
 import { disablePush, refreshPush } from './lib/push';
 import { canUseOfflinePlanner, clearPrivateClientCache, loadLang, rememberApproval, saveLang } from './lib/storage';
 import { applyColorScheme, getStoredColorScheme, syncColorSchemeAcrossTabs, type ColorSchemePref } from './lib/theme';
@@ -25,7 +27,7 @@ const PAGES: Array<{ key: PageKey; icon: IconName; bn: string; en: string; tab?:
   { key: 'split', icon: 'split', bn: 'ব্রেক জার্নি', en: 'Split', tab: true },
   { key: 'seat', icon: 'seat', bn: 'সিট সহকারী', en: 'Seats', tab: true },
   { key: 'board', icon: 'board', bn: 'বোর্ড ও বগি', en: 'Board', tab: true },
-  { key: 'group', icon: 'users', bn: '৮-সিট গ্রুপ', en: '8-seat group' },
+  { key: 'group', icon: 'users', bn: 'গ্রুপ বুকিং', en: 'Group' },
   { key: 'vault', icon: 'ticket', bn: 'টিকিট ভল্ট', en: 'Ticket vault' },
   { key: 'settings', icon: 'settings', bn: 'সেটিংস', en: 'Settings' },
   { key: 'admin', icon: 'shield', bn: 'অ্যাডমিন', en: 'Admin' },
@@ -47,6 +49,7 @@ function readStartPage(): PageKey {
 }
 
 const startPage = readStartPage();
+const RECONNECT_MS = 30_000;
 
 export function App() {
   const [lang, setLang] = useState<Lang>(() => loadLang());
@@ -57,6 +60,8 @@ export function App() {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [offlineMode, setOfflineMode] = useState(false);
+  // In the offline planner although the server answers: the person only has to sign in
+  const [needsLogin, setNeedsLogin] = useState(false);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [notices, setNotices] = useState<RouteNotice[]>([]);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -73,7 +78,7 @@ export function App() {
   }));
 
   const online = Boolean(user && !offlineMode && isOnline);
-  const chat = useRailChat(lang, online);
+  const chat = useRailChat(online);
   const askChat = chat.ask;
 
   useEffect(() => {
@@ -117,6 +122,36 @@ export function App() {
     }
     void bootstrap();
   }, []);
+
+  // The planner may have started because one request failed. Leave it as soon as the server knows the account again.
+  useEffect(() => {
+    if (!offlineMode) return;
+    let stopped = false;
+    async function reconnect() {
+      if (document.hidden) return;
+      try {
+        const me = await api.getMe();
+        if (stopped) return;
+        setNeedsLogin(me.user?.status !== 'approved');
+        if (me.user?.status !== 'approved') return;
+        rememberApproval(me.user);
+        setUser(me.user);
+        setOfflineMode(false);
+      } catch {
+        if (!stopped) setNeedsLogin(false);
+      }
+    }
+    void reconnect();
+    const timer = window.setInterval(() => void reconnect(), RECONNECT_MS);
+    window.addEventListener('online', reconnect);
+    document.addEventListener('visibilitychange', reconnect);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      window.removeEventListener('online', reconnect);
+      document.removeEventListener('visibilitychange', reconnect);
+    };
+  }, [offlineMode]);
 
   const approvedId = user?.status === 'approved' ? user.id : null;
   useEffect(() => {
@@ -245,7 +280,9 @@ export function App() {
                   aria-current={p.key === current ? 'page' : undefined}
                   onClick={() => go(p.key)}
                 >
-                  <Icon name={p.icon} />
+                  <span className={`ni ${p.key}`}>
+                    <Icon name={p.icon} size={19} />
+                  </span>
                   <span className="gr">{T(p.bn, p.en)}</span>
                 </button>
               ))}
@@ -254,7 +291,7 @@ export function App() {
               <span className="mark">{user ? user.name.trim().charAt(0).toUpperCase() : <Icon name="offline" />}</span>
               <div className="gr">
                 <b>{user ? user.name : T('অফলাইন প্ল্যানার', 'Offline planner')}</b>
-                <div className="mu sm">{user ? describeAccount(user, T) : T('সেভ করা সময়সূচি', 'Saved timetable')}</div>
+                <div className="mu sm">{user ? `${roleName(user.role, T)} · ${planName(user.planTier)}` : T('সেভ করা সময়সূচি', 'Saved timetable')}</div>
               </div>
             </div>
           </aside>
@@ -296,14 +333,26 @@ export function App() {
                 <div className="note">
                   <Icon name="offline" />
                   <div className="gr">
-                    <b>{T('অফলাইন প্ল্যানার চলছে', 'Offline planner')}</b>
+                    <b>
+                      {needsLogin ? T('ইন্টারনেট আছে, কিন্তু login করা নেই', 'You are online but not signed in') : T('অফলাইন প্ল্যানার চলছে', 'Offline planner')}
+                    </b>
                     <div>
-                      {T(
-                        'ট্রেন, সময়, বগি আর সেভ করা টিকিট দেখা যাবে। এলার্ট, sync আর RAR AI ইন্টারনেট এলে চলবে।',
-                        'Trains, times, coaches and saved tickets still work. Alerts, sync and RAR AI need the internet.',
-                      )}
+                      {needsLogin
+                        ? T(
+                            'এখন শুধু সেভ করা সময়সূচি দেখা যাচ্ছে। Login করলে এলার্ট, sync আর RAR AI চালু হবে।',
+                            'Only the saved timetable is shown. Sign in for alerts, sync and RAR AI.',
+                          )
+                        : T(
+                            'ট্রেন, সময়, বগি আর সেভ করা টিকিট দেখা যাবে। এলার্ট, sync আর RAR AI ইন্টারনেট এলে নিজে চালু হবে।',
+                            'Trains, times, coaches and saved tickets still work. Alerts, sync and RAR AI come back with the internet.',
+                          )}
                     </div>
                   </div>
+                  {needsLogin && (
+                    <button type="button" className="b1" onClick={() => setOfflineMode(false)}>
+                      {T('Login করুন', 'Sign in')}
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -329,8 +378,8 @@ export function App() {
         </div>
 
         {!chatOpen && !moreOpen && (
-          <button type="button" className="fab" onClick={() => setChatOpen(true)}>
-            <Icon name="spark" /> RAR AI
+          <button type="button" className="fab" onClick={() => setChatOpen(true)} aria-label={T('RAR AI-কে জিজ্ঞাসা করুন', 'Ask RAR AI')}>
+            <Robot size={46} />
           </button>
         )}
 
@@ -341,7 +390,10 @@ export function App() {
                 .filter((p) => !p.tab)
                 .map((p) => (
                   <button key={p.key} type="button" className="b2" onClick={() => go(p.key)}>
-                    <Icon name={p.icon} /> {T(p.bn, p.en)}
+                    <span className={`ni ${p.key}`}>
+                      <Icon name={p.icon} size={19} />
+                    </span>
+                    {T(p.bn, p.en)}
                   </button>
                 ))}
             </div>
@@ -353,7 +405,7 @@ export function App() {
                 <button
                   key={p.key}
                   type="button"
-                  className={p.key === current ? 'on' : ''}
+                  className={p.key === current && !moreOpen ? 'on' : ''}
                   aria-current={p.key === current ? 'page' : undefined}
                   onClick={() => go(p.key)}
                 >
@@ -374,17 +426,11 @@ export function App() {
           </nav>
         </div>
 
-        {chatOpen && <RailChat chat={chat} onClose={closeChat} />}
+        {chatOpen && <RailChat chat={chat} pageName={PAGES.find((p) => p.key === current)?.bn ?? ''} onClose={closeChat} />}
         <div className="toast" role="status">
           {toast}
         </div>
       </div>
     </UiContext.Provider>
   );
-}
-
-function describeAccount(user: PublicUser, T: Ui['T']): string {
-  const role = { admin: T('অ্যাডমিন', 'Admin'), family: T('পরিবার', 'Family'), user: T('সদস্য', 'Member') }[user.role];
-  const plan = { family_free: 'Family Free', free: 'Free', pro: 'Pro' }[user.planTier];
-  return `${role} · ${plan}`;
 }

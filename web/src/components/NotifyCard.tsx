@@ -30,8 +30,8 @@ export function NotifyCard({ user, onUserUpdated }: { user: PublicUser; onUserUp
   }, [load]);
 
   const events: Record<NotifyEvent, string> = {
-    drop15: T('টিকিট খোলার ১৫ মিনিট আগে', '15 minutes before tickets open'),
-    drop5: T('টিকিট খোলার ৫ মিনিট আগে', '5 minutes before tickets open'),
+    drop15: T('টিকিট খোলার 15 মিনিট আগে', '15 minutes before tickets open'),
+    drop5: T('টিকিট খোলার 5 মিনিট আগে', '5 minutes before tickets open'),
     checkin: T('পরিবারের কেউ অবস্থান জানালে', 'A family member shares a position'),
     arrival: T('গন্তব্যের কাছে, নামার সময়', 'Near the destination, time to get off'),
     notice: T('রেলওয়ে নোটিশ', 'Railway notices'),
@@ -93,7 +93,7 @@ export function NotifyCard({ user, onUserUpdated }: { user: PublicUser; onUserUp
     setBusy(true);
     try {
       const res = await api.testNotify();
-      const places = [res.telegram ? 'Telegram' : '', res.push > 0 ? T(`${res.push}টি ফোন/browser`, `${res.push} device(s)`) : ''].filter(Boolean);
+      const places = [res.telegram ? 'Telegram' : '', res.push > 0 ? T(`${res.push}টি ফোন/browser`, `${res.push} ${res.push === 1 ? 'device' : 'devices'}`) : ''].filter(Boolean);
       say(
         places.length
           ? T(`পরীক্ষার বার্তা গেছে: ${places.join(', ')}।`, `Test message sent to: ${places.join(', ')}.`)
@@ -147,10 +147,10 @@ export function NotifyCard({ user, onUserUpdated }: { user: PublicUser; onUserUp
         />
         <div className="bt">
           <button type="submit" className="b2">
-            {T('লিংক সেভ করুন', 'Save link')}
+            {T('সেভ করুন', 'Save link')}
           </button>
           <a className="b2" href={BOT_URL} target="_blank" rel="noopener noreferrer">
-            <Icon name="external" /> {T('Bot খুলুন', 'Open the bot')}
+            <Icon name="external" /> {T('Bot খুলুন', 'Open bot')}
           </a>
         </div>
       </form>
@@ -175,7 +175,7 @@ export function NotifyCard({ user, onUserUpdated }: { user: PublicUser; onUserUp
           </button>
         )}
         {server && server.devices > 0 && (
-          <p className="mu sm">{T(`মোট ${server.devices}টি ফোন বা browser-এ চালু আছে।`, `On for ${server.devices} device(s) in total.`)}</p>
+          <p className="mu sm">{T(`মোট ${server.devices}টি ফোন বা browser-এ চালু আছে।`, `On for ${server.devices} ${server.devices === 1 ? 'device' : 'devices'}.`)}</p>
         )}
       </div>
 

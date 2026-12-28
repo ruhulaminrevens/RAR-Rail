@@ -8,12 +8,16 @@ import {
   type BookingRuleMode,
 } from '../../../shared/booking-window';
 import { findTrainsBetween, formatFare, quoteFare, STATION_BY_ID } from '../../../shared/br-data';
+import { formatClock } from '../../../shared/clock';
 import { resolveOriginDateForBoarding } from '../../../shared/planner';
 import { getLegTimes, toMinutes, type LegTimes } from '../../../shared/rail-facts';
 import type { SeatClassCode, TrainDefinition, TripWatch } from '../../../shared/types';
+import { Clock } from '../components/Clock';
 import { Inp, Seg, Sel } from '../components/fields';
+import { Pick } from '../components/Pick';
+import { Robot } from '../components/Robot';
 import { Icon } from '../components/Icon';
-import { CHAT_EXAMPLES } from '../components/RailChat';
+import { CHAT_EXAMPLES } from '../lib/chat-text';
 import { api } from '../lib/api';
 import {
   classOptions,
@@ -123,7 +127,7 @@ export function HomePage() {
       setWatches((prev) => [res.watch, ...prev]);
       say(
         T(
-          'এলার্ট সেভ হয়েছে। টিকিট খোলার ১৫ ও ৫ মিনিট আগে বার্তা যাবে।',
+          'এলার্ট সেভ হয়েছে। টিকিট খোলার 15 ও 5 মিনিট আগে বার্তা যাবে।',
           'Alert saved. Messages go out 15 and 5 minutes before tickets open.',
         ),
       );
@@ -153,7 +157,7 @@ export function HomePage() {
     {
       title: T('এলার্ট', 'Alert'),
       detail: tripWatches.length
-        ? T(`${tripWatches.length}টি সেভ আছে, ১৫ ও ৫ মিনিট আগে`, `${tripWatches.length} saved, 15 and 5 min before`)
+        ? T(`${tripWatches.length}টি সেভ আছে, 15 ও 5 মিনিট আগে`, `${tripWatches.length} saved, 15 and 5 min before`)
         : T('এই যাত্রার এলার্ট সেভ হয়নি', 'No alert saved for this journey'),
       state: tripWatches.length ? 'ok' : opened ? '' : 'nw',
     },
@@ -232,7 +236,7 @@ export function HomePage() {
               </a>
               {legs[0] && (
                 <a className="b2 ho" href={buildOfficial16318SmsUri(legs[0].train.number)}>
-                  <Icon name="message" /> 16318 SMS ({legs[0].train.number})
+                  <Icon name="message" /> 16318 SMS
                 </a>
               )}
               <a className="b2 ho" href={BD_TRAIN_TRACKING_PLAY_URL} target="_blank" rel="noopener noreferrer">
@@ -272,10 +276,11 @@ export function HomePage() {
                 <Icon name="swap" /> {T('অদলবদল', 'Swap')}
               </button>
             </div>
-            <Sel label={T('যাত্রা শুরু', 'From')} value={trip.from} options={stationOptions(lang)} onChange={(from) => setTrip({ from })} />
-            <Sel label={T('গন্তব্য', 'To')} value={trip.to} options={stationOptions(lang)} onChange={(to) => setTrip({ to })} />
+            <Pick label={T('যাত্রা শুরু', 'From')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={trip.from} options={stationOptions(lang)} onChange={(from) => setTrip({ from })} />
+            <Pick label={T('গন্তব্য', 'To')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={trip.to} options={stationOptions(lang)} onChange={(to) => setTrip({ to })} />
             <div className="g2">
               <Inp
+                className="wide"
                 label={T('যাত্রার তারিখ', 'Journey date')}
                 type="date"
                 required
@@ -283,6 +288,7 @@ export function HomePage() {
                 onChange={(date) => date && setTrip({ date })}
               />
               <Sel
+                wide
                 label={T('আসনের শ্রেণি', 'Seat class')}
                 value={trip.cls}
                 options={classOptions(lang)}
@@ -290,7 +296,7 @@ export function HomePage() {
               />
             </div>
             <Seg
-              label={T('যাত্রী সংখ্যা (এক ID-তে ১–৪)', 'Passengers (1–4 per ID)')}
+              label={T('যাত্রী সংখ্যা (এক ID-তে 1–4)', 'Passengers (1–4 per ID)')}
               value={trip.seats}
               options={SEAT_CHOICES}
               onChange={(seats) => setTrip({ seats })}
@@ -299,10 +305,10 @@ export function HomePage() {
               label={T('বুকিং নিয়ম', 'Booking rule')}
               value={trip.rule}
               options={[
-                { value: 'auto_jan2027_7day', label: T('অটো (১ জানু ২০২৭ থেকে ৭ দিন)', 'Auto (7 days from 1 Jan 2027)') },
-                { value: 'force_7day', label: T('৭ দিনের নিয়ম (সকাল ৮টা)', '7-day rule (08:00)') },
-                { value: 'eid_shift', label: T('ঈদ শিফট (পশ্চিম ৮AM / পূর্ব ২PM)', 'Eid shift (West 8AM / East 2PM)') },
-                { value: 'force_10day', label: T('পুরোনো ১০ দিনের নিয়ম', 'Old 10-day rule') },
+                { value: 'auto_jan2027_7day', label: T('অটো (1 জানু 2027 থেকে 7 দিন)', 'Auto (7 days from 1 Jan 2027)') },
+                { value: 'force_7day', label: T('7 দিনের নিয়ম (সকাল 8টা)', '7-day rule (8 AM)') },
+                { value: 'eid_shift', label: T('ঈদ শিফট (পশ্চিম 8AM / পূর্ব 2PM)', 'Eid shift (West 8AM / East 2PM)') },
+                { value: 'force_10day', label: T('পুরোনো 10 দিনের নিয়ম', 'Old 10-day rule') },
               ]}
               onChange={(rule) => setTrip({ rule: rule as BookingRuleMode })}
             />
@@ -310,9 +316,7 @@ export function HomePage() {
 
           <section className="card">
             <div className="row">
-              <span className="mark">
-                <Icon name="spark" />
-              </span>
+              <Robot size={44} face />
               <div className="gr">
                 <h2>RAR AI</h2>
                 <p className="mu sm">
@@ -333,7 +337,7 @@ export function HomePage() {
               </button>
             </form>
             <div className="chips">
-              {CHAT_EXAMPLES[lang].map((q) => (
+              {CHAT_EXAMPLES.map((q) => (
                 <button key={q} type="button" className="chip" onClick={() => openChat(q)}>
                   {q}
                 </button>
@@ -510,7 +514,9 @@ function TrainCard({
 
       <div className="tl">
         <div>
-          <b>{leg.departure}</b>
+          <b>
+            <Clock time={leg.departure} />
+          </b>
           <span className="mu sm">{stationName(trip.from, lang)}</span>
         </div>
         <div className="ln">
@@ -524,7 +530,9 @@ function TrainCard({
           ))}
         </div>
         <div style={{ textAlign: 'right' }}>
-          <b>{leg.arrival}</b>
+          <b>
+            <Clock time={leg.arrival} />
+          </b>
           <span className="mu sm">{stationName(trip.to, lang)}</span>
         </div>
       </div>
@@ -607,7 +615,7 @@ function TrainCard({
         <ol className="stops">
           {train.stops.map((s) => (
             <li key={s.stationId} className={s.seq >= leg.from.seq && s.seq <= leg.to.seq ? 'on' : 'off'}>
-              <span className="num">{s.departure ?? s.arrival}</span>
+              <span className="num">{formatClock(s.departure ?? s.arrival)}</span>
               <i />
               <span>{stationName(s.stationId, lang)}</span>
             </li>

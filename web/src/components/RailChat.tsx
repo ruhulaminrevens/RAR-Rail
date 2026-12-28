@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { MAX_CHAT_MESSAGES, MAX_QUESTION_CHARS, type RailChatAnswer } from '../../../shared/ai-chat';
+import { STATION_BY_ID } from '../../../shared/br-data';
 import { answerRailQuery } from '../../../shared/nl-query';
-import type { Lang } from '../i18n';
 import { api } from '../lib/api';
+import { CHAT_EXAMPLES, greetingAt } from '../lib/chat-text';
 import { useUi } from '../lib/ui';
 import { Icon } from './Icon';
+import { Robot } from './Robot';
 
 export interface ChatEntry {
   id: number;
@@ -13,15 +15,15 @@ export interface ChatEntry {
   reply?: RailChatAnswer;
 }
 
-export const CHAT_EXAMPLES: Record<Lang, string[]> = {
-  bn: ['ঢাকা থেকে সান্তাহার ট্রেন', '৭০৫ এর CHA বগি কোথায়?', '৭৫৩ টিকিট কখন খুলবে?', 'ঢাকা স্টেশন বোর্ড'],
-  en: ['Dhaka to Santahar trains', 'Where is coach CHA on 705?', 'When do tickets open for 753?', 'Dhaka station board'],
-};
+/** "ঢাকা (কমলাপুর)" → "ঢাকা" */
+function shortName(stationId: string): string {
+  return (STATION_BY_ID[stationId]?.nameBn ?? stationId).replace(/ \(.*\)$/, '');
+}
 
-function builtInAnswer(question: string, lang: Lang): RailChatAnswer {
+function builtInAnswer(question: string): RailChatAnswer {
   const result = answerRailQuery(question);
   return {
-    answer: lang === 'bn' ? result.answerBn : result.answerEn,
+    answer: result.answerBn,
     source: 'rules',
     reason: 'unavailable',
     portalUrl: result.portalUrl,
@@ -31,7 +33,7 @@ function builtInAnswer(question: string, lang: Lang): RailChatAnswer {
 }
 
 /** Holds the conversation while the app is open. Nothing is stored on the phone or the server. */
-export function useRailChat(lang: Lang, online: boolean) {
+export function useRailChat(online: boolean) {
   const [entries, setEntries] = useState<ChatEntry[]>([]);
   const nextId = useRef(1);
   const busy = entries.some((e) => !e.reply);
@@ -49,9 +51,9 @@ export function useRailChat(lang: Lang, online: boolean) {
     try {
       if (!online) throw new Error('offline');
       const messages = [...history, { role: 'user' as const, content: question }].slice(-MAX_CHAT_MESSAGES);
-      reply = await api.askRailAi(messages, lang);
+      reply = await api.askRailAi(messages, 'bn');
     } catch {
-      reply = builtInAnswer(question, lang);
+      reply = builtInAnswer(question);
     }
     setEntries((prev) => prev.map((e) => (e.id === id ? { ...e, reply } : e)));
   }
@@ -59,12 +61,38 @@ export function useRailChat(lang: Lang, online: boolean) {
   return { entries, busy, ask, clear: () => setEntries([]) };
 }
 
-export function RailChat({ chat, onClose }: { chat: ReturnType<typeof useRailChat>; onClose: () => void }) {
-  const { lang, T, go, online } = useUi();
+export function RailChat({
+  chat,
+  pageName,
+  onClose,
+}: {
+  chat: ReturnType<typeof useRailChat>;
+  pageName: string;
+  onClose: () => void;
+}) {
+  const { go, online, user, trip } = useUi();
   const [text, setText] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const lastRef = useRef<HTMLDivElement>(null);
+  const chipsRef = useRef<HTMLDivElement>(null);
+  const [{ greeting, clock }] = useState(() => greetingAt(new Date()));
+  // How much of the screen the phone keyboard covers, so the panel can sit above it.
+  const [keyboard, setKeyboard] = useState(0);
   const { entries, busy } = chat;
+  const suggestions = [`${pageName} page-এ কী কী করা যায়?`, `${shortName(trip.from)} থেকে ${shortName(trip.to)} ট্রেন`, ...CHAT_EXAMPLES];
+
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    const measure = () => setKeyboard(Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop)));
+    measure();
+    view.addEventListener('resize', measure);
+    view.addEventListener('scroll', measure);
+    return () => {
+      view.removeEventListener('resize', measure);
+      view.removeEventListener('scroll', measure);
+    };
+  }, []);
 
   useEffect(() => {
     // On phones the keyboard would cover the examples, so only larger screens start in the text box.
@@ -88,11 +116,11 @@ export function RailChat({ chat, onClose }: { chat: ReturnType<typeof useRailCha
   }
 
   function sourceNote(reply: RailChatAnswer): string {
-    if (reply.source === 'ai') return T('RAR AI · app-এর সময়সূচি দেখে', "RAR AI · from the app's timetable");
+    if (reply.source === 'ai') return 'App-এর timetable দেখে AI-এর উত্তর';
     if (reply.reason === 'limit') {
-      return T('আজকের AI সীমা শেষ, তাই app-এর সাধারণ উত্তর', "Today's AI limit is used up, so this is the app's basic answer");
+      return 'আজকের AI limit শেষ, তাই app-এর সাধারণ উত্তর';
     }
-    return T('app-এর সাধারণ উত্তর', "The app's basic answer");
+    return 'App-এর সাধারণ উত্তর';
   }
 
   function openFrom(reply: RailChatAnswer, page: 'split' | 'board') {
@@ -102,115 +130,130 @@ export function RailChat({ chat, onClose }: { chat: ReturnType<typeof useRailCha
   }
 
   return (
-    <aside className="chat" role="dialog" aria-label="RAR AI">
-      <header className="chat-h">
-        <span className="mark">
-          <Icon name="spark" />
-        </span>
-        <div className="gr">
-          <h2>RAR AI</h2>
-          <div className="mu sm">{T('ট্রেন, টিকিট আর এই app নিয়ে প্রশ্ন করুন', 'Ask about trains, tickets and this app')}</div>
-        </div>
-        {entries.length > 0 && (
-          <button type="button" className="ib" onClick={chat.clear} disabled={busy} aria-label={T('নতুন করে শুরু করুন', 'Start again')}>
-            <Icon name="refresh" />
+    <>
+      <div className="chat-bg" onClick={onClose} />
+      <aside
+        className="chat"
+        role="dialog"
+        aria-label="RAR AI"
+        style={{ '--kb': `${keyboard}px` } as CSSProperties}
+      >
+        <header className="chat-h">
+          <Robot size={44} face />
+          <div className="gr">
+            <h2>{user ? `${user.name}-এর assistant` : 'আপনার assistant'}</h2>
+            <div className="mu sm">এখন দেখছেন: {pageName}</div>
+          </div>
+          {entries.length > 0 && (
+            <button type="button" className="ib" onClick={chat.clear} disabled={busy} aria-label="নতুন chat শুরু করুন">
+              <Icon name="refresh" />
+            </button>
+          )}
+          <button type="button" className="ib" onClick={onClose} aria-label="Chat বন্ধ করুন">
+            <Icon name="x" />
           </button>
-        )}
-        <button type="button" className="ib" onClick={onClose} aria-label={T('বন্ধ করুন', 'Close')}>
-          <Icon name="x" />
-        </button>
-      </header>
+        </header>
 
-      <div className="chat-b" aria-live="polite">
-        {entries.length === 0 && (
-          <>
+        <div className="chat-b" aria-live="polite">
+          <div className="chat-t mu sm">আজ {clock}</div>
+          <div className="msg">
             <div className="bub">
-              {T(
-                'কোথায় যাবেন, কবে, কী দরকার লিখুন। ট্রেন মিলিয়ে দেখা, ভাড়া, টিকিট খোলার সময়, বগির জায়গা বা app-এর কোন page-এ কী আছে, সব জিজ্ঞাসা করতে পারেন।',
-                'Tell me where and when you want to go. I can compare trains, fares, ticket opening times and coach positions, or explain any page of this app.',
-              )}
+              {greeting}
+              {user ? `, ${user.name}` : ''}! কোথায় যাবেন আর কবে, লিখে দিন। Train, ভাড়া, ticket খোলার সময় বা coach-এর জায়গা, সব বলে দেব।
             </div>
-            <div className="chips" style={{ flexWrap: 'wrap' }}>
-              {CHAT_EXAMPLES[lang].map((q) => (
-                <button key={q} type="button" className="chip" onClick={() => void chat.ask(q)}>
+          </div>
+          {entries.map((entry, i) => {
+            const { reply } = entry;
+            const action = reply?.suggestedAction;
+            return (
+              <div key={entry.id} className="net" ref={i === entries.length - 1 ? lastRef : undefined}>
+                <div className="msg me">
+                  <div className="bub">{entry.question}</div>
+                </div>
+                <div className="msg">
+                  {reply ? (
+                    <>
+                      <div className="bub">{reply.answer}</div>
+                      <div className="row wr">
+                        {reply.portalUrl && (
+                          <a className="b2" href={reply.portalUrl} target="_blank" rel="noopener noreferrer">
+                            <Icon name="external" size={18} /> Portal খুলুন
+                          </a>
+                        )}
+                        {reply.smsUri && (
+                          <a className="b2" href={reply.smsUri}>
+                            <Icon name="message" size={18} /> 16318 SMS
+                          </a>
+                        )}
+                        {action?.tab === 'split' && action.trainNumber && (
+                          <button type="button" className="b2" onClick={() => openFrom(reply, 'split')}>
+                            <Icon name="split" size={18} /> ব্রেক জার্নি
+                          </button>
+                        )}
+                        {action?.tab === 'board' && action.trainNumber && (
+                          <button type="button" className="b2" onClick={() => openFrom(reply, 'board')}>
+                            <Icon name="coach" size={18} /> Coach map
+                          </button>
+                        )}
+                      </div>
+                      <span className="mu sm">{sourceNote(reply)}</span>
+                    </>
+                  ) : (
+                    <div className="bub">
+                      <span className="dots" role="status" aria-label="উত্তর লিখছে">
+                        <i />
+                        <i />
+                        <i />
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <form className="chat-f" onSubmit={submit}>
+          <div className="ask">
+            <div className="chips" ref={chipsRef}>
+              {suggestions.map((q) => (
+                <button key={q} type="button" className="chip" disabled={busy} onClick={() => void chat.ask(q)}>
                   {q}
                 </button>
               ))}
             </div>
-          </>
-        )}
-        {entries.map((entry, i) => {
-          const { reply } = entry;
-          const action = reply?.suggestedAction;
-          return (
-            <div key={entry.id} className="net" ref={i === entries.length - 1 ? lastRef : undefined}>
-              <div className="msg me">
-                <div className="bub">{entry.question}</div>
-              </div>
-              <div className="msg">
-                {reply ? (
-                  <>
-                    <div className="bub">{reply.answer}</div>
-                    <div className="row wr">
-                      {reply.portalUrl && (
-                        <a className="b2" href={reply.portalUrl} target="_blank" rel="noopener noreferrer">
-                          <Icon name="external" size={18} /> {T('পোর্টাল', 'Portal')}
-                        </a>
-                      )}
-                      {reply.smsUri && (
-                        <a className="b2" href={reply.smsUri}>
-                          <Icon name="message" size={18} /> 16318 SMS
-                        </a>
-                      )}
-                      {action?.tab === 'split' && action.trainNumber && (
-                        <button type="button" className="b2" onClick={() => openFrom(reply, 'split')}>
-                          <Icon name="split" size={18} /> {T('ব্রেক জার্নি', 'Split journey')}
-                        </button>
-                      )}
-                      {action?.tab === 'board' && action.trainNumber && (
-                        <button type="button" className="b2" onClick={() => openFrom(reply, 'board')}>
-                          <Icon name="coach" size={18} /> {T('বগি ম্যাপ', 'Coach map')}
-                        </button>
-                      )}
-                    </div>
-                    <span className="mu sm">{sourceNote(reply)}</span>
-                  </>
-                ) : (
-                  <div className="bub">
-                    <span className="dots" role="status" aria-label={T('উত্তর লিখছে', 'Writing an answer')}>
-                      <i />
-                      <i />
-                      <i />
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <form className="chat-f" onSubmit={submit}>
-        <div className="row">
-          <input
-            ref={inputRef}
-            className="in gr"
-            value={text}
-            maxLength={MAX_QUESTION_CHARS}
-            onChange={(e) => setText(e.target.value)}
-            aria-label={T('আপনার প্রশ্ন', 'Your question')}
-            placeholder={T('প্রশ্ন লিখুন', 'Type a question')}
-          />
-          <button type="submit" className="b1" disabled={busy || !text.trim()} aria-label={T('পাঠান', 'Send')}>
-            <Icon name="send" />
-          </button>
-        </div>
-        <p className="mu sm">
-          {online
-            ? T('AI ভুল করতে পারে। খালি সিট আর live অবস্থান জানে না, পোর্টালে মিলিয়ে নিন।', 'AI can be wrong and cannot see free seats or live positions. Check the portal.')
-            : T('অফলাইনে শুধু app-এর সাধারণ উত্তর পাওয়া যাবে।', "Offline, only the app's basic answers are available.")}
-        </p>
-      </form>
-    </aside>
+            <button
+              type="button"
+              className="ask-n"
+              aria-label="আরও প্রশ্ন দেখুন"
+              onClick={() => {
+                const row = chipsRef.current;
+                if (!row) return;
+                const atEnd = row.scrollLeft + row.clientWidth >= row.scrollWidth - 4;
+                row.scrollTo({ left: atEnd ? 0 : row.scrollLeft + row.clientWidth * 0.7, behavior: 'smooth' });
+              }}
+            >
+              <Icon name="chevron" size={18} />
+            </button>
+          </div>
+          <div className="chat-i">
+            <input
+              ref={inputRef}
+              value={text}
+              maxLength={MAX_QUESTION_CHARS}
+              onChange={(e) => setText(e.target.value)}
+              aria-label="আপনার প্রশ্ন"
+              placeholder="এখানে লিখুন..."
+            />
+            <button type="submit" disabled={busy || !text.trim()} aria-label="পাঠান">
+              <Icon name="send" />
+            </button>
+          </div>
+          <p className="mu">
+            {online ? 'AI ভুল করতে পারে। খালি seat portal-এ দেখে নিন।' : 'Offline-এ শুধু app-এর সাধারণ উত্তর পাবেন।'}
+          </p>
+        </form>
+      </aside>
+    </>
   );
 }

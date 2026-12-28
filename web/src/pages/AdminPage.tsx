@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { normalizeBengaliDigits } from '../../../shared/nl-query';
 import type { PaymentRequest, PlanTier, PublicUser, RouteNotice, UserRole, UserStatus } from '../../../shared/types';
 import { Area, Inp, Seg } from '../components/fields';
 import { Icon } from '../components/Icon';
 import { api } from '../lib/api';
-import { errorText } from '../lib/format';
+import { errorText, planName, roleName } from '../lib/format';
 import { useUi } from '../lib/ui';
 
 const PRO_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -150,7 +151,7 @@ export function AdminPage({ currentUser }: { currentUser: PublicUser }) {
                   {u.email}
                   {u.phone ? ` · ${u.phone}` : ''}
                   <br />
-                  {u.role} · {u.planTier}
+                  {roleName(u.role, T)} · {planName(u.planTier)}
                   {u.planExpiresAt ? T(` · মেয়াদ ${u.planExpiresAt.slice(0, 10)}`, ` · until ${u.planExpiresAt.slice(0, 10)}`) : ''}
                 </div>
               </div>
@@ -184,7 +185,7 @@ export function AdminPage({ currentUser }: { currentUser: PublicUser }) {
                       })
                     }
                   >
-                    {T('Pro ৩০ দিন', 'Pro 30 days')}
+                    {T('Pro 30 দিন', 'Pro 30 days')}
                   </button>
                 </div>
               )}
@@ -263,9 +264,9 @@ export function AdminPage({ currentUser }: { currentUser: PublicUser }) {
               {notices.map((n) => (
                 <div key={n.id} className="li">
                   <div className="gr">
-                    <b>{T(n.titleBn, n.titleEn)}</b>
+                    <b>{T(normalizeBengaliDigits(n.titleBn), n.titleEn)}</b>
                     <div className="mu sm">
-                      {severityNames[n.severity]} · {T(n.bodyBn, n.bodyEn)}
+                      {severityNames[n.severity]} · {T(normalizeBengaliDigits(n.bodyBn), n.bodyEn)}
                     </div>
                   </div>
                   <button type="button" className="b2" onClick={() => void toggleNotice(n.id, !n.active)}>

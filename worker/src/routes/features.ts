@@ -1,6 +1,6 @@
 import { calculateBookingWindow } from '../../../shared/booking-window';
 import { STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shared/br-data';
-import { buildDefaultGroupSlots, isValidTrainRoute } from '../../../shared/planner';
+import { ANY_COACH, buildDefaultGroupSlots, isValidTrainRoute, MAX_GROUP_SEATS } from '../../../shared/planner';
 import type { PublicUser, SeatClassCode } from '../../../shared/types';
 import { json } from '../auth';
 import type { Env } from '../env';
@@ -207,7 +207,7 @@ export async function handleListGroupPlans(user: PublicUser, env: Env): Promise<
       toStationId: p.to_station_id,
       journeyDate: p.journey_date,
       classCode: p.class_code,
-      totalSeats: p.total_seats,
+      totalSeats: slotRows.reduce((sum, s) => sum + Number(s.seat_count), 0) || p.total_seats,
       notes: p.notes,
       createdAt: p.created_at,
       slots: (
@@ -260,7 +260,7 @@ export async function handleCreateGroupPlan(user: PublicUser, request: Request, 
     return json({ error: 'INVALID_JSON' }, 400);
   }
 
-  const totalSeats = Math.max(1, Math.min(16, Math.floor(body.totalSeats ?? 8)));
+  const totalSeats = Math.max(1, Math.min(MAX_GROUP_SEATS, Math.floor(Number(body.totalSeats)) || 1));
   const train = body.trainNumber ? TRAIN_BY_NUMBER[body.trainNumber] : undefined;
   if (!train || !body.fromStationId || !body.toStationId || !body.journeyDate) {
     return json({ error: 'VALIDATION_ERROR', message: 'Train, route, and journey date are required.' }, 422);
@@ -273,7 +273,7 @@ export async function handleCreateGroupPlan(user: PublicUser, request: Request, 
   const planId = crypto.randomUUID();
   const nowIso = new Date().toISOString();
   const title = (body.title ?? '').trim() || `Family ${totalSeats}-Seat Plan (${train.nameEn})`;
-  const defaultCoach = (body.targetCoach ?? 'CHA').trim().toUpperCase() || 'CHA';
+  const defaultCoach = body.targetCoach?.trim().toUpperCase() || ANY_COACH;
   const generatedSlots = buildDefaultGroupSlots(totalSeats, defaultCoach);
 
   const statements: D1PreparedStatement[] = [
@@ -289,7 +289,8 @@ export async function handleCreateGroupPlan(user: PublicUser, request: Request, 
       body.toStationId,
       body.journeyDate,
       body.classCode ?? 'SNIGDHA',
-      totalSeats,
+      // The column only accepts 1–16. The real size is the sum of the slots, which is what is read back.
+      Math.min(16, totalSeats),
       (body.notes ?? '').trim(),
       nowIso,
     ),

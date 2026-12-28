@@ -15,7 +15,7 @@ describe('Telegram Bot Commands & Expanded Bidirectional Dataset', () => {
   it('replies to /drop with Jan 1 2027 7-day drop info and 1-tap official portal button', () => {
     const res = buildTelegramCommandReply('/drop 705 2027-01-10', '99887766', 'https://rail.freebangla.com', fixedNow, true);
     expect(res.text).toContain('একতা এক্সপ্রেস');
-    expect(res.text).toContain('03 Jan 2027 · 08:00 AM BST');
+    expect(res.text).toContain('3 Jan 2027 · 8:00 AM');
     expect(JSON.stringify(res.replyMarkup)).toContain('eticket.railway.gov.bd/booking/train/search');
   });
 

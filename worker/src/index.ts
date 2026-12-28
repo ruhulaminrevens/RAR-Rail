@@ -230,7 +230,7 @@ export default {
           return applySecurityHeaders(await handleDeleteWatch(user, watchMatch[1], env));
         }
 
-        // Family Group Booking War-Room (4–16 seats multi-slot sync)
+        // Family Group Booking War-Room (multi-slot sync)
         if (path === '/api/group-plans' && method === 'GET') {
           return applySecurityHeaders(await handleListGroupPlans(user, env));
         }

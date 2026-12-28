@@ -1,11 +1,18 @@
 import { SEAT_CLASS_LABELS, STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
-import type { CoachPosition, SeatClassCode, TrainDefinition } from '../../../shared/types';
+import { formatClock } from '../../../shared/clock';
+import { ANY_COACH } from '../../../shared/planner';
+import { getLegTimes } from '../../../shared/rail-facts';
+import type { CoachPosition, PlanTier, SeatClassCode, TrainDefinition, UserRole } from '../../../shared/types';
 import type { Lang, Translate } from '../i18n';
 import { ApiError } from './api';
 
 export interface Option {
   value: string;
   label: string;
+  /** Second, smaller line in a searchable list. */
+  note?: string;
+  /** Other words that find this option. */
+  search?: string;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -45,20 +52,40 @@ export function formatDuration(minutes: number, T: Translate): string {
   return T(`${h} ঘ ${m} মি`, `${h}h ${m}m`);
 }
 
-export const trainOptions = (lang: Lang): Option[] =>
-  TRAINS.map((t) => ({ value: t.number, label: `${t.number} · ${trainName(t, lang)}` }));
+/** Every train. With a journey given, the trains that make it come first, earliest departure on top. */
+export function trainOptions(lang: Lang, from?: string, to?: string): Option[] {
+  const onRoute: Array<{ option: Option; departure: string }> = [];
+  const others: Option[] = [];
+  for (const t of TRAINS) {
+    const leg = from && to ? getLegTimes(t, from, to) : null;
+    const ends = `${stationName(t.stops[0].stationId, lang)} → ${stationName(t.stops[t.stops.length - 1].stationId, lang)}`;
+    const option: Option = {
+      value: t.number,
+      label: `${t.number} · ${trainName(t, lang)}`,
+      note: leg ? `${ends} · ${stationName(from!, lang)} ${formatClock(leg.departure)}` : ends,
+      search: `${t.nameEn} ${t.nameBn}`,
+    };
+    if (leg) onRoute.push({ option, departure: leg.departure });
+    else others.push(option);
+  }
+  onRoute.sort((a, b) => a.departure.localeCompare(b.departure));
+  return [...onRoute.map((r) => r.option), ...others];
+}
 
 export const stationOptions = (lang: Lang): Option[] =>
   STATIONS.map((s) => ({
     value: s.id,
     label: lang === 'bn' ? `${s.nameBn} · ${s.nameEn}` : `${s.nameEn} · ${s.nameBn}`,
+    search: s.aliases.join(' '),
   }));
 
-/** Stops of one train in travel order. Values that are not on the route stay visible instead of silently changing. */
-export function stopOptions(train: TrainDefinition, lang: Lang, keep: string[] = [], withTime = false): Option[] {
+/** Stops of one train in travel order, or every station while no train is chosen. Values that are not on the route stay visible instead of silently changing. */
+export function stopOptions(train: TrainDefinition | undefined, lang: Lang, keep: string[] = [], withTime = false): Option[] {
+  if (!train) return STATIONS.map((s) => ({ value: s.id, label: stationName(s.id, lang), search: `${s.nameEn} ${s.aliases.join(' ')}` }));
   const onRoute = train.stops.map((s) => ({
     value: s.stationId,
-    label: stationName(s.stationId, lang) + (withTime ? ` (${s.departure ?? s.arrival})` : ''),
+    search: STATION_BY_ID[s.stationId]?.nameEn,
+    label: stationName(s.stationId, lang) + (withTime ? ` (${formatClock(s.departure ?? s.arrival)})` : ''),
   }));
   const extra = keep
     .filter((id, i) => keep.indexOf(id) === i && !train.stops.some((s) => s.stationId === id))
@@ -68,6 +95,14 @@ export function stopOptions(train: TrainDefinition, lang: Lang, keep: string[] =
 
 export const classOptions = (lang: Lang, codes = Object.keys(SEAT_CLASS_LABELS) as SeatClassCode[]): Option[] =>
   codes.map((code) => ({ value: code, label: `${code} · ${SEAT_CLASS_LABELS[code][lang]}` }));
+
+export function roleName(role: UserRole, T: Translate): string {
+  return { admin: T('অ্যাডমিন', 'Admin'), family: T('পরিবার', 'Family'), user: T('সদস্য', 'Member') }[role];
+}
+
+export function planName(plan: PlanTier): string {
+  return { family_free: 'Family Free', free: 'Free', pro: 'Pro' }[plan];
+}
 
 const NOT_SEATS = ['ENGINE', 'POWER', 'DINING', 'GUARD'];
 
@@ -80,6 +115,11 @@ export function pickCoach(train: TrainDefinition, wanted: string, cls?: string):
   const coaches = seatCoaches(train);
   return (coaches.find((c) => c.code === wanted) ?? coaches.find((c) => c.classCode === cls) ?? coaches[0])?.code ?? wanted;
 }
+
+export const coachOptions = (train: TrainDefinition | undefined): Option[] =>
+  (train ? seatCoaches(train) : []).map((c) => ({ value: c.code, label: `${c.code} · ${c.classCode}`, search: c.labelBn }));
+
+export const coachName = (code: string, T: Translate): string => (code === ANY_COACH ? T('যেকোনো বগি', 'any coach') : T(`বগি ${code}`, `coach ${code}`));
 
 export function shareOnWhatsApp(text: string): void {
   window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');

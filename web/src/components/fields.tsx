@@ -6,14 +6,17 @@ export function Sel({
   value,
   options,
   onChange,
+  wide = false,
 }: {
   label: string;
   value: string;
   options: Option[];
   onChange: (value: string) => void;
+  /** Takes the full row of a two-column form on phones, for options that would be cut off. */
+  wide?: boolean;
 }) {
   return (
-    <label className="f">
+    <label className={wide ? 'f wide' : 'f'}>
       <span>{label}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map((o) => (

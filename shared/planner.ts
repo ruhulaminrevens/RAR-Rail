@@ -295,27 +295,32 @@ export function planSplitJourney(params: {
   };
 }
 
+/** 15 IDs with 4 seats each, about one full coach. */
+export const MAX_GROUP_SEATS = 60;
+
 /**
- * Helper to split a large family seat need (e.g. 8 seats) into compliant 1–4 seat slots per NID account.
+ * Shares a group over as few IDs as possible, 4 seats each at most, and as evenly as possible.
+ * 5 becomes 3 + 2 rather than 4 + 1, so nobody has to find a single seat alone.
  */
+export function splitGroupSeats(totalSeats: number): number[] {
+  const seats = Math.max(1, Math.min(MAX_GROUP_SEATS, Math.floor(totalSeats) || 1));
+  const ids = Math.ceil(seats / MAX_TICKETS_PER_ID);
+  const base = Math.floor(seats / ids);
+  return Array.from({ length: ids }, (_, i) => base + (i < seats % ids ? 1 : 0));
+}
+
+/** Stored as a group slot's coach when the family has not settled on one. */
+export const ANY_COACH = 'ANY';
+
+/** One slot for each ID of a group plan. */
 export function buildDefaultGroupSlots(
   totalSeats: number,
-  defaultCoach = 'CHA',
+  defaultCoach = ANY_COACH,
 ): Array<{ slotIndex: number; assigneeName: string; seatCount: number; targetCoach: string }> {
-  const clamped = Math.max(1, Math.min(16, Math.floor(totalSeats)));
-  const slots: Array<{ slotIndex: number; assigneeName: string; seatCount: number; targetCoach: string }> = [];
-  let remaining = clamped;
-  let index = 1;
-  while (remaining > 0) {
-    const take = Math.min(4, remaining);
-    slots.push({
-      slotIndex: index,
-      assigneeName: `Family ID #${index}`,
-      seatCount: take,
-      targetCoach: defaultCoach,
-    });
-    remaining -= take;
-    index++;
-  }
-  return slots;
+  return splitGroupSeats(totalSeats).map((seatCount, i) => ({
+    slotIndex: i + 1,
+    assigneeName: `Family ID #${i + 1}`,
+    seatCount,
+    targetCoach: defaultCoach,
+  }));
 }

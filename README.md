@@ -36,7 +36,7 @@
 | **Ads & Clutter** | Heavy ad banners & popups | **0% Ads — clean Bangla/English UI** |
 | **Jan 1, 2027 BR Rule** | Hardcoded 10-day assumption | **Auto-switches 10-Day → 7-Day Window** + Eid 8AM West / 2PM East |
 | **Direct Seats Sold Out?** | Manually check 30+ station pairs | **Smart Split-Journey Matrix** (Priority Hubs + `KNOWN/STALE/UNKNOWN` hygiene) |
-| **Need 8+ Family Seats?** | Juggling multiple NIDs blindly | **8-Seat Group Booking War-Room** (compliant 4+4 slots + live coach sync) |
+| **Need 8+ Family Seats?** | Juggling multiple NIDs blindly | **Group Booking War-Room** for any group size (compliant 1–4 seat slots + live coach sync) |
 | **Platform Boarding** | Running down the platform with luggage | **Offline Station Board (±1h/24h) + Coach Position Guide** (*"আপনার বগি কোথায় থামবে"*) |
 | **Live Train Location** | Public crowdsourced only | **Private Family "আমি ট্রেনে আছি" Relay** + **1-Tap `16318` SMS** + **1-Tap `BD Train Tracking`** |
 | **Ticket Archive & Cost** | Lost PDFs in WhatsApp | **Offline Ticket Vault** (Zero Cloud PII, local boarding pass & spend tracker) |
@@ -151,7 +151,7 @@ flowchart LR
 - **🧭 Smart Split-Journey Matrix:** Evaluates direct vs. 1-break routes (`1 + 2(n-2)` pairs) prioritizing high-quota junction hubs (`Tangail`, `Ullapara`, `Natore`, `Santahar`, `Bhairab Bazar`, `Akhaura`, `Cumilla`, `Feni`), enforces `KNOWN | UNKNOWN | STALE | ERROR` hygiene (never coerces stale/unknown data into `0`), and resolves Asia/Dhaka overnight `origin_date` vs. `boarding_date`.
 - **🚉 Offline Station Board (±1h / ±3h / 24h) & Coach Position Guide:** Works 100% offline inside the train! See every train passing any station within your chosen window and inspect the rake order from the locomotive so your family stands at the exact right platform zone.
 - **📡 Private Family Live Train Relay:** Family members on board tap **"ফ্যামিলিকে অবস্থান জানান"** to share their current station & delay privately with family members picking them up—complemented by 1-tap **Official 16318 SMS** and **BD Train Tracking** app handoff.
-- **👨‍👩‍👧‍👦 8-Seat Multi-ID Family Group Booking War-Room:** Respects Bangladesh Railway's strict **4-seat per NID** limit by dividing 5–16 family seats into coordinated slots (`4+4`, `4+4+2`, etc.), each with its own pre-filled portal link and live coach/seat confirmation sync.
+- **👨‍👩‍👧‍👦 8-Seat Multi-ID Family Group Booking War-Room:** Respects Bangladesh Railway's strict **4-seat per NID** limit by dividing any group up to 60 seats into even slots (`3+2`, `4+4`, `4+4+4+3+3`, etc.), each with its own pre-filled portal link and live coach/seat confirmation sync.
 - **🎫 Zero-Cloud-PII Offline Ticket Vault:** Store booked coach, seat numbers, PNR, fare totals, and destination wake-up reminders strictly on your device (`localStorage`/PWA cache) with 1-tap WhatsApp trip summary sharing.
 - **🛡️ Registration, Admin Approval & Future Subscription Architecture:** Every new user registers into a `pending` queue until Super Admin approves them in `/admin` with role (`family` / `user`), tier (`family_free` / `free` / `pro`), watch quota, and optional `plan_expires_at`.
 
