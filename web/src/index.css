@@ -1,26 +1,26 @@
 /* RAR Rail design system. Colours follow the color-scheme meta tag, see lib/theme.ts. */
 :root {
-  --bg: light-dark(#f1f3fb, #0a0d1f);
-  --sf: light-dark(#fff, #12172f);
-  --s2: light-dark(#f5f6fd, #1a2040);
-  --ln: light-dark(#dfe3f2, #262d52);
-  --ln2: light-dark(#a9b1d2, #505a8c);
-  --tx: light-dark(#141a38, #eef0fc);
-  --mu: light-dark(#545d82, #a7afd4);
+  --bg: light-dark(#eef5fa, #06121d);
+  --sf: light-dark(#fff, #0d1e2d);
+  --s2: light-dark(#f3f8fc, #142a3d);
+  --ln: light-dark(#d6e4ee, #1f3a50);
+  --ln2: light-dark(#9db7c8, #44657d);
+  --tx: light-dark(#0b2233, #e8f3fa);
+  --mu: light-dark(#47637a, #9fbacd);
   /* Brand: buttons, links and what is chosen */
-  --br: light-dark(#4338ca, #a3a6ff);
-  --brs: light-dark(#e8e8ff, #272b62);
-  --on: light-dark(#fff, #10123a);
-  --btn: linear-gradient(135deg, light-dark(#4f46e5, #b4b6ff), light-dark(#4338ca, #9498fb));
-  --mk: linear-gradient(135deg, #6d5df6, #4338ca);
+  --br: light-dark(#0369a1, #58c4f6);
+  --brs: light-dark(#dcf0fb, #113a54);
+  --on: light-dark(#fff, #04202f);
+  --btn: linear-gradient(135deg, light-dark(#0874ae, #7cd3fa), light-dark(#03608f, #3fb2ea));
+  --mk: linear-gradient(135deg, #17a2c9, #0369a1);
   /* The menu and the journey panel stay deep in both themes */
-  --side: light-dark(#141a4d, #0e1229);
-  --hero: light-dark(#1b2163, #1a2055);
-  --hero2: light-dark(#323a8c, #333b80);
-  --glow: light-dark(#5439b4, #4a35a0);
-  --htx: #f5f6ff;
-  --hmu: #bcc3ee;
-  --hln: #7a83c9;
+  --side: light-dark(#07304a, #081826);
+  --hero: light-dark(#0a3d5e, #0c3049);
+  --hero2: light-dark(#1c6187, #1d5273);
+  --glow: light-dark(#07555f, #0a5560);
+  --htx: #f2faff;
+  --hmu: #b9d9ea;
+  --hln: #5f9dbd;
   /* Signal: the countdown and chosen seats */
   --sig: #ffb52e;
   --sigi: #2a1b00;
@@ -34,7 +34,7 @@
   --bls: light-dark(#e0eefc, #14294a);
   --rd: light-dark(#b3261e, #ff9f97);
   --rds: light-dark(#fce5e3, #421c22);
-  --lift: 0 1px 2px light-dark(#1b216314, #0000), 0 6px 20px light-dark(#1b21630d, #0000);
+  --lift: 0 1px 2px light-dark(#0a3d5e14, #0000), 0 6px 20px light-dark(#0a3d5e0d, #0000);
 }
 
 body {
@@ -788,8 +788,8 @@ body {
   padding: 4px 2px 10px;
 }
 .cc {
-  flex: none;
-  width: 62px;
+  flex: 1 0 70px;
+  max-width: 116px;
   min-height: 60px;
   border: 1px solid var(--ln2);
   border-radius: 8px;
@@ -1350,7 +1350,7 @@ body {
   background: none;
   line-height: 0;
   /* The robot is white, so on light pages the shadow draws its edge. */
-  filter: drop-shadow(0 0 1px #141a4db3) drop-shadow(0 4px 8px #0004);
+  filter: drop-shadow(0 0 1px #07304ab3) drop-shadow(0 4px 8px #0004);
 }
 .robot {
   flex: none;
@@ -1361,7 +1361,7 @@ body {
 }
 .chat-h .robot,
 .card .robot {
-  filter: drop-shadow(0 0 1px #141a4db3);
+  filter: drop-shadow(0 0 1px #07304ab3);
 }
 
 /* RAR AI chat: a full sheet on phones, a side panel on larger screens */

@@ -39,10 +39,13 @@ export function Pick({
 
   const found = useMemo(() => {
     const words = fold(query).split(/\s+/).filter(Boolean);
-    return options.filter((o) => {
+    const hits = options.filter((o) => {
       const text = fold(` ${o.label} ${o.note ?? ''} ${o.search ?? ''}`);
       return words.every((w) => text.includes(` ${w}`));
     });
+    // A typed coach code or train number comes first, so "CHA" gives coach CHA and not a "Chair" coach
+    const exact = (o: Option) => fold(o.value).trim() === words.join(' ');
+    return [...hits.filter(exact), ...hits.filter((o) => !exact(o))];
   }, [options, query]);
   const other = query.trim().toUpperCase();
   const offerOther = allowOther && other.length > 0 && other.length <= 8 && !options.some((o) => o.value === other);

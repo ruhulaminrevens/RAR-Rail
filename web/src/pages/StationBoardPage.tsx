@@ -389,11 +389,9 @@ export function StationBoardPage({ jump }: { jump: Jump }) {
               </div>
             )}
             <div className="g2">
-              {rideDefinition && (
-                <a className="b2" href={buildOfficial16318SmsUri(rideTrain)}>
-                  <Icon name="message" /> 16318 SMS
-                </a>
-              )}
+              <a className="b2" href={rideTrain || trainNumber ? buildOfficial16318SmsUri(rideTrain || trainNumber) : 'sms:16318'}>
+                <Icon name="message" /> 16318 SMS
+              </a>
               <a className="b2" href={BD_TRAIN_TRACKING_PLAY_URL} target="_blank" rel="noopener noreferrer">
                 <Icon name="external" /> BD Train Tracking
               </a>
