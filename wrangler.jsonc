@@ -16,10 +16,10 @@
     "enabled": true,
     "head_sampling_rate": 1
   },
-  // Uncomment after adding freebangla.com to Cloudflare DNS:
-  // "routes": [
-  //   { "pattern": "rail.freebangla.com", "custom_domain": true }
-  // ],
+  // Requires the freebangla.com zone to be active on this Cloudflare account; deploy fails otherwise.
+  "routes": [
+    { "pattern": "rail.freebangla.com", "custom_domain": true }
+  ],
   "assets": {
     "directory": "./dist/client",
     "binding": "ASSETS",
