@@ -1,8 +1,10 @@
+import { SEAT_COUNT_TTL_MS, type SeatCounts } from '../../../shared/extension-link';
 import type { GroupBookingPlan, LocalVaultTicket, PublicUser } from '../../../shared/types';
 
 const VAULT_KEY = 'rar-rail-offline-ticket-vault-v1';
 const LOCAL_GROUP_PLANS_KEY = 'rar-rail-local-group-plans-v1';
 const LAST_TRAIN_KEY = 'rar-rail-last-train';
+const SEAT_COUNTS_KEY = 'rar-rail-seat-counts-v1';
 const LANG_KEY = 'rar-rail-lang';
 const APPROVED_DEVICE_KEY = 'rar-rail-approved-device-v1';
 
@@ -69,9 +71,29 @@ export function clearPrivateClientCache(): void {
   try {
     localStorage.removeItem(LOCAL_GROUP_PLANS_KEY);
     localStorage.removeItem(LAST_TRAIN_KEY);
+    localStorage.removeItem(SEAT_COUNTS_KEY);
     localStorage.removeItem(APPROVED_DEVICE_KEY);
   } catch {
     // ignore
+  }
+}
+
+/** Seat counts an extension sent in the last few minutes, newest first. Each search on the portal adds one. */
+export function loadSeatCounts(): SeatCounts[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(SEAT_COUNTS_KEY) ?? '[]');
+    return Array.isArray(saved) ? (saved as SeatCounts[]).filter((c) => Date.now() - c.at < SEAT_COUNT_TTL_MS) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addSeatCounts(counts: SeatCounts): void {
+  const others = loadSeatCounts().filter((c) => c.fromId !== counts.fromId || c.toId !== counts.toId || c.date !== counts.date);
+  try {
+    localStorage.setItem(SEAT_COUNTS_KEY, JSON.stringify([counts, ...others].slice(0, 30)));
+  } catch {
+    // ignore storage quota failure
   }
 }
 

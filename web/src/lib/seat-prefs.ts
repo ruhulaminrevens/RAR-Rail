@@ -22,7 +22,6 @@ export interface SeatPrefs {
   /** Minutes; "0" means until Stop is pressed. */
   retryLimit: '10' | '30' | '60' | '0';
   sound: boolean;
-  agreeDisclaimer: boolean;
 }
 
 export const DEFAULT_SEAT_PREFS: SeatPrefs = {
@@ -46,7 +45,6 @@ export const DEFAULT_SEAT_PREFS: SeatPrefs = {
   retryEvery: '3',
   retryLimit: '30',
   sound: true,
-  agreeDisclaimer: false,
 };
 
 const KEY = 'rar-rail-seat-prefs-v1';

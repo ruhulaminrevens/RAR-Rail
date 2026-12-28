@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { buildOfficialPortalUrl, calculateBookingWindow } from '../../../shared/booking-window';
 import { findTrainsBetween, STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shared/br-data';
+import { withExtensionSettings } from '../../../shared/extension-link';
 import type { SeatClassCode } from '../../../shared/types';
+import { ExtensionCard } from '../components/ExtensionCard';
 import { Inp, Seg, Sel, Tgl } from '../components/fields';
 import { Icon } from '../components/Icon';
 import { Pick } from '../components/Pick';
@@ -10,6 +12,7 @@ import { loadSeatPrefs, sampleSeats, saveSeatPrefs, seatNumber, type SeatPrefs }
 import { useUi, type Jump } from '../lib/ui';
 
 const SLOTS = ['12am–6am', '6am–12pm', '12pm–6pm', '6pm–12am'];
+const SLOT_IDS = ['00-06', '06-12', '12-18', '18-24'] as const;
 const SEAT_ROWS = 5;
 const SEAT_COLUMNS = 12;
 const STEP_MS = 700;
@@ -128,18 +131,44 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
       `${T('বগি', 'Coach')}: ${coach === 'auto' ? 'Auto' : coach} · ${T('আগে', 'First')}: ${prefs.coachFirst || '–'} · ${T('বাদ', 'Skip')}: ${prefs.coachSkip || '–'}`,
       `${T('শুধু একই বা পাশের সারি', 'Same or next row only')}: ${yesNo(prefs.sameRows)} · ${T('সম্ভাবনা বাড়ান', 'More chances')}: ${yesNo(prefs.flexSeats)} · XTR: ${yesNo(prefs.xtr)}`,
       `Arm: ${releaseDate} ${prefs.releaseTime}`,
-      `Auto Retry: ${prefs.retry ? `${prefs.retryEvery}s / ${prefs.retryLimit === '0' ? 'Stop' : `${prefs.retryLimit} min`}` : 'OFF'} · ${T('শব্দ', 'Sound')}: ${yesNo(prefs.sound)} · I AGREE: ${yesNo(prefs.agreeDisclaimer)}`,
-      `7.1.1: Comfort ${prefs.comfort}${trip.seats === 2 ? ` · ${nameOf(pairOptions, prefs.pair)}` : ''} · ${T('সব বগি তুলনা', 'Compare coaches')}: ${yesNo(prefs.scanCoaches)}`,
+      `Auto Retry: ${prefs.retry ? `${prefs.retryEvery}s / ${prefs.retryLimit === '0' ? 'Stop' : `${prefs.retryLimit} min`}` : 'OFF'} · ${T('শব্দ', 'Sound')}: ${yesNo(prefs.sound)}`,
+      `Assist 7.2: Comfort ${prefs.comfort}${trip.seats === 2 ? ` · ${nameOf(pairOptions, prefs.pair)}` : ''} · ${T('সব বগি তুলনা', 'Compare coaches')}: ${yesNo(prefs.scanCoaches)}`,
     ].join('\n');
   }
 
-  function copyAndOpen() {
-    // Both start inside the tap: browsers block a new tab that opens after waiting.
+  const extensionUrl = () =>
+    withExtensionSettings(portalUrl, {
+      train: train?.number ?? '',
+      slot: SLOT_IDS[SLOTS.indexOf(prefs.slot)] ?? '06-12',
+      backups: [prefs.backup1, prefs.backup2].filter(Boolean).map((b) => b.split(' ') as [string, string]),
+      count: trip.seats,
+      min: minSeats === 'exact' ? trip.seats : Number(minSeats),
+      comfort: prefs.comfort,
+      pair: prefs.pair === 'prefer' ? 'prefer_together' : prefs.pair,
+      sameRows: prefs.sameRows,
+      flex: prefs.flexSeats,
+      coach,
+      first: prefs.coachFirst,
+      skip: prefs.coachSkip,
+      scan: prefs.scanCoaches,
+      xtr: prefs.xtr,
+      release: { date: releaseDate, time: prefs.releaseTime },
+      retry: prefs.retry,
+      every: Number(prefs.retryEvery),
+      limit: Number(prefs.retryLimit),
+      sound: prefs.sound,
+    });
+
+  function openWithSettings() {
+    window.open(extensionUrl(), '_blank', 'noopener,noreferrer');
+    say(T('Settings সহ পোর্টাল খুলেছে। Extension-এর panel-এ মিলিয়ে দেখে Run বা Arm দিন।', 'The portal opened with your settings. Check them in the extension panel, then press Run or Arm.'));
+  }
+
+  function copySettings() {
     const copied = navigator.clipboard?.writeText(settingsText()) ?? Promise.reject(new Error('no clipboard'));
-    window.open(portalUrl, '_blank', 'noopener,noreferrer');
     copied.then(
-      () => say(T('Settings copy হয়েছে। Extension-এর panel-এ মিলিয়ে বসান।', 'Settings copied. Match them in the extension panel.')),
-      () => say(T('Copy করা যায়নি। পোর্টাল খোলা হয়েছে।', 'Could not copy. The portal has been opened.')),
+      () => say(T('Settings copy হয়েছে।', 'Settings copied.')),
+      () => say(T('Copy করা যায়নি।', 'Could not copy.')),
     );
   }
 
@@ -149,8 +178,8 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
         <h1>{T('সিট সহকারী', 'Seat assistant')}</h1>
         <p className="mu">
           {T(
-            'আপনার দুই extension-এর সব পছন্দ এক জায়গায়। এখানে ঠিক করে রাখুন, টিকিট খোলার সময় extension-এ মিলিয়ে নিন।',
-            'All choices of both extensions in one place. Prepare them here, then match them in the extension when tickets open.',
+            'আপনার দুই extension-এর সব পছন্দ এক জায়গায়। এখানে ঠিক করুন, নিচের button চাপলে extension-এর panel-এ নিজে বসে যাবে।',
+            'All choices of both extensions in one place. Set them here; the button below fills them into the extension panel.',
           )}
         </p>
       </div>
@@ -290,7 +319,7 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
               onChange={(v) => set({ minSeats: v as SeatPrefs['minSeats'] })}
             />
             <Seg
-              label={T('Comfort mode (Assist 7.1.1)', 'Comfort mode (Assist 7.1.1)')}
+              label={T('Comfort mode (Assist 7.2)', 'Comfort mode (Assist 7.2)')}
               value={prefs.comfort}
               options={[
                 ['strict', 'Strict'],
@@ -319,7 +348,7 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
             </p>
             {trip.seats === 2 && (
               <Sel
-                label={T('2টি সিটের পছন্দ (Assist 7.1.1)', 'For two seats (Assist 7.1.1)')}
+                label={T('2টি সিটের পছন্দ (Assist 7.2)', 'For two seats (Assist 7.2)')}
                 value={prefs.pair}
                 options={pairOptions}
                 onChange={(v) => set({ pair: v as SeatPrefs['pair'] })}
@@ -371,7 +400,7 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
             </div>
             <Tgl
               label={T('সব বগি তুলনা করুন', 'Compare all coaches')}
-              hint={T('সেরা group পেতে সব উপযুক্ত বগি দেখে (Assist 7.1.1)', 'Checks every suitable coach for the best group (Assist 7.1.1)')}
+              hint={T('সেরা group পেতে সব উপযুক্ত বগি দেখে (Assist 7.2)', 'Checks every suitable coach for the best group (Assist 7.2)')}
               checked={prefs.scanCoaches}
               onChange={(scanCoaches) => set({ scanCoaches })}
             />
@@ -449,12 +478,18 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
               </div>
             )}
             <Tgl label={T('ফলাফল শব্দে জানান', 'Play a sound with the result')} checked={prefs.sound} onChange={(sound) => set({ sound })} />
-            <Tgl
-              label={T('Disclaimer-এ I AGREE নিজে চাপুক', 'Press I AGREE on the disclaimer')}
-              hint={T('শুধু পোর্টালের Disclaimer; শর্ত পড়ে চালু করবেন', "Only the portal's disclaimer; read it before turning this on")}
-              checked={prefs.agreeDisclaimer}
-              onChange={(agreeDisclaimer) => set({ agreeDisclaimer })}
-            />
+            <div className="li">
+              <div className="gr">
+                <b>{T('Disclaimer-এ I AGREE নিজে চাপা', 'Press I AGREE on the disclaimer')}</b>
+                <div className="mu sm">
+                  {T(
+                    'পোর্টালের শর্ত পড়ে extension-এর panel থেকে নিজে চালু করবেন। এখান থেকে এটা পাঠানো হয় না।',
+                    "Read the portal's terms and turn this on in the extension panel yourself. It is never sent from here.",
+                  )}
+                </div>
+              </div>
+              <span className="tag">{T('Extension-এ', 'In the extension')}</span>
+            </div>
             <div className="li">
               <div className="gr">
                 <b>Auto Continue</b>
@@ -466,48 +501,7 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
             </div>
           </section>
 
-          <section className="card">
-            <h2>Extension</h2>
-            {(
-              [
-                ['RAR Rail Assist Pro 0.9.4', T('Chrome, Edge, আর Android-এ Firefox', 'Chrome, Edge, and Firefox on Android'), 'RAR-Rail-Assist-Pro'],
-                ['RAR Rail Assist 7.1.1', T('Comfort mode আর সব বগি তুলনা', 'Comfort mode and coach comparison'), 'RAR-Rail-Assist'],
-              ] as const
-            ).map(([name, detail, repo]) => (
-              <div key={repo} className="li">
-                <div className="gr">
-                  <b>{name}</b>
-                  <div className="mu sm">{detail}</div>
-                </div>
-                <a
-                  className="b2"
-                  href={`https://github.com/ruhulaminrevens/${repo}/releases/latest`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Icon name="download" /> Download
-                </a>
-              </div>
-            ))}
-            <p className="mu sm">
-              {T(
-                'Download করতে RAR-এর GitHub login লাগে। পরের extension update-এ এই পছন্দগুলো নিজে যাবে, আর সিটের ফলাফল app-এ ফিরবে।',
-                "Downloading needs the RAR GitHub login. The next extension update will read these choices itself and send seat results back to the app.",
-              )}
-            </p>
-            <details className="fold">
-              <summary>{T('Shortcut ও diagnostics', 'Shortcuts and diagnostics')}</summary>
-              <div className="net sm">
-                <p>Alt+Shift+R: Run · Alt+Shift+S: Stop · Alt+Shift+H: panel</p>
-                <p>
-                  {T(
-                    'সিট Preview, পেজ আবার পড়া, Diagnostics আর Timing সেভ করার button extension-এর panel-এ আছে।',
-                    'Seat preview, reading the page again, and saving diagnostics or timing are in the extension panel.',
-                  )}
-                </p>
-              </div>
-            </details>
-          </section>
+          <ExtensionCard />
         </div>
       </div>
 
@@ -520,9 +514,14 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
           )}
         </div>
       </div>
-      <button type="button" className="b1" onClick={copyAndOpen}>
-        <Icon name="puzzle" /> {T('Settings copy করে পোর্টাল খুলুন', 'Copy settings and open the portal')}
-      </button>
+      <div className="bt">
+        <button type="button" className="b1" onClick={openWithSettings}>
+          {T('Settings সহ খুলুন', 'Open with settings')}
+        </button>
+        <button type="button" className="b2" onClick={copySettings}>
+          {T('Settings copy', 'Copy settings')}
+        </button>
+      </div>
     </>
   );
 }

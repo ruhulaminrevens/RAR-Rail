@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addDaysToIsoDate, getDhakaTodayIso } from '../../shared/booking-window';
+import { isExtensionLink, readExtensionLink } from '../../shared/extension-link';
 import type { PublicUser, RouteNotice } from '../../shared/types';
 import { AuthGate } from './components/AuthGate';
 import { Icon, type IconName } from './components/Icon';
@@ -10,7 +11,7 @@ import type { Lang } from './i18n';
 import { api } from './lib/api';
 import { planName, roleName } from './lib/format';
 import { disablePush, refreshPush } from './lib/push';
-import { canUseOfflinePlanner, clearPrivateClientCache, loadLang, rememberApproval, saveLang } from './lib/storage';
+import { addSeatCounts, canUseOfflinePlanner, clearPrivateClientCache, loadLang, loadLastTrain, rememberApproval, saveLang } from './lib/storage';
 import { applyColorScheme, getStoredColorScheme, syncColorSchemeAcrossTabs, type ColorSchemePref } from './lib/theme';
 import { PAGE_KEYS, UiContext, type Jump, type PageKey, type Trip, type Ui } from './lib/ui';
 import { AdminPage } from './pages/AdminPage';
@@ -178,6 +179,39 @@ export function App() {
     setVisit((prev) => ({ n: prev.n + 1, jump }));
     setMoreOpen(false);
   }, []);
+
+  // A browser extension opens the app with the held seats or with the seat counts of a search page.
+  useEffect(() => {
+    function receive() {
+      const { hash, pathname, search } = window.location;
+      if (!isExtensionLink(hash)) return;
+      window.history.replaceState(null, '', pathname + search);
+      const sent = readExtensionLink(hash);
+      if (sent?.kind === 'result') {
+        go('vault', {
+          train: sent.train,
+          from: sent.fromId,
+          to: sent.toId,
+          date: sent.date,
+          cls: sent.classCode,
+          coach: sent.coach,
+          seats: sent.seats.length,
+          heldSeats: sent.seats.map((s) => (s.startsWith(`${sent.coach}-`) ? s.slice(sent.coach.length + 1) : s)).join(', '),
+        });
+      } else if (sent) {
+        addSeatCounts(sent);
+        const last = sent.rows.filter((r) => r.train === loadLastTrain());
+        const best = (last.length ? last : sent.rows).reduce((a, b) => (b.count > a.count ? b : a));
+        go('split', { train: best.train, cls: best.classCode, from: sent.fromId, to: sent.toId, date: sent.date });
+      } else {
+        const bn = loadLang() === 'bn';
+        say(bn ? 'Extension-এর তথ্য পুরোনো বা অসম্পূর্ণ, তাই নেওয়া হয়নি। আবার পাঠান।' : 'The extension data was old or incomplete, so it was not used. Send it again.');
+      }
+    }
+    receive();
+    window.addEventListener('hashchange', receive);
+    return () => window.removeEventListener('hashchange', receive);
+  }, [go, say]);
 
   const closeChat = useCallback(() => setChatOpen(false), []);
 
@@ -361,7 +395,7 @@ export function App() {
               {current === 'seat' && <SeatAssistantPage jump={visit.jump} />}
               {current === 'board' && <StationBoardPage jump={visit.jump} />}
               {current === 'group' && <GroupBookingPage />}
-              {current === 'vault' && <TicketVaultPage />}
+              {current === 'vault' && <TicketVaultPage jump={visit.jump} />}
               {current === 'admin' && user && <AdminPage currentUser={user} />}
               {current === 'settings' && (
                 <SettingsPage

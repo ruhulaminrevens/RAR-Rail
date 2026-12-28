@@ -1,4 +1,5 @@
 import type { ChatMessage, RailChatAnswer } from '../../../shared/ai-chat';
+import type { ExtensionFile } from '../../../shared/extension-files';
 import type { NotifyPrefs, NotifySettings } from '../../../shared/notify';
 import type {
   FamilyCheckin,
@@ -151,6 +152,14 @@ export const api = {
     minutesBefore: number;
   }) => request<{ ok: boolean; scheduled: boolean }>('/api/alarms', { method: 'POST', body: JSON.stringify(payload) }),
   deleteAlarm: (id: string) => request<{ ok: boolean }>(`/api/alarms/${id}`, { method: 'DELETE' }),
+
+  getExtensions: () => request<{ files: ExtensionFile[] }>('/api/extensions'),
+  adminPutExtension: (file: File) =>
+    request<{ file: ExtensionFile }>(`/api/admin/extensions/${encodeURIComponent(file.name)}`, {
+      method: 'PUT',
+      body: file,
+      headers: { 'content-type': 'application/zip' },
+    }),
 
   adminListUsers: () => request<{ users: PublicUser[] }>('/api/admin/users'),
   adminUpdateUser: (
