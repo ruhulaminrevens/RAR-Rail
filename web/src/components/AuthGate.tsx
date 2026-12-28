@@ -1,11 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import type { PublicUser } from '../../../shared/types';
+import type { Lang } from '../i18n';
+import { api } from '../lib/api';
+import { errorText } from '../lib/format';
+import { Inp, Seg } from './fields';
 import { Icon } from './Icon';
-import { COPY, type Lang } from '../i18n';
-import { api, ApiError } from '../lib/api';
 
 interface AuthGateProps {
   lang: Lang;
+  onChangeLang: (lang: Lang) => void;
   user: PublicUser | null;
   onAuthenticated: (user: PublicUser) => void;
   onLogout: () => void;
@@ -13,14 +16,8 @@ interface AuthGateProps {
   onEnterOfflineMode?: () => void;
 }
 
-export function AuthGate({
-  lang,
-  user,
-  onAuthenticated,
-  onLogout,
-  onEnterOfflineMode,
-}: AuthGateProps) {
-  const t = COPY[lang];
+export function AuthGate({ lang, onChangeLang, user, onAuthenticated, onLogout, onEnterOfflineMode }: AuthGateProps) {
+  const T = (bn: string, en: string) => (lang === 'bn' ? bn : en);
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -29,214 +26,154 @@ export function AuthGate({
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Logged in, but waiting for Admin Approval or Suspended
-  if (user && user.status !== 'approved') {
-    const isPending = user.status === 'pending';
-    return (
-      <div className="auth-wrap">
-        <section className="card auth-card">
-          <div className="brand-lockup">
-            <div className="brand-mark"><Icon name="train" size={20} /></div>
-            <div>
-              <h1 className="brand-title">{t.appName}</h1>
-              <p className="brand-sub">{t.appSubtitle}</p>
-            </div>
-          </div>
-
-          <div className={`notice-banner ${isPending ? 'notice-warning' : 'notice-critical'}`}>
-            <Icon name={isPending ? 'timer' : 'ban'} />
-            <div>
-              <strong>
-                {isPending
-                  ? t.pendingTitle
-                  : lang === 'bn'
-                    ? 'অ্যাকাউন্ট স্থগিত / প্রত্যাখ্যাত'
-                    : 'Account Suspended / Rejected'}
-              </strong>
-              <p className="muted" style={{ margin: '6px 0 0' }}>
-                {isPending
-                  ? t.pendingDesc
-                  : lang === 'bn'
-                    ? 'অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।'
-                    : 'Please contact the administrator for access.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="card-subtle" style={{ fontSize: '0.84rem' }}>
-            <div>
-              <strong>{user.name}</strong> ({user.email})
-            </div>
-            <div className="muted">
-              Status: <span className="mono">{user.status.toUpperCase()}</span> · Tier:{' '}
-              <span className="mono">{user.planTier}</span>
-            </div>
-          </div>
-
-          <div className="row-actions">
-            <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
-              <Icon name="refresh" size={16} /> {lang === 'bn' ? 'স্ট্যাটাস রিফ্রেশ করুন' : 'Check Approval Status'}
-            </button>
-            <button type="button" className="btn btn-danger" onClick={onLogout}>
-              {t.signOut}
-            </button>
-          </div>
-        </section>
-      </div>
-    );
-  }
-
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
     try {
-      if (mode === 'register') {
-        const res = await api.register({ email, password, name, phone: phone || undefined });
-        onAuthenticated(res.user);
-      } else {
-        const res = await api.login({ email, password });
-        onAuthenticated(res.user);
-      }
+      const res =
+        mode === 'register'
+          ? await api.register({ email, password, name, phone: phone || undefined })
+          : await api.login({ email, password });
+      onAuthenticated(res.user);
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError(
-          lang === 'bn'
-            ? 'সার্ভারে সংযোগ পাওয়া যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।'
-            : 'Could not reach server. Check your connection and try again.',
-        );
-      }
+      setError(errorText(err, T));
     } finally {
       setSubmitting(false);
     }
   }
 
+  const waiting = user && user.status !== 'approved' ? user : null;
+  const pending = waiting?.status === 'pending';
+
   return (
-    <div className="auth-wrap">
-      <section className="card auth-card">
-        <div className="brand-lockup">
-          <div className="brand-mark"><Icon name="train" size={20} /></div>
-          <div>
-            <h1 className="brand-title">{t.appName}</h1>
-            <p className="brand-sub">{t.appSubtitle}</p>
+    <div className="rr">
+      <div className="auth">
+        <div className="row sb">
+          <div className="brand">
+            <span className="mark">
+              <Icon name="train" />
+            </span>
+            RAR Rail
           </div>
-        </div>
-
-        <p className="muted" style={{ margin: 0 }}>
-          {lang === 'bn'
-            ? 'প্রথমবার রেজিস্ট্রেশনের পর অ্যাডমিন অনুমোদন করলে ক্লাউড সিঙ্ক, Telegram অ্যালার্ট ও ৮-সিট গ্রুপ ওয়ার-রুম চালু হবে।'
-            : 'New accounts require Admin Approval before accessing synced family watches, Telegram alerts & Group Booking War-Room.'}
-        </p>
-
-        <div className="segmented">
           <button
             type="button"
-            className={`btn btn-sm ${mode === 'login' ? 'btn-primary' : ''}`}
-            onClick={() => {
-              setMode('login');
-              setError(null);
-            }}
+            className="ib"
+            onClick={() => onChangeLang(lang === 'bn' ? 'en' : 'bn')}
+            aria-label={lang === 'bn' ? 'Switch to English' : 'বাংলায় দেখুন'}
           >
-            {lang === 'bn' ? 'লগইন' : 'Sign In'}
-          </button>
-          <button
-            type="button"
-            className={`btn btn-sm ${mode === 'register' ? 'btn-primary' : ''}`}
-            onClick={() => {
-              setMode('register');
-              setError(null);
-            }}
-          >
-            {lang === 'bn' ? 'নতুন রেজিস্ট্রেশন' : 'Register'}
+            {lang === 'bn' ? 'EN' : 'বাং'}
           </button>
         </div>
 
-        {error && (
-          <div className="notice-banner notice-critical" role="alert">
-            <Icon name="alert" />
-            <span>{error}</span>
-          </div>
+        {waiting ? (
+          <section className="card">
+            <div className="row">
+              <span className={pending ? 'tag a' : 'tag r'}>
+                <Icon name={pending ? 'timer' : 'ban'} size={15} />{' '}
+                {pending ? T('অপেক্ষায়', 'Pending') : T('স্থগিত', 'Suspended')}
+              </span>
+            </div>
+            <h1>
+              {pending
+                ? T('অনুমোদনের অপেক্ষায় আছে', 'Waiting for approval')
+                : T('অ্যাকাউন্ট এখন বন্ধ আছে', 'This account is not active')}
+            </h1>
+            <p className="mu">
+              {pending
+                ? T(
+                    'রেজিস্ট্রেশন জমা হয়েছে। অ্যাডমিন অনুমোদন দিলে সব feature চালু হবে।',
+                    'Your registration was received. Everything opens once the admin approves it.',
+                  )
+                : T('আবার চালু করতে অ্যাডমিনের সাথে যোগাযোগ করুন।', 'Please contact the admin to get access again.')}
+            </p>
+            <div className="kv">
+              <div>
+                <span>{T('নাম', 'Name')}</span>
+                <b>{waiting.name}</b>
+              </div>
+              <div>
+                <span>{T('ইমেইল', 'Email')}</span>
+                <b>{waiting.email}</b>
+              </div>
+            </div>
+            <button type="button" className="b1" onClick={() => window.location.reload()}>
+              <Icon name="refresh" /> {T('স্ট্যাটাস রিফ্রেশ করুন', 'Check status')}
+            </button>
+            <button type="button" className="b3" onClick={onLogout}>
+              {T('লগআউট', 'Sign out')}
+            </button>
+          </section>
+        ) : (
+          <section className="card">
+            <div className="ph">
+              <h1>{T('পরিবারের রেল সঙ্গী', "Your family's rail companion")}</h1>
+              <p className="mu sm">
+                {T(
+                  'রেজিস্ট্রেশনের পর অ্যাডমিন অনুমোদন দিলে এলার্ট, sync আর গ্রুপ চালু হয়।',
+                  'After you register, the admin approves you. Then alerts, sync and group plans open.',
+                )}
+              </p>
+            </div>
+            <Seg
+              label={T('অ্যাকাউন্ট', 'Account')}
+              value={mode}
+              options={[
+                ['login', T('লগইন', 'Sign in')],
+                ['register', T('রেজিস্ট্রেশন', 'Register')],
+              ]}
+              onChange={(m) => {
+                setMode(m);
+                setError(null);
+              }}
+            />
+            {error && (
+              <div className="note r" role="alert">
+                <Icon name="alert" />
+                <div>{error}</div>
+              </div>
+            )}
+            <form className="net" onSubmit={handleSubmit}>
+              {mode === 'register' && (
+                <>
+                  <Inp label={T('পুরো নাম', 'Full name')} value={name} onChange={setName} required minLength={2} autoComplete="name" />
+                  <Inp
+                    label={T('মোবাইল নম্বর (ঐচ্ছিক)', 'Phone (optional)')}
+                    value={phone}
+                    onChange={setPhone}
+                    type="tel"
+                    autoComplete="tel"
+                    placeholder="01XXXXXXXXX"
+                  />
+                </>
+              )}
+              <Inp label={T('ইমেইল', 'Email')} value={email} onChange={setEmail} type="email" required autoComplete="email" />
+              <Inp
+                label={T('পাসওয়ার্ড (৮+ অক্ষর)', 'Password (8+ characters)')}
+                value={password}
+                onChange={setPassword}
+                type="password"
+                required
+                minLength={8}
+                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+              />
+              <button type="submit" className="b1" disabled={submitting}>
+                {submitting
+                  ? T('অপেক্ষা করুন', 'Please wait')
+                  : mode === 'register'
+                    ? T('রেজিস্ট্রেশন জমা দিন', 'Submit registration')
+                    : T('লগইন করুন', 'Sign in')}
+              </button>
+            </form>
+          </section>
         )}
-
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {mode === 'register' && (
-            <>
-              <div className="field">
-                <label htmlFor="auth-name">{lang === 'bn' ? 'পুরো নাম' : 'Full Name'}</label>
-                <input
-                  id="auth-name"
-                  className="input"
-                  required
-                  minLength={2}
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder={lang === 'bn' ? 'যেমন: রুহুল আমিন' : 'e.g. Ruhul Amin'}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="auth-phone">{lang === 'bn' ? 'মোবাইল নম্বর (ঐচ্ছিক)' : 'Phone (optional)'}</label>
-                <input
-                  id="auth-phone"
-                  className="input"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="01XXXXXXXXX"
-                />
-              </div>
-            </>
-          )}
-
-          <div className="field">
-            <label htmlFor="auth-email">{lang === 'bn' ? 'ইমেইল' : 'Email'}</label>
-            <input
-              id="auth-email"
-              type="email"
-              className="input"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@freebangla.com"
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="auth-password">{lang === 'bn' ? 'পাসওয়ার্ড (৮+ অক্ষর)' : 'Password (8+ chars)'}</label>
-            <input
-              id="auth-password"
-              type="password"
-              className="input"
-              required
-              minLength={8}
-              autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-
-          <button type="submit" className="btn btn-primary" disabled={submitting}>
-            {submitting
-              ? '...'
-              : mode === 'register'
-                ? lang === 'bn'
-                  ? 'রেজিস্ট্রেশন জমা দিন'
-                  : 'Submit Registration'
-                : lang === 'bn'
-                  ? 'লগইন করুন'
-                  : 'Sign In'}
-          </button>
-        </form>
 
         {onEnterOfflineMode && (
-          <div style={{ borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
-            <button type="button" className="btn" style={{ width: '100%' }} onClick={onEnterOfflineMode}>
-              <Icon name="offline" size={16} /> {t.offlineContinue}
-            </button>
-          </div>
+          <button type="button" className="b2" onClick={onEnterOfflineMode}>
+            <Icon name="offline" /> {T('অফলাইন প্ল্যানার ব্যবহার করুন', 'Use the offline planner')}
+          </button>
         )}
-      </section>
+      </div>
     </div>
   );
 }

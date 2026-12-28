@@ -35,6 +35,9 @@
       "migrations_dir": "./migrations"
     }
   ],
+  // RAR AI. The Workers Free plan stops at its daily free allocation instead of charging;
+  // AI_DAILY_LIMIT keeps this app well below it because other Workers share the same allocation.
+  "ai": { "binding": "AI" },
   // Uses only 1 of Cloudflare Free Tier's 5 account-wide Cron Triggers.
   "triggers": {
     "crons": ["*/5 * * * *"]
@@ -43,6 +46,9 @@
     "APP_ORIGIN": "https://rail.freebangla.com",
     "BOOKING_RULE_MODE": "auto_jan2027_7day",
     "LIVE_FEED_PROVIDER": "disabled",
-    "BILLING_ENABLED": "false"
+    "BILLING_ENABLED": "false",
+    "AI_MODEL": "@cf/google/gemma-4-26b-a4b-it",
+    "AI_DAILY_LIMIT": "150",
+    "AI_USER_DAILY_LIMIT": "40"
   }
 }

@@ -1,3 +1,5 @@
+import type { ChatMessage, RailChatAnswer } from '../../../shared/ai-chat';
+import type { NotifyPrefs, NotifySettings } from '../../../shared/notify';
 import type {
   FamilyCheckin,
   GroupBookingPlan,
@@ -128,6 +130,27 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ telegramChatId }),
     }),
+
+  askRailAi: (messages: ChatMessage[], lang: 'bn' | 'en') =>
+    request<RailChatAnswer>('/api/v1/ai/chat', { method: 'POST', body: JSON.stringify({ messages, lang }) }),
+
+  getNotify: () => request<{ settings: NotifySettings; vapidPublicKey: string }>('/api/notify'),
+  saveNotifyPrefs: (prefs: NotifyPrefs) =>
+    request<{ prefs: NotifyPrefs }>('/api/notify', { method: 'PUT', body: JSON.stringify({ prefs }) }),
+  subscribePush: (subscription: PushSubscriptionJSON) =>
+    request<{ ok: boolean }>('/api/notify/push', { method: 'POST', body: JSON.stringify(subscription) }),
+  unsubscribePush: (endpoint: string) =>
+    request<{ ok: boolean }>('/api/notify/push', { method: 'DELETE', body: JSON.stringify({ endpoint }) }),
+  testNotify: () => request<{ telegram: boolean; push: number }>('/api/notify/test', { method: 'POST' }),
+  createAlarm: (payload: {
+    id: string;
+    trainNumber: string;
+    fromStationId: string;
+    toStationId: string;
+    journeyDate: string;
+    minutesBefore: number;
+  }) => request<{ ok: boolean; scheduled: boolean }>('/api/alarms', { method: 'POST', body: JSON.stringify(payload) }),
+  deleteAlarm: (id: string) => request<{ ok: boolean }>(`/api/alarms/${id}`, { method: 'DELETE' }),
 
   adminListUsers: () => request<{ users: PublicUser[] }>('/api/admin/users'),
   adminUpdateUser: (

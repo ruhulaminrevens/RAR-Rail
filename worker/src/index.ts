@@ -29,6 +29,7 @@ import {
   handleUpdateGroupSlot,
 } from './routes/features';
 import { handleAiReadRoute } from './routes/ai-tools';
+import { handleRailChat } from './routes/ai-chat';
 import {
   handleAdminListPayments,
   handleAdminReviewPayment,
@@ -36,6 +37,15 @@ import {
   handleListMyPayments,
   handleSubmitPayment,
 } from './routes/billing';
+import {
+  handleCreateAlarm,
+  handleDeleteAlarm,
+  handleGetNotify,
+  handleSaveNotifyPrefs,
+  handleSubscribePush,
+  handleTestNotify,
+  handleUnsubscribePush,
+} from './routes/notify';
 import { handleTelegramWebhook } from './routes/telegram';
 
 function applySecurityHeaders(response: Response): Response {
@@ -53,7 +63,7 @@ function applySecurityHeaders(response: Response): Response {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method;
@@ -90,7 +100,7 @@ export default {
         }
 
         // Strictly read-only RAR-AI tool endpoints (Bearer RAR_AI_READ_TOKEN or approved session)
-        if (path.startsWith('/api/v1/ai/')) {
+        if (path.startsWith('/api/v1/ai/') && path !== '/api/v1/ai/chat') {
           return applySecurityHeaders(await handleAiReadRoute(request, path, env));
         }
 
@@ -136,7 +146,7 @@ export default {
             return applySecurityHeaders(await handleListNotices(env, true));
           }
           if (path === '/api/admin/notices' && method === 'POST') {
-            return applySecurityHeaders(await handleAdminCreateNotice(request, env));
+            return applySecurityHeaders(await handleAdminCreateNotice(request, env, ctx));
           }
           const noticeMatch = path.match(/^\/api\/admin\/notices\/([^/]+)$/);
           if (noticeMatch && method === 'PATCH') {
@@ -160,6 +170,10 @@ export default {
           return applySecurityHeaders(await handleSubmitPayment(user, request, env));
         }
 
+        if (path === '/api/notify/push' && method === 'DELETE') {
+          return applySecurityHeaders(await handleUnsubscribePush(user, request, env));
+        }
+
         // Approved + active subscription gate for member endpoints
         if (!isPlanActive(user)) {
           return applySecurityHeaders(
@@ -171,6 +185,32 @@ export default {
               403,
             ),
           );
+        }
+
+        // RAR AI chat (approved members only)
+        if (path === '/api/v1/ai/chat' && method === 'POST') {
+          return applySecurityHeaders(await handleRailChat(user, request, env));
+        }
+
+        // Notification channels, phone push and destination alarms
+        if (path === '/api/notify' && method === 'GET') {
+          return applySecurityHeaders(await handleGetNotify(user, env));
+        }
+        if (path === '/api/notify' && method === 'PUT') {
+          return applySecurityHeaders(await handleSaveNotifyPrefs(user, request, env));
+        }
+        if (path === '/api/notify/push' && method === 'POST') {
+          return applySecurityHeaders(await handleSubscribePush(user, request, env));
+        }
+        if (path === '/api/notify/test' && method === 'POST') {
+          return applySecurityHeaders(await handleTestNotify(user, env));
+        }
+        if (path === '/api/alarms' && method === 'POST') {
+          return applySecurityHeaders(await handleCreateAlarm(user, request, env));
+        }
+        const alarmMatch = path.match(/^\/api\/alarms\/([^/]+)$/);
+        if (alarmMatch && method === 'DELETE') {
+          return applySecurityHeaders(await handleDeleteAlarm(user, alarmMatch[1], env));
         }
 
         // Telegram Chat ID link
@@ -211,7 +251,7 @@ export default {
           return applySecurityHeaders(await handleListCheckins(env, url.searchParams.get('train')));
         }
         if (path === '/api/checkins' && method === 'POST') {
-          return applySecurityHeaders(await handleCreateCheckin(user, request, env));
+          return applySecurityHeaders(await handleCreateCheckin(user, request, env, ctx));
         }
 
         return applySecurityHeaders(json({ error: 'NOT_FOUND' }, 404));

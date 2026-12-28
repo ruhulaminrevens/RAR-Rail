@@ -8,38 +8,38 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'icons/icon-192.svg', 'icons/icon-512.svg'],
+      includeAssets: ['favicon.svg', 'icons/*'],
       manifest: {
         name: 'RAR Rail — Bangladesh Railway Family Hub',
         short_name: 'RAR Rail',
         description:
-          'Bangladesh Railway 7-Day Drop Sniper, Smart Split-Journey Matrix, Station Board ±1h, Coach Position Guide & Family Trip Vault.',
-        theme_color: '#047857',
-        background_color: '#0b141a',
+          'Bangladesh Railway ticket countdown, split journeys, seat assistant, station board, coach position and family ticket vault.',
+        theme_color: '#0a3528',
+        background_color: '#0a3528',
         display: 'standalone',
         scope: '/',
         start_url: '/',
         lang: 'bn',
         icons: [
-          {
-            src: '/icons/icon-192.svg',
-            sizes: '192x192',
-            type: 'image/svg+xml',
-            purpose: 'any maskable',
-          },
-          {
-            src: '/icons/icon-512.svg',
-            sizes: '512x512',
-            type: 'image/svg+xml',
-            purpose: 'any maskable',
-          },
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
         // Cache only static UI shell and reviewed offline timetables. Never cache private /api responses.
+        importScripts: ['/push-sw.js'],
+        globPatterns: ['**/*.{js,css,html}', 'assets/anek-bangla-{bengali,latin}-wght-*.woff2'],
+        globIgnores: ['push-sw.js'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
+          {
+            // Hashed files such as the PDF reader: kept after the first use.
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'assets', expiration: { maxEntries: 20 } },
+          },
           {
             urlPattern: /^\/api\//,
             handler: 'NetworkOnly',

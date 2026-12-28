@@ -1,39 +1,44 @@
+import { useState } from 'react';
 import type { RouteNotice } from '../../../shared/types';
-import type { Lang } from '../i18n';
+import { useUi } from '../lib/ui';
 import { Icon } from './Icon';
 
 const FALLBACK_NOTICE: RouteNotice = {
   id: 'local-jan-2027-rule',
-  titleBn: 'নতুন নিয়ম (১ জানুয়ারি ২০২৭): অগ্রিম টিকিট ৭ দিন আগে ও স্ট্যান্ডিং টিকিটে কোচ নম্বর',
-  titleEn: 'New BR Rule (Jan 1, 2027): 7-Day Advance Booking & Coach-Numbered Standing Tickets',
-  bodyBn:
-    '১ জানুয়ারি ২০২৭ থেকে আন্তঃনগর ট্রেনের অগ্রিম টিকিট ১০ দিনের বদলে ৭ দিন আগে পাওয়া যাবে। পাশাপাশি স্ট্যান্ডিং টিকিটে নির্দিষ্ট কোচ নম্বর থাকবে।',
-  bodyEn:
-    'Starting Jan 1, 2027, intercity advance tickets open 7 days ahead (down from 10), and standing tickets include designated coach numbers.',
+  titleBn: '১ জানুয়ারি ২০২৭ থেকে ৭ দিন আগে টিকিট',
+  titleEn: 'From 1 January 2027 tickets open 7 days ahead',
+  bodyBn: 'আন্তঃনগর ট্রেনের অগ্রিম টিকিট ১০ দিনের বদলে ৭ দিন আগে, সকাল ৮টায় খুলবে। স্ট্যান্ডিং টিকিটে কোচ নম্বর থাকবে।',
+  bodyEn: 'Intercity advance tickets open 7 days ahead instead of 10, at 08:00. Standing tickets will show a coach number.',
   severity: 'warning',
   active: true,
   createdAt: '2026-12-27T00:00:00.000Z',
 };
 
-export function NoticeBanner({ notices, lang }: { notices: RouteNotice[]; lang: Lang }) {
-  const list = notices.length > 0 ? notices : [FALLBACK_NOTICE];
+const TONE = { info: 'note', warning: 'note a', critical: 'note r' } as const;
+
+export function NoticeBanner({ notices }: { notices: RouteNotice[] }) {
+  const { T } = useUi();
+  const [hidden, setHidden] = useState<string[]>([]);
+  const list = (notices.length > 0 ? notices : [FALLBACK_NOTICE]).filter((n) => !hidden.includes(n.id));
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+    <>
       {list.map((notice) => (
-        <div
-          key={notice.id}
-          className={`notice-banner notice-${notice.severity}`}
-          role={notice.severity === 'critical' ? 'alert' : 'status'}
-        >
+        <div key={notice.id} className={TONE[notice.severity]} role={notice.severity === 'critical' ? 'alert' : 'status'}>
           <Icon name={notice.severity === 'info' ? 'info' : 'alert'} />
-          <div>
-            <strong>{lang === 'bn' ? notice.titleBn : notice.titleEn}</strong>
-            <div className="muted" style={{ marginTop: '2px' }}>
-              {lang === 'bn' ? notice.bodyBn : notice.bodyEn}
-            </div>
+          <div className="gr">
+            <b>{T(notice.titleBn, notice.titleEn)}</b>
+            <div>{T(notice.bodyBn, notice.bodyEn)}</div>
           </div>
+          <button
+            type="button"
+            className="b3"
+            onClick={() => setHidden((prev) => [...prev, notice.id])}
+            aria-label={T('নোটিশ বন্ধ করুন', 'Hide notice')}
+          >
+            <Icon name="x" />
+          </button>
         </div>
       ))}
-    </div>
+    </>
   );
 }

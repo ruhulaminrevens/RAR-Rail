@@ -1,6 +1,11 @@
 export interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
+  /** Cloudflare Workers AI. Without it RAR AI answers from the built-in rules only. */
+  AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
+  AI_MODEL?: string;
+  AI_DAILY_LIMIT?: string;
+  AI_USER_DAILY_LIMIT?: string;
   APP_ORIGIN?: string;
   BOOKING_RULE_MODE?: string;
   LIVE_FEED_PROVIDER?: string;

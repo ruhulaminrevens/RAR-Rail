@@ -4,6 +4,7 @@ import { buildDefaultGroupSlots, isValidTrainRoute } from '../../../shared/plann
 import type { PublicUser, SeatClassCode } from '../../../shared/types';
 import { json } from '../auth';
 import type { Env } from '../env';
+import { broadcast } from '../notify';
 
 export async function handleListNotices(env: Env, includeInactive = false): Promise<Response> {
   const sql = includeInactive
@@ -436,7 +437,12 @@ export async function handleListCheckins(env: Env, trainNumber?: string | null):
   return json({ checkins });
 }
 
-export async function handleCreateCheckin(user: PublicUser, request: Request, env: Env): Promise<Response> {
+export async function handleCreateCheckin(
+  user: PublicUser,
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<Response> {
   let body: { trainNumber?: string; stationId?: string; delayMinutes?: number; note?: string };
   try {
     body = (await request.json()) as typeof body;
@@ -459,6 +465,22 @@ export async function handleCreateCheckin(user: PublicUser, request: Request, en
   )
     .bind(id, user.id, user.name, body.trainNumber, body.stationId, delayMinutes, note, createdAt)
     .run();
+
+  const train = TRAIN_BY_NUMBER[body.trainNumber];
+  const delayText = delayMinutes > 0 ? `${delayMinutes} মিনিট দেরি` : 'সময়মতো';
+  ctx.waitUntil(
+    broadcast(
+      env,
+      'checkin',
+      {
+        title: `${user.name} এখন ${STATION_BY_ID[body.stationId].nameBn}`,
+        body: `${train.nameBn} (${train.number}) · ${delayText}${note ? `\n${note}` : ''}`,
+        path: '/?page=board',
+        tag: `checkin-${user.id}`,
+      },
+      { exceptUserId: user.id, familyOnly: true },
+    ),
+  );
 
   return json(
     {

@@ -1,6 +1,7 @@
 import type { PlanTier, PublicUser, UserRole, UserStatus } from '../../../shared/types';
 import { json, mapDbUser } from '../auth';
 import type { Env } from '../env';
+import { broadcast } from '../notify';
 
 export async function handleAdminListUsers(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare('SELECT * FROM users ORDER BY created_at DESC LIMIT 200').all();
@@ -63,7 +64,11 @@ export async function handleAdminUpdateUser(
   return json({ user: updated ? mapDbUser(updated) : null });
 }
 
-export async function handleAdminCreateNotice(request: Request, env: Env): Promise<Response> {
+export async function handleAdminCreateNotice(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<Response> {
   let body: {
     titleBn?: string;
     titleEn?: string;
@@ -95,6 +100,7 @@ export async function handleAdminCreateNotice(request: Request, env: Env): Promi
   )
     .bind(id, titleBn, titleEn, bodyBn, bodyEn, severity, createdAt)
     .run();
+  ctx.waitUntil(broadcast(env, 'notice', { title: titleBn, body: bodyBn, tag: `notice-${id}` }));
 
   return json(
     {

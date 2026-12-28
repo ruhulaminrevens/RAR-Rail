@@ -1,371 +1,383 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { BD_TRAIN_TRACKING_PLAY_URL, buildOfficial16318SmsUri } from '../../../shared/booking-window';
-import { STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
-import { getStationBoardEntries, locateCoachOnPlatform } from '../../../shared/station-board';
-import type { FamilyCheckin, PublicUser } from '../../../shared/types';
+import { SEAT_CLASS_LABELS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
+import { getStationBoardEntries, locateCoachOnPlatform, type StationBoardEntry } from '../../../shared/station-board';
+import type { CoachPosition, FamilyCheckin } from '../../../shared/types';
+import { Inp, Seg, Sel } from '../components/fields';
 import { Icon } from '../components/Icon';
-import type { Lang } from '../i18n';
 import { api } from '../lib/api';
+import {
+  errorText,
+  formatDuration,
+  pickCoach,
+  shareOnWhatsApp,
+  stationName,
+  stationOptions,
+  stopOptions,
+  trainLabel,
+  trainName,
+  trainOptions,
+} from '../lib/format';
+import { useUi, type Jump } from '../lib/ui';
 
-interface StationBoardPageProps {
-  lang: Lang;
-  user: PublicUser | null;
-  offlineMode: boolean;
-  initialTrainNumber?: string;
+const ROWS_SHOWN = 7;
+const PASSED_AFTER_MIN = 3;
+
+function dhakaNow() {
+  const d = new Date(Date.now() + 6 * 60 * 60 * 1000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return {
+    minutes: d.getUTCHours() * 60 + d.getUTCMinutes(),
+    dow: d.getUTCDay(),
+    label: `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`,
+  };
 }
 
-export function StationBoardPage({ lang, user, offlineMode, initialTrainNumber = '705' }: StationBoardPageProps) {
+/** Trains still to come first, soonest on top; passed trains after them, latest on top. */
+function byRelevance(a: StationBoardEntry, b: StationBoardEntry): number {
+  const aPassed = a.deltaMinutes < -PASSED_AFTER_MIN;
+  const bPassed = b.deltaMinutes < -PASSED_AFTER_MIN;
+  if (aPassed !== bPassed) return aPassed ? 1 : -1;
+  return aPassed ? b.deltaMinutes - a.deltaMinutes : a.deltaMinutes - b.deltaMinutes;
+}
+
+export function StationBoardPage({ jump }: { jump: Jump }) {
+  const { lang, T, online, say } = useUi();
+  const [trainNumber, setTrainNumber] = useState(jump.train ?? '705');
+  const train = TRAIN_BY_NUMBER[trainNumber] ?? TRAINS[0];
+  const [coachCode, setCoachCode] = useState(() => jump.coach ?? pickCoach(train, 'CHA'));
   const [stationId, setStationId] = useState('dhaka');
-  const [windowMinutes, setWindowMinutes] = useState(120);
-  const [selectedTrainNo, setSelectedTrainNo] = useState(initialTrainNumber);
-  const [selectedCoachCode, setSelectedCoachCode] = useState('CHA');
+  const [windowMinutes, setWindowMinutes] = useState(180);
+  const [showAll, setShowAll] = useState(false);
+  const [now, setNow] = useState(dhakaNow);
 
-  // Private Family "I'm Inside Train" Live Check-in
   const [checkins, setCheckins] = useState<FamilyCheckin[]>([]);
-  const [checkinStationId, setCheckinStationId] = useState('tangail');
-  const [delayMinutes, setDelayMinutes] = useState(10);
-  const [checkinNote, setCheckinNote] = useState('');
-  const [checkinStatus, setCheckinStatus] = useState<string | null>(null);
-
-  const selectedTrain = TRAIN_BY_NUMBER[selectedTrainNo] ?? TRAINS[0];
-
-  const nowDhaka = useMemo(() => {
-    const d = new Date(Date.now() + 6 * 60 * 60 * 1000);
-    return {
-      minutes: d.getUTCHours() * 60 + d.getUTCMinutes(),
-      dow: d.getUTCDay(),
-      hhmm: `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} BST`,
-    };
-  }, []);
-
-  const boardEntries = useMemo(
-    () => getStationBoardEntries(stationId, nowDhaka.minutes, nowDhaka.dow, windowMinutes),
-    [stationId, nowDhaka, windowMinutes],
-  );
-
-  const coachLocation = useMemo(
-    () => locateCoachOnPlatform(selectedTrain, selectedCoachCode),
-    [selectedTrain, selectedCoachCode],
-  );
+  const [rideTrain, setRideTrain] = useState(train.number);
+  const [rideStation, setRideStation] = useState(train.stops[1]?.stationId ?? train.stops[0].stationId);
+  const [delay, setDelay] = useState(0);
+  const [note, setNote] = useState('');
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
-    if (!user || offlineMode) return;
+    const timer = setInterval(() => setNow(dhakaNow()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!online) return;
     api
-      .getCheckins(selectedTrain.number)
+      .getCheckins()
       .then((res) => setCheckins(res.checkins))
       .catch(() => {});
-  }, [user, offlineMode, selectedTrain.number]);
+  }, [online]);
 
-  async function handleSubmitCheckin(e: FormEvent) {
+  const entries = useMemo(
+    () => getStationBoardEntries(stationId, now.minutes, now.dow, windowMinutes).sort(byRelevance),
+    [stationId, now, windowMinutes],
+  );
+  const location = locateCoachOnPlatform(train, coachCode);
+  const rideDefinition = TRAIN_BY_NUMBER[rideTrain] ?? TRAINS[0];
+  const delayText = delay > 0 ? T(`${delay} মিনিট দেরি`, `${delay} min late`) : T('সময়মতো', 'on time');
+
+  function coachLabel(c: CoachPosition): string {
+    const special: Partial<Record<CoachPosition['classCode'], string>> = {
+      ENGINE: T('ইঞ্জিন', 'Engine'),
+      POWER: T('পাওয়ার', 'Power'),
+      DINING: T('খাবার', 'Dining'),
+      GUARD: T('গার্ড', 'Guard'),
+    };
+    return special[c.classCode] ?? c.classCode;
+  }
+
+  function coachOption(c: CoachPosition) {
+    const label = lang === 'bn' ? c.labelBn : c.classCode in SEAT_CLASS_LABELS ? SEAT_CLASS_LABELS[c.classCode as keyof typeof SEAT_CLASS_LABELS].en : coachLabel(c);
+    return { value: c.code, label: `${c.code} · ${label}` };
+  }
+
+  function changeTrain(number: string) {
+    setTrainNumber(number);
+    setCoachCode(pickCoach(TRAIN_BY_NUMBER[number], coachCode));
+  }
+
+  function changeRide(number: string) {
+    setRideTrain(number);
+    const { stops } = TRAIN_BY_NUMBER[number];
+    if (!stops.some((s) => s.stationId === rideStation)) setRideStation(stops[0].stationId);
+  }
+
+  async function sendCheckin(e: FormEvent) {
     e.preventDefault();
-    setCheckinStatus(null);
-    if (!user || offlineMode) {
-      setCheckinStatus(
-        lang === 'bn'
-          ? 'ফ্যামিলি লাইভ চেক-ইন শেয়ার করতে অ্যাডমিন-অনুমোদিত অ্যাকাউন্টে লগইন করুন।'
-          : 'Sign in with an approved account to share live family check-ins.',
-      );
+    if (!online) {
+      say(T('অবস্থান জানাতে ইন্টারনেট আর লগইন লাগবে।', 'Sharing your position needs the internet and a signed-in account.'));
       return;
     }
+    setSending(true);
     try {
-      const res = await api.createCheckin({
-        trainNumber: selectedTrain.number,
-        stationId: checkinStationId,
-        delayMinutes,
-        note: checkinNote,
-      });
+      const res = await api.createCheckin({ trainNumber: rideTrain, stationId: rideStation, delayMinutes: delay, note });
       setCheckins((prev) => [res.checkin, ...prev]);
-      setCheckinNote('');
-      setCheckinStatus(
-        lang === 'bn' ? 'ফ্যামিলির জন্য আপনার লাইভ অবস্থান আপডেট হয়েছে!' : 'Family train check-in posted!',
-      );
-    } catch {
-      setCheckinStatus('Failed to post check-in.');
+      setNote('');
+      say(T('পরিবারকে জানানো হয়েছে।', 'Your family has been told.'));
+    } catch (err) {
+      say(errorText(err, T));
+    } finally {
+      setSending(false);
     }
   }
 
+  const checkinText = [
+    trainLabel(rideTrain, lang),
+    T(`এখন ${stationName(rideStation, 'bn')}`, `Now at ${stationName(rideStation, 'en')}`) + `, ${delayText}`,
+    note.trim(),
+  ]
+    .filter(Boolean)
+    .join('\n');
+
   return (
     <>
-      {/* 1. Coach Position Guide ("আপনার বগি কোথায় থামবে") */}
+      <div className="ph">
+        <h1>{T('বোর্ড ও বগি পজিশন', 'Board and coach position')}</h1>
+        <p className="mu">
+          {T('ট্রেন থামার আগেই ঠিক জায়গায় দাঁড়ান। অফলাইনেও কাজ করে।', 'Stand in the right place before the train stops. Works offline too.')}
+        </p>
+      </div>
+
       <section className="card">
-        <div className="card-header">
-          <div>
-            <h1 className="section-title">
-              {lang === 'bn' ? 'আপনার বগি কোথায় থামবে' : 'Platform Coach Position Guide'}
-            </h1>
-            <p className="muted" style={{ margin: '2px 0 0' }}>
-              {lang === 'bn'
-                ? 'ট্রেন থামার আগেই প্ল্যাটফর্মের ঠিক জায়গায় দাঁড়ান। অফলাইনেও কাজ করে, স্ট্যান্ডিং টিকিটের কোচ নম্বরেও চলে।'
-                : 'Stand at the right platform zone before the train arrives. Works offline.'}
-            </p>
-          </div>
-          <span className="badge badge-brand">{selectedTrain.rakeType}</span>
+        <div className="row sb">
+          <h2>{T('আপনার বগি কোথায় থামবে', 'Where your coach stops')}</h2>
+          <span className="tag">{train.rakeType}</span>
         </div>
-
-        <div className="grid-2" style={{ marginBottom: '12px' }}>
-          <div className="field">
-            <label htmlFor="coach-train">{lang === 'bn' ? 'ট্রেন বাছাই করুন' : 'Select Train'}</label>
-            <select
-              id="coach-train"
-              className="select"
-              value={selectedTrain.number}
-              onChange={(e) => setSelectedTrainNo(e.target.value)}
-            >
-              {TRAINS.map((tr) => (
-                <option key={tr.number} value={tr.number}>
-                  {tr.number} — {lang === 'bn' ? tr.nameBn : tr.nameEn}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor="coach-code">{lang === 'bn' ? 'আপনার কোচ / বগি' : 'Your Coach Code'}</label>
-            <select
-              id="coach-code"
-              className="select"
-              value={selectedCoachCode}
-              onChange={(e) => setSelectedCoachCode(e.target.value)}
-            >
-              {selectedTrain.coaches
-                .filter((c) => c.classCode !== 'ENGINE' && c.classCode !== 'POWER')
-                .map((c) => (
-                  <option key={c.code} value={c.code}>
-                    {c.code} — {c.labelBn}
-                  </option>
-                ))}
-            </select>
-          </div>
+        <div className="g2">
+          <Sel label={T('ট্রেন', 'Train')} value={train.number} options={trainOptions(lang)} onChange={changeTrain} />
+          <Sel
+            label={T('আপনার বগি', 'Your coach')}
+            value={coachCode}
+            options={train.coaches.filter((c) => c.classCode !== 'ENGINE').map(coachOption)}
+            onChange={setCoachCode}
+          />
         </div>
-
-        {/* Visual Rake Strip */}
-        <div className="rake-strip" role="list" aria-label="Coach sequence from engine">
-          {selectedTrain.coaches.map((c, idx) => {
-            const isSelected = c.code === selectedCoachCode;
+        <div className="rake">
+          {train.coaches.map((c) => {
+            const engine = c.classCode === 'ENGINE';
             return (
               <button
                 key={c.code}
                 type="button"
-                role="listitem"
-                className={`coach-box ${isSelected ? 'active' : ''} ${c.classCode === 'ENGINE' ? 'engine' : ''}`}
-                onClick={() => setSelectedCoachCode(c.code)}
+                className={`cc${engine ? ' lo' : ''}${c.code === coachCode ? ' on' : ''}`}
+                aria-pressed={c.code === coachCode}
+                disabled={engine}
+                style={engine ? { opacity: 1 } : undefined}
+                onClick={() => setCoachCode(c.code)}
               >
-                <div className="coach-code">{c.classCode === 'ENGINE' ? 'LOCO' : c.code}</div>
-                <div className="coach-class">{c.classCode}</div>
-                <div className="coach-class">#{idx}</div>
+                <b>{engine ? coachLabel(c) : c.code}</b>
+                {engine ? '' : coachLabel(c)}
               </button>
             );
           })}
         </div>
-
-        {coachLocation && (
-          <div className="notice-banner notice-info" style={{ marginTop: '8px' }}>
-            <Icon name="pin" />
-            <div>
-              <strong>
-                {coachLocation.coach.code} ({coachLocation.coach.labelBn}) —{' '}
-                {lang === 'bn' ? coachLocation.platformZoneBn : coachLocation.platformZoneEn}
-              </strong>
-              <div className="muted">
-                {lang === 'bn'
-                  ? `ইঞ্জিন থেকে ${coachLocation.positionFromEngine} নম্বর বগি (মোট ${coachLocation.totalCoaches}টি বগি/ইউনিট)। রেলওয়ে মাঝেমধ্যে রেক উল্টে দিতে পারে—প্ল্যাটফর্মে ইঞ্জিনের দিক দেখে নেবেন।`
-                  : `Position #${coachLocation.positionFromEngine} behind Engine (out of ${coachLocation.totalCoaches} units). Always verify engine direction on platform.`}
+        {location && (
+          <>
+            <div className="plat">
+              <em style={{ left: `${10 + (location.positionFromEngine / Math.max(1, location.totalCoaches - 1)) * 80}%` }}>
+                {location.coach.code}
+              </em>
+            </div>
+            <div className="row sb sm mu">
+              <span>{T('ইঞ্জিনের দিক', 'Engine end')}</span>
+              <span>{T('প্ল্যাটফর্মের শেষ', 'Far end of the platform')}</span>
+            </div>
+            <div className="note g">
+              <Icon name="pin" />
+              <div>
+                <b>
+                  {T(
+                    `${location.coach.code} থামবে ${location.platformZoneBn}`,
+                    `${location.coach.code} stops at: ${location.platformZoneEn}`,
+                  )}
+                </b>
+                <div>
+                  {T(
+                    `ইঞ্জিন থেকে ${location.positionFromEngine} নম্বর, মোট ${location.totalCoaches}টি। কখনো ট্রেন উল্টো দিকে লাগে, ইঞ্জিনের দিক দেখে নিন।`,
+                    `Number ${location.positionFromEngine} from the engine, ${location.totalCoaches} in total. Trains are sometimes reversed, so check which end the engine is on.`,
+                  )}
+                </div>
               </div>
             </div>
-          </div>
+          </>
         )}
       </section>
 
-      {/* 2. Station Board (±1 Hour / ±2 Hour) */}
-      <section className="card">
-        <div className="card-header">
-          <div>
-            <h2 className="section-title">
-              {lang === 'bn' ? 'স্টেশন বোর্ড' : 'Station Board (±1h / ±2h)'}
-            </h2>
-            <p className="muted" style={{ margin: '2px 0 0' }}>
-              {lang === 'bn' ? `বর্তমান ঢাকা সময়: ${nowDhaka.hhmm}` : `Current Dhaka Time: ${nowDhaka.hhmm}`}
+      <div className="cols ch">
+        <section className="card">
+          <div className="row sb wr">
+            <h2>{T('স্টেশন বোর্ড', 'Station board')}</h2>
+            <span className="tag num">{T(`ঢাকা সময় ${now.label}`, `Dhaka time ${now.label}`)}</span>
+          </div>
+          <Sel label={T('স্টেশন', 'Station')} value={stationId} options={stationOptions(lang)} onChange={setStationId} />
+          <Seg
+            label={T('সময়সীমা', 'Time range')}
+            value={windowMinutes}
+            options={[
+              [60, T('±১ ঘণ্টা', '±1 hour')],
+              [180, T('±৩ ঘণ্টা', '±3 hours')],
+              [720, T('সারাদিন', 'Full day')],
+            ]}
+            onChange={setWindowMinutes}
+          />
+          {entries.length === 0 ? (
+            <p className="mu">
+              {T(
+                'এই সময়সীমায় কোনো নির্ধারিত ট্রেন নেই। ±৩ ঘণ্টা বা সারাদিন বেছে দেখুন।',
+                'No scheduled train in this range. Try ±3 hours or the full day.',
+              )}
             </p>
-          </div>
-          <div className="row-actions">
-            <select
-              aria-label="Station"
-              className="select"
-              style={{ width: 'auto' }}
-              value={stationId}
-              onChange={(e) => setStationId(e.target.value)}
-            >
-              {STATIONS.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nameBn} ({s.code})
-                </option>
+          ) : (
+            <div>
+              {(showAll ? entries : entries.slice(0, ROWS_SHOWN)).map((entry) => (
+                <BoardRow key={entry.trainNumber} entry={entry} />
               ))}
-            </select>
-            <select
-              aria-label="Time window"
-              className="select"
-              style={{ width: 'auto' }}
-              value={windowMinutes}
-              onChange={(e) => setWindowMinutes(Number(e.target.value))}
-            >
-              <option value={60}>±1 {lang === 'bn' ? 'ঘণ্টা' : 'Hour'}</option>
-              <option value={180}>±3 {lang === 'bn' ? 'ঘণ্টা' : 'Hours'}</option>
-              <option value={720}>{lang === 'bn' ? 'সারাদিন (২৪ ঘণ্টা)' : 'Full Day (24h)'}</option>
-            </select>
-          </div>
-        </div>
-
-        {boardEntries.length === 0 ? (
-          <div className="card-subtle muted">
-            {lang === 'bn'
-              ? 'এই সময়সীমায় কোনো নির্ধারিত ট্রেন নেই। ওপর থেকে ±৩ ঘণ্টা বা সারাদিন বেছে দেখুন।'
-              : 'No scheduled intercity trains within this window. Switch to ±3 Hours or Full Day above.'}
-          </div>
-        ) : (
-          <div tabIndex={0} role="region" aria-label="Station departure and arrival board" className="table-wrapper">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{lang === 'bn' ? 'ট্রেন' : 'Train'}</th>
-                  <th>{lang === 'bn' ? 'রুট' : 'Route'}</th>
-                  <th>{lang === 'bn' ? 'আগমন / প্রস্থান' : 'Arr / Dep'}</th>
-                  <th>{lang === 'bn' ? 'অবস্থা (শিডিউল)' : 'Scheduled Status'}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {boardEntries.map((entry) => (
-                  <tr key={`${entry.trainNumber}-${entry.departure ?? entry.arrival}`}>
-                    <th>
-                      {lang === 'bn' ? entry.trainNameBn : entry.trainNameEn}{' '}
-                      <span className="mono muted">({entry.trainNumber})</span>
-                    </th>
-                    <td>
-                      {entry.originNameBn} → {entry.destinationNameBn}
-                    </td>
-                    <td className="mono">
-                      {entry.arrival ?? '—'} / <strong>{entry.departure ?? '—'}</strong>
-                    </td>
-                    <td>
-                      {entry.isOffDay ? (
-                        <span className="badge badge-danger">{lang === 'bn' ? 'আজ বন্ধ' : 'Off Day'}</span>
-                      ) : entry.status === 'AT_STATION' ? (
-                        <span className="badge badge-brand">{lang === 'bn' ? 'স্টেশনে (সময়সূচি)' : 'Due Now'}</span>
-                      ) : entry.status === 'UPCOMING' ? (
-                        <span className="badge badge-info">
-                          +{entry.deltaMinutes}m
-                        </span>
-                      ) : (
-                        <span className="badge badge-neutral">
-                          {entry.deltaMinutes}m {lang === 'bn' ? 'আগে' : 'ago'}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      {/* 3. Private Family "আমি ট্রেনে আছি" Live Check-in + Official/BD Train Tracking Handoff */}
-      <section className="card">
-        <div className="card-header">
-          <div>
-            <h2 className="section-title">
-              {lang === 'bn' ? 'ফ্যামিলি লাইভ ট্র্যাক ("আমি ট্রেনে আছি")' : 'Private Family Live Train Relay'}
-            </h2>
-            <p className="muted" style={{ margin: '2px 0 0' }}>
-              {lang === 'bn'
-                ? 'পরিবারের কেউ ট্রেনে থাকলে ১ ট্যাপে স্টেশন ও লেট শেয়ার করুন—শুধু পরিবারের সদস্যরাই দেখবেন। পাবলিক ক্রাউডসোর্সড ম্যাপের জন্য BD Train Tracking বা 16318 ব্যবহার করুন।'
-                : 'Family members on board can post station + delay updates privately. Use 16318 SMS or BD Train Tracking for public crowdsourced tracking.'}
-            </p>
-          </div>
-          <div className="row-actions">
-            <a href={buildOfficial16318SmsUri(selectedTrain.number)} className="btn btn-sm">
-              <Icon name="message" size={16} /> 16318 SMS ({selectedTrain.number})
-            </a>
-            <a
-              href={BD_TRAIN_TRACKING_PLAY_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-primary btn-sm"
-            >
-              <Icon name="pin" size={16} /> BD Train Tracking
-            </a>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmitCheckin} className="grid-3" style={{ marginBottom: '12px' }}>
-          <div className="field">
-            <label htmlFor="chk-station">{lang === 'bn' ? 'বর্তমান / পার হওয়া স্টেশন' : 'Current / Passed Station'}</label>
-            <select
-              id="chk-station"
-              className="select"
-              value={checkinStationId}
-              onChange={(e) => setCheckinStationId(e.target.value)}
-            >
-              {selectedTrain.stops.map((s) => (
-                <option key={s.stationId} value={s.stationId}>
-                  {STATION_BY_ID[s.stationId]?.nameBn} ({s.departure ?? s.arrival})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor="chk-delay">{lang === 'bn' ? 'লেট (মিনিট)' : 'Delay (minutes)'}</label>
-            <input
-              id="chk-delay"
-              type="number"
-              className="input"
-              value={delayMinutes}
-              onChange={(e) => setDelayMinutes(Number(e.target.value))}
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="chk-note">{lang === 'bn' ? 'সংক্ষিপ্ত বার্তা' : 'Short Note'}</label>
-            <input
-              id="chk-note"
-              className="input"
-              value={checkinNote}
-              onChange={(e) => setCheckinNote(e.target.value)}
-              placeholder={lang === 'bn' ? 'যেমন: স্টেশনে রিসিভ করতে আসো' : 'e.g. Passing Tangail, see you soon'}
-            />
-          </div>
-
-          <div>
-            <button type="submit" className="btn btn-primary">
-              <Icon name="train" size={16} /> {lang === 'bn' ? 'ফ্যামিলিকে অবস্থান জানান' : 'Share Live Family Update'}
+            </div>
+          )}
+          {entries.length > ROWS_SHOWN && (
+            <button type="button" className="b2" onClick={() => setShowAll(!showAll)}>
+              {showAll
+                ? T('কম দেখান', 'Show fewer')
+                : T(`আরও ${entries.length - ROWS_SHOWN}টি ট্রেন দেখুন`, `Show ${entries.length - ROWS_SHOWN} more`)}
             </button>
-          </div>
-        </form>
+          )}
+          <p className="mu sm">{T('সময়সূচি থেকে, live অবস্থান নয়।', 'From the timetable, not live positions.')}</p>
+        </section>
 
-        {checkinStatus && (
-          <div className="notice-banner notice-info" style={{ marginBottom: '10px' }}>
-            <Icon name="info" />
-            <span>{checkinStatus}</span>
-          </div>
-        )}
-
-        {checkins.length > 0 && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {checkins.map((c) => (
-              <div key={c.id} className="card-subtle row-actions" style={{ justifyContent: 'space-between' }}>
-                <div>
-                  <strong>{c.userName}</strong> · {STATION_BY_ID[c.stationId]?.nameBn ?? c.stationId}{' '}
-                  <span className={`badge ${c.delayMinutes > 10 ? 'badge-warning' : 'badge-brand'}`}>
-                    {c.delayMinutes > 0 ? `+${c.delayMinutes} min late` : 'On Time'}
-                  </span>
-                  {c.note && <div className="muted">{c.note}</div>}
-                </div>
-                <span className="muted mono">{new Date(c.createdAt).toLocaleTimeString()}</span>
+        <div className="col">
+          <section className="card">
+            <div className="ph">
+              <h2>{T('আমি ট্রেনে আছি', "I'm on the train")}</h2>
+              <p className="mu sm">
+                {T('অবস্থান আর দেরি জানান। শুধু অনুমোদিত সদস্যরা দেখবে।', 'Share where you are and the delay. Only approved members see it.')}
+              </p>
+            </div>
+            <form className="net" onSubmit={sendCheckin}>
+              <div className="g2">
+                <Sel label={T('ট্রেন', 'Train')} value={rideTrain} options={trainOptions(lang)} onChange={changeRide} />
+                <Sel
+                  label={T('এখন যে স্টেশনে', 'Station now')}
+                  value={rideStation}
+                  options={stopOptions(rideDefinition, lang, [], true)}
+                  onChange={setRideStation}
+                />
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+              <Seg
+                label={T('কত মিনিট দেরি', 'Minutes late')}
+                value={delay}
+                options={[
+                  [0, T('সময়মতো', 'On time')],
+                  [10, '10'],
+                  [30, '30'],
+                  [60, '60'],
+                ]}
+                onChange={setDelay}
+              />
+              <div className="g2">
+                <Inp
+                  label={T('ঠিক কত মিনিট', 'Exact minutes')}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={1440}
+                  value={delay}
+                  onChange={(v) => setDelay(Math.max(0, Math.min(1440, Math.floor(Number(v) || 0))))}
+                />
+                <Inp
+                  label={T('ছোট বার্তা', 'Short note')}
+                  value={note}
+                  maxLength={200}
+                  onChange={setNote}
+                  placeholder={T('স্টেশনে নিতে আসো', 'Pick me up')}
+                />
+              </div>
+              <button type="submit" className="b1" disabled={sending}>
+                <Icon name="share" /> {T('পরিবারকে জানান', 'Tell the family')}
+              </button>
+              <button type="button" className="b2" onClick={() => shareOnWhatsApp(checkinText)}>
+                <Icon name="whatsapp" /> {T('WhatsApp-এ পাঠান', 'Send on WhatsApp')}
+              </button>
+            </form>
+          </section>
+
+          <section className="card">
+            <h2>{T('পরিবারের কে কোথায়', 'Who is where')}</h2>
+            {checkins.length === 0 ? (
+              <p className="mu">{T('এখনো কেউ অবস্থান জানায়নি।', 'Nobody has shared a position yet.')}</p>
+            ) : (
+              <div>
+                {checkins.map((c) => (
+                  <div key={c.id} className="li">
+                    <span className="mark">
+                      <Icon name="pin" />
+                    </span>
+                    <div className="gr">
+                      <b>
+                        {c.userName} · {stationName(c.stationId, lang)}
+                      </b>
+                      <div className="mu sm">
+                        {trainLabel(c.trainNumber, lang)} · {timeAgo(c.createdAt)}
+                        {c.note && <div>{c.note}</div>}
+                      </div>
+                    </div>
+                    <span className={c.delayMinutes > 0 ? 'tag a' : 'tag g'}>
+                      {c.delayMinutes > 0 ? T(`${c.delayMinutes} মি দেরি`, `${c.delayMinutes}m late`) : T('সময়মতো', 'On time')}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="g2">
+              <a className="b2" href={buildOfficial16318SmsUri(rideTrain)}>
+                <Icon name="message" /> 16318 SMS
+              </a>
+              <a className="b2" href={BD_TRAIN_TRACKING_PLAY_URL} target="_blank" rel="noopener noreferrer">
+                <Icon name="external" /> BD Train Tracking
+              </a>
+            </div>
+          </section>
+        </div>
+      </div>
     </>
+  );
+
+  function timeAgo(iso: string): string {
+    const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
+    if (minutes < 1) return T('এইমাত্র', 'just now');
+    if (minutes < 1440) return T(`${formatDuration(minutes, T)} আগে`, `${formatDuration(minutes, T)} ago`);
+    return T(`${Math.floor(minutes / 1440)} দিন আগে`, `${Math.floor(minutes / 1440)}d ago`);
+  }
+}
+
+function BoardRow({ entry }: { entry: StationBoardEntry }) {
+  const { lang, T } = useUi();
+  const train = TRAIN_BY_NUMBER[entry.trainNumber];
+  const { stops } = train;
+  const gap = formatDuration(Math.abs(entry.deltaMinutes), T);
+  let tag: [string, string];
+  if (entry.isOffDay) tag = ['tag r', T('আজ বন্ধ', 'Off today')];
+  else if (entry.status === 'AT_STATION') tag = ['tag a', T('স্টেশনে', 'Due now')];
+  else if (entry.deltaMinutes < 0) tag = ['tag', T(`${gap} আগে`, `${gap} ago`)];
+  else tag = ['tag g', T(`${gap} পর`, `in ${gap}`)];
+  return (
+    <div className="li">
+      <b className="num" style={{ fontSize: 20, width: 56 }}>
+        {entry.departure ?? entry.arrival}
+      </b>
+      <div className="gr">
+        <b>
+          {trainName(train, lang)} ({entry.trainNumber})
+        </b>
+        <div className="mu sm">
+          {stationName(stops[0].stationId, lang)} → {stationName(stops[stops.length - 1].stationId, lang)}
+          {entry.arrival && entry.departure && entry.arrival !== entry.departure && T(` · পৌঁছায় ${entry.arrival}`, ` · arrives ${entry.arrival}`)}
+          {!entry.departure && T(' · শেষ স্টেশন', ' · last stop')}
+        </div>
+      </div>
+      <span className={tag[0]}>{tag[1]}</span>
+    </div>
   );
 }

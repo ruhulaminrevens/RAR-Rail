@@ -1,59 +1,80 @@
-import { useEffect, useState } from 'react';
-import type { PublicUser, RouteNotice, SeatClassCode } from '../../shared/types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { addDaysToIsoDate, getDhakaTodayIso } from '../../shared/booking-window';
+import type { PublicUser, RouteNotice } from '../../shared/types';
 import { AuthGate } from './components/AuthGate';
 import { Icon, type IconName } from './components/Icon';
 import { NoticeBanner } from './components/NoticeBanner';
-import { COPY, type Lang } from './i18n';
+import { RailChat, useRailChat } from './components/RailChat';
+import type { Lang } from './i18n';
 import { api } from './lib/api';
-import {
-  canUseOfflinePlanner,
-  clearPrivateClientCache,
-  loadLang,
-  rememberApproval,
-  saveLang,
-} from './lib/storage';
-import {
-  applyColorScheme,
-  getStoredColorScheme,
-  syncColorSchemeAcrossTabs,
-  type ColorSchemePref,
-} from './lib/theme';
+import { disablePush, refreshPush } from './lib/push';
+import { canUseOfflinePlanner, clearPrivateClientCache, loadLang, rememberApproval, saveLang } from './lib/storage';
+import { applyColorScheme, getStoredColorScheme, syncColorSchemeAcrossTabs, type ColorSchemePref } from './lib/theme';
+import { PAGE_KEYS, UiContext, type Jump, type PageKey, type Trip, type Ui } from './lib/ui';
 import { AdminPage } from './pages/AdminPage';
 import { GroupBookingPage } from './pages/GroupBookingPage';
 import { HomePage } from './pages/HomePage';
+import { SeatAssistantPage } from './pages/SeatAssistantPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SplitMatrixPage } from './pages/SplitMatrixPage';
 import { StationBoardPage } from './pages/StationBoardPage';
 import { TicketVaultPage } from './pages/TicketVaultPage';
 
-type RouteKey = 'home' | 'split' | 'board' | 'group' | 'vault' | 'admin' | 'settings';
+const PAGES: Array<{ key: PageKey; icon: IconName; bn: string; en: string; tab?: boolean }> = [
+  { key: 'home', icon: 'timer', bn: 'স্নাইপার', en: 'Sniper', tab: true },
+  { key: 'split', icon: 'split', bn: 'ব্রেক জার্নি', en: 'Split', tab: true },
+  { key: 'seat', icon: 'seat', bn: 'সিট সহকারী', en: 'Seats', tab: true },
+  { key: 'board', icon: 'board', bn: 'বোর্ড ও বগি', en: 'Board', tab: true },
+  { key: 'group', icon: 'users', bn: '৮-সিট গ্রুপ', en: '8-seat group' },
+  { key: 'vault', icon: 'ticket', bn: 'টিকিট ভল্ট', en: 'Ticket vault' },
+  { key: 'settings', icon: 'settings', bn: 'সেটিংস', en: 'Settings' },
+  { key: 'admin', icon: 'shield', bn: 'অ্যাডমিন', en: 'Admin' },
+];
 
 /** Telegram passes the signed Mini App login data in the URL fragment. */
 function readTelegramInitData(): string | null {
   return new URLSearchParams(window.location.hash.slice(1)).get('tgWebAppData');
 }
 
+/** Notifications open a page with ?page=, which is then removed so a refresh does not repeat it. */
+function readStartPage(): PageKey {
+  const url = new URL(window.location.href);
+  const wanted = url.searchParams.get('page');
+  if (wanted === null) return 'home';
+  url.searchParams.delete('page');
+  window.history.replaceState(null, '', url);
+  return PAGE_KEYS.find((key) => key === wanted) ?? 'home';
+}
+
+const startPage = readStartPage();
+
 export function App() {
   const [lang, setLang] = useState<Lang>(() => loadLang());
   const [theme, setTheme] = useState<ColorSchemePref>(() => getStoredColorScheme());
-  const [route, setRoute] = useState<RouteKey>('home');
+  const [page, setPage] = useState<PageKey>(startPage);
+  // Counts page openings, so a page starts fresh with what the previous one passed on.
+  const [visit, setVisit] = useState<{ n: number; jump: Jump }>({ n: 0, jump: {} });
   const [user, setUser] = useState<PublicUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [offlineMode, setOfflineMode] = useState(false);
-  const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
+  const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [notices, setNotices] = useState<RouteNotice[]>([]);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [toast, setToast] = useState('');
+  const toastTimer = useRef<number | undefined>(undefined);
+  const [trip, setTripState] = useState<Trip>(() => ({
+    from: 'dhaka',
+    to: 'santahar',
+    date: addDaysToIsoDate(getDhakaTodayIso(), 7),
+    cls: 'S_CHAIR',
+    seats: 4,
+    rule: 'auto_jan2027_7day',
+  }));
 
-  // Cross-tab handoff state
-  const [splitContext, setSplitContext] = useState<{
-    train: string;
-    from: string;
-    to: string;
-    date: string;
-    classCode: SeatClassCode;
-  } | null>(null);
-  const [boardTrain, setBoardTrain] = useState<string>('705');
-
-  const t = COPY[lang];
+  const online = Boolean(user && !offlineMode && isOnline);
+  const chat = useRailChat(lang, online);
+  const askChat = chat.ask;
 
   useEffect(() => {
     const cleanup = syncColorSchemeAcrossTabs(setTheme);
@@ -71,7 +92,6 @@ export function App() {
   useEffect(() => {
     async function bootstrap() {
       try {
-        // Check Telegram Mini App initData first if running inside Telegram
         const initData = readTelegramInitData();
         const me = await api.getMe();
         rememberApproval(me.user);
@@ -95,47 +115,99 @@ export function App() {
         setAuthChecked(true);
       }
     }
-    bootstrap();
+    void bootstrap();
   }, []);
+
+  const approvedId = user?.status === 'approved' ? user.id : null;
+  useEffect(() => {
+    if (approvedId) refreshPush().catch(() => {});
+  }, [approvedId]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
 
   // A new page starts at its top, not at the previous page's scroll position
   useEffect(() => {
     window.scrollTo(0, 0);
-  }, [route]);
+  }, [page, visit.n]);
 
-  function handleChangeLang(next: Lang) {
+  const say = useCallback((text: string) => {
+    window.clearTimeout(toastTimer.current);
+    setToast(text);
+    toastTimer.current = window.setTimeout(() => setToast(''), 5000);
+  }, []);
+
+  const go = useCallback((next: PageKey, jump: Jump = {}) => {
+    setPage(next);
+    setVisit((prev) => ({ n: prev.n + 1, jump }));
+    setMoreOpen(false);
+  }, []);
+
+  const closeChat = useCallback(() => setChatOpen(false), []);
+
+  const ui = useMemo<Ui>(
+    () => ({
+      lang,
+      T: (bn, en) => (lang === 'bn' ? bn : en),
+      say,
+      go,
+      openChat: (question) => {
+        setChatOpen(true);
+        if (question) void askChat(question);
+      },
+      user,
+      online,
+      trip,
+      setTrip: (patch) => setTripState((prev) => ({ ...prev, ...patch })),
+    }),
+    [lang, say, go, askChat, user, online, trip],
+  );
+  const { T } = ui;
+
+  function changeLang(next: Lang) {
     setLang(next);
     saveLang(next);
-    document.documentElement.lang = next;
   }
 
-  function handleChangeTheme(next: ColorSchemePref) {
+  function changeTheme(next: ColorSchemePref) {
     setTheme(next);
     applyColorScheme(next);
   }
 
   async function handleLogout() {
+    await disablePush().catch(() => {});
     await api.logout().catch(() => {});
     clearPrivateClientCache();
+    chat.clear();
+    setChatOpen(false);
     setUser(null);
     setOfflineMode(false);
-    setRoute('home');
+    setPage('home');
   }
 
   if (!authChecked) {
     return (
-      <div className="auth-wrap">
-        <div className="muted">RAR Rail লোড হচ্ছে...</div>
+      <div className="rr">
+        <div className="auth">
+          <div className="brand">
+            <span className="mark">
+              <Icon name="train" />
+            </span>
+            RAR Rail
+          </div>
+          <p className="mu">{T('লোড হচ্ছে', 'Loading')}</p>
+        </div>
       </div>
     );
   }
 
-  // Enforce Auth & Admin Approval Gate unless an approved member is using Offline Planner Mode
-  const isApproved = user?.status === 'approved';
-  if (!offlineMode && !isApproved) {
+  // Everything below is for approved members, or a device last used by one when it is offline
+  if (!offlineMode && user?.status !== 'approved') {
     return (
       <AuthGate
         lang={lang}
+        onChangeLang={changeLang}
         user={user}
         onAuthenticated={(u) => {
           rememberApproval(u);
@@ -148,183 +220,171 @@ export function App() {
     );
   }
 
-  const navItems: Array<{ key: RouteKey; icon: IconName; label: string; mobile?: boolean }> = [
-    { key: 'home', icon: 'timer', label: t.navHome, mobile: true },
-    { key: 'split', icon: 'split', label: t.navSplit, mobile: true },
-    { key: 'board', icon: 'board', label: t.navBoard, mobile: true },
-    { key: 'group', icon: 'users', label: t.navGroup, mobile: true },
-    { key: 'vault', icon: 'ticket', label: t.navVault, mobile: true },
-    ...(user?.role === 'admin' ? [{ key: 'admin' as const, icon: 'shield' as const, label: t.navAdmin }] : []),
-    { key: 'settings', icon: 'settings', label: t.navSettings },
-  ];
+  const items = PAGES.filter((p) => p.key !== 'admin' || user?.role === 'admin');
+  const current = items.some((p) => p.key === page) ? page : 'home';
+  const dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const synced = isOnline && !offlineMode;
 
   return (
-    <div className="app-shell">
-      {/* Desktop Sidebar Navigation */}
-      <aside className="desktop-sidebar">
-        <div className="brand-lockup">
-          <div className="brand-mark"><Icon name="train" size={20} /></div>
-          <div>
-            <div className="brand-title">{t.appName}</div>
-            <div className="brand-sub">rail.freebangla.com</div>
-          </div>
-        </div>
-
-        <nav className="sidebar-nav" aria-label="Primary navigation">
-          {navItems.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              className="nav-item"
-              aria-current={route === item.key ? 'page' : undefined}
-              onClick={() => setRoute(item.key)}
-            >
-              <Icon name={item.icon} size={20} />
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </nav>
-
-        <div className="card-subtle" style={{ fontSize: '0.78rem' }}>
-          <div>
-            <strong>{user ? user.name : t.offlineMode}</strong>
-          </div>
-          <div className="muted">
-            {user ? `${user.role} · ${user.planTier}` : isOnline ? 'Local Timetable' : 'Airplane Mode'}
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Column */}
-      <div className="app-main">
-        <header className="topbar">
-          <div className="topbar-page">{navItems.find((item) => item.key === route)?.label}</div>
-          <div className="brand-lockup topbar-brand">
-            <div className="brand-mark"><Icon name="train" size={20} /></div>
-            <div>
-              <div className="brand-title">{t.appName}</div>
-              <div className="brand-sub">{t.appSubtitle}</div>
+    <UiContext.Provider value={ui}>
+      <div className="rr">
+        <div className="shell">
+          <aside className="side">
+            <div className="brand">
+              <span className="mark">
+                <Icon name="train" />
+              </span>
+              RAR Rail
             </div>
-          </div>
+            <nav aria-label={T('প্রধান মেনু', 'Main menu')}>
+              {items.map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  className={p.key === current ? 'on' : ''}
+                  aria-current={p.key === current ? 'page' : undefined}
+                  onClick={() => go(p.key)}
+                >
+                  <Icon name={p.icon} />
+                  <span className="gr">{T(p.bn, p.en)}</span>
+                </button>
+              ))}
+            </nav>
+            <div className="me row">
+              <span className="mark">{user ? user.name.trim().charAt(0).toUpperCase() : <Icon name="offline" />}</span>
+              <div className="gr">
+                <b>{user ? user.name : T('অফলাইন প্ল্যানার', 'Offline planner')}</b>
+                <div className="mu sm">{user ? describeAccount(user, T) : T('সেভ করা সময়সূচি', 'Saved timetable')}</div>
+              </div>
+            </div>
+          </aside>
 
-          <div className="topbar-actions">
-            <span
-              className={`sync-status ${isOnline && !offlineMode ? 'is-synced' : 'is-offline'}`}
-              title={isOnline && !offlineMode ? t.synced : t.offlineMode}
-            >
-              <span className="sync-label">{isOnline && !offlineMode ? t.synced : t.offlineMode}</span>
-            </span>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={lang === 'bn' ? 'Switch to English' : 'বাংলায় দেখুন'}
-              onClick={() => handleChangeLang(lang === 'bn' ? 'en' : 'bn')}
-            >
-              {lang === 'bn' ? 'EN' : 'বাং'}
-            </button>
-            {user?.role === 'admin' && (
+          <div style={{ minWidth: 0 }}>
+            <header className="top">
+              <div className="brand">
+                <span className="mark">
+                  <Icon name="train" />
+                </span>
+                RAR Rail
+              </div>
+              <span className="gr" />
+              <span className="sync" role="status" title={synced ? T('সিঙ্ক আছে', 'Synced') : T('অফলাইন', 'Offline')}>
+                <span className={synced ? 'dot' : 'dot w'} />
+                <span>{synced ? T('সিঙ্ক আছে', 'Synced') : T('অফলাইন', 'Offline')}</span>
+              </span>
               <button
                 type="button"
-                className="icon-btn topbar-nav"
-                aria-label={t.navAdmin}
-                title={t.navAdmin}
-                aria-current={route === 'admin' ? 'page' : undefined}
-                onClick={() => setRoute('admin')}
+                className="ib"
+                onClick={() => changeTheme(dark ? 'light' : 'dark')}
+                aria-label={dark ? T('লাইট থিম', 'Light theme') : T('ডার্ক থিম', 'Dark theme')}
               >
-                <Icon name="shield" size={20} />
+                <Icon name={dark ? 'sun' : 'moon'} />
               </button>
-            )}
-            <button
-              type="button"
-              className="icon-btn topbar-nav"
-              aria-label={t.navSettings}
-              title={t.navSettings}
-              aria-current={route === 'settings' ? 'page' : undefined}
-              onClick={() => setRoute('settings')}
-            >
-              <Icon name="settings" size={20} />
-            </button>
+              <button
+                type="button"
+                className="ib"
+                onClick={() => changeLang(lang === 'bn' ? 'en' : 'bn')}
+                aria-label={lang === 'bn' ? 'Switch to English' : 'বাংলায় দেখুন'}
+              >
+                {lang === 'bn' ? 'EN' : 'বাং'}
+              </button>
+            </header>
+
+            <main className="main" key={`${current}-${visit.n}`}>
+              {current === 'home' && <NoticeBanner notices={notices} />}
+              {!synced && (
+                <div className="note">
+                  <Icon name="offline" />
+                  <div className="gr">
+                    <b>{T('অফলাইন প্ল্যানার চলছে', 'Offline planner')}</b>
+                    <div>
+                      {T(
+                        'ট্রেন, সময়, বগি আর সেভ করা টিকিট দেখা যাবে। এলার্ট, sync আর RAR AI ইন্টারনেট এলে চলবে।',
+                        'Trains, times, coaches and saved tickets still work. Alerts, sync and RAR AI need the internet.',
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {current === 'home' && <HomePage />}
+              {current === 'split' && <SplitMatrixPage jump={visit.jump} />}
+              {current === 'seat' && <SeatAssistantPage jump={visit.jump} />}
+              {current === 'board' && <StationBoardPage jump={visit.jump} />}
+              {current === 'group' && <GroupBookingPage />}
+              {current === 'vault' && <TicketVaultPage />}
+              {current === 'admin' && user && <AdminPage currentUser={user} />}
+              {current === 'settings' && (
+                <SettingsPage
+                  onChangeLang={changeLang}
+                  theme={theme}
+                  onChangeTheme={changeTheme}
+                  onUserUpdated={setUser}
+                  onLogout={handleLogout}
+                  onExitOfflineMode={() => setOfflineMode(false)}
+                />
+              )}
+            </main>
           </div>
-        </header>
+        </div>
 
-        <main className="page-content">
-          <NoticeBanner notices={notices} lang={lang} />
+        {!chatOpen && !moreOpen && (
+          <button type="button" className="fab" onClick={() => setChatOpen(true)}>
+            <Icon name="spark" /> RAR AI
+          </button>
+        )}
 
-          {route === 'home' && (
-            <HomePage
-              lang={lang}
-              user={user}
-              offlineMode={offlineMode}
-              onJumpToSplit={(train, from, to, date, classCode) => {
-                setSplitContext({ train, from, to, date, classCode });
-                setRoute('split');
-              }}
-              onJumpToCoach={(trainNumber) => {
-                setBoardTrain(trainNumber);
-                setRoute('board');
-              }}
-            />
+        <div className="bot">
+          {moreOpen && (
+            <div className="more" id="more-menu">
+              {items
+                .filter((p) => !p.tab)
+                .map((p) => (
+                  <button key={p.key} type="button" className="b2" onClick={() => go(p.key)}>
+                    <Icon name={p.icon} /> {T(p.bn, p.en)}
+                  </button>
+                ))}
+            </div>
           )}
-
-          {route === 'split' && (
-            <SplitMatrixPage
-              lang={lang}
-              initialTrain={splitContext?.train}
-              initialFrom={splitContext?.from}
-              initialTo={splitContext?.to}
-              initialDate={splitContext?.date}
-              initialClass={splitContext?.classCode}
-            />
-          )}
-
-          {route === 'board' && (
-            <StationBoardPage
-              lang={lang}
-              user={user}
-              offlineMode={offlineMode}
-              initialTrainNumber={boardTrain}
-            />
-          )}
-
-          {route === 'group' && <GroupBookingPage lang={lang} user={user} offlineMode={offlineMode} />}
-
-          {route === 'vault' && <TicketVaultPage lang={lang} />}
-
-          {route === 'admin' && user?.role === 'admin' && <AdminPage lang={lang} currentUser={user} />}
-
-          {route === 'settings' && (
-            <SettingsPage
-              lang={lang}
-              onChangeLang={handleChangeLang}
-              theme={theme}
-              onChangeTheme={handleChangeTheme}
-              user={user}
-              offlineMode={offlineMode}
-              onUserUpdated={setUser}
-              onLogout={handleLogout}
-              onExitOfflineMode={() => setOfflineMode(false)}
-            />
-          )}
-        </main>
-      </div>
-
-      {/* Mobile Bottom Navigation */}
-      <nav className="mobile-nav" aria-label="Mobile navigation">
-        {navItems
-          .filter((item) => item.mobile)
-          .map((item) => (
+          <nav className="nav" aria-label={T('নিচের মেনু', 'Bottom menu')}>
+            {items
+              .filter((p) => p.tab)
+              .map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  className={p.key === current ? 'on' : ''}
+                  aria-current={p.key === current ? 'page' : undefined}
+                  onClick={() => go(p.key)}
+                >
+                  <Icon name={p.icon} size={22} />
+                  {T(p.bn, p.en)}
+                </button>
+              ))}
             <button
-              key={item.key}
               type="button"
-              className="nav-item"
-              aria-current={route === item.key ? 'page' : undefined}
-              onClick={() => setRoute(item.key)}
+              className={moreOpen || !items.find((p) => p.key === current)?.tab ? 'on' : ''}
+              aria-expanded={moreOpen}
+              aria-controls="more-menu"
+              onClick={() => setMoreOpen((open) => !open)}
             >
-              <Icon name={item.icon} size={20} />
-              <span>{item.label}</span>
+              <Icon name="menu" size={22} />
+              {T('আরও', 'More')}
             </button>
-          ))}
-      </nav>
-    </div>
+          </nav>
+        </div>
+
+        {chatOpen && <RailChat chat={chat} onClose={closeChat} />}
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      </div>
+    </UiContext.Provider>
   );
+}
+
+function describeAccount(user: PublicUser, T: Ui['T']): string {
+  const role = { admin: T('অ্যাডমিন', 'Admin'), family: T('পরিবার', 'Family'), user: T('সদস্য', 'Member') }[user.role];
+  const plan = { family_free: 'Family Free', free: 'Free', pro: 'Pro' }[user.planTier];
+  return `${role} · ${plan}`;
 }
