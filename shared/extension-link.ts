@@ -32,6 +32,10 @@ export interface ExtensionSettings {
   /** Minutes; 0 means until Stop is pressed. */
   limit: number;
   sound: boolean;
+  /** Never take a number that leaves exactly one person without a seat: 4 becomes 2, not 3. */
+  pairs?: boolean;
+  /** Place of this ID among the family IDs that search together, from 0. */
+  lane?: [index: number, of: number] | null;
 }
 
 export function withExtensionSettings(portalUrl: string, settings: ExtensionSettings, now = Date.now()): string {
