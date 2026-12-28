@@ -28,9 +28,10 @@ export default defineConfig({
       },
       workbox: {
         // Cache only static UI shell and reviewed offline timetables. Never cache private /api responses.
-        importScripts: ['/push-sw.js'],
+        cacheId: 'rar-rail',
+        importScripts: ['/sw-extra.js'],
         globPatterns: ['**/*.{js,css,html}', 'assets/anek-bangla-{bengali,latin}-wght-*.woff2'],
-        globIgnores: ['push-sw.js'],
+        globIgnores: ['sw-extra.js'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
@@ -38,7 +39,7 @@ export default defineConfig({
             // Hashed files such as the PDF reader: kept after the first use.
             urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/'),
             handler: 'CacheFirst',
-            options: { cacheName: 'assets', expiration: { maxEntries: 20 } },
+            options: { cacheName: 'rar-rail-assets', expiration: { maxEntries: 20 } },
           },
           {
             urlPattern: /^\/api\//,

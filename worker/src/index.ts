@@ -263,6 +263,10 @@ export default {
 
     // Serve static SPA assets
     const assetResponse = await env.ASSETS.fetch(request);
+    // A missing file gets the start page too, which a browser would save as if it were that script or font
+    if (/\.\w+$/.test(path) && !path.endsWith('.html') && assetResponse.headers.get('content-type')?.startsWith('text/html')) {
+      return applySecurityHeaders(new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } }));
+    }
     return applySecurityHeaders(assetResponse);
   },
 
