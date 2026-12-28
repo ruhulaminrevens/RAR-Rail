@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { DATASET_REVISION } from '../../../shared/br-data';
 import type { BillingConfig, PaymentMethod, PaymentRequest, PublicUser } from '../../../shared/types';
+import { AppDataCard } from '../components/AppDataCard';
 import { Inp, Seg, Sel } from '../components/fields';
 import { Icon } from '../components/Icon';
 import { NotifyCard } from '../components/NotifyCard';
@@ -15,11 +16,12 @@ interface SettingsPageProps {
   theme: ColorSchemePref;
   onChangeTheme: (pref: ColorSchemePref) => void;
   onUserUpdated: (user: PublicUser) => void;
+  onSync: () => Promise<boolean>;
   onLogout: () => void;
   onExitOfflineMode: () => void;
 }
 
-export function SettingsPage({ onChangeLang, theme, onChangeTheme, onUserUpdated, onLogout, onExitOfflineMode }: SettingsPageProps) {
+export function SettingsPage({ onChangeLang, theme, onChangeTheme, onUserUpdated, onSync, onLogout, onExitOfflineMode }: SettingsPageProps) {
   const { lang, T, user, online } = useUi();
   const [leaving, setLeaving] = useState(false);
 
@@ -72,6 +74,8 @@ export function SettingsPage({ onChangeLang, theme, onChangeTheme, onUserUpdated
           </section>
 
           {user && online && user.planTier !== 'family_free' && <ProCard user={user} />}
+
+          <AppDataCard onSync={onSync} />
 
           <section className="card">
             <h2>{T('অ্যাকাউন্ট ও সিস্টেম', 'Account and system')}</h2>

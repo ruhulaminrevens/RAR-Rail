@@ -2935,3 +2935,108 @@ ol.how .bt {
   display: grid;
   gap: 4px;
 }
+
+/* One setting per line: its name on the left, its control on the right */
+.set {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--ln);
+}
+.set:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.set:last-child {
+  padding-bottom: 0;
+}
+.set b {
+  font-weight: 650;
+}
+.set-c {
+  flex: none;
+  width: 164px;
+}
+.set-c > button {
+  width: 100%;
+}
+.set-c .two {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px;
+}
+.b2.rdx {
+  border-color: var(--rd);
+  background: var(--rds);
+  color: var(--rd) !important;
+}
+@media (min-width: 680px) {
+  .set-c {
+    width: 210px;
+  }
+}
+
+/* A new version is ready: above the bottom menu, and the robot moves up for it */
+.upd {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  bottom: calc(60px + env(safe-area-inset-bottom));
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 8px 6px 8px 10px;
+  border: 1px solid var(--br);
+  border-radius: 14px;
+  background: var(--sf);
+  color: var(--tx);
+  font: 400 15px/1.4 'Anek Bangla Variable', system-ui, sans-serif;
+  box-shadow: 0 8px 28px #0004;
+}
+.upd .mark {
+  flex: none;
+}
+.upd .mu {
+  color: var(--mu);
+}
+.upd .sm {
+  font-size: 13px;
+}
+.upd button {
+  flex: none;
+  font: inherit;
+  cursor: pointer;
+}
+.upd .b3 {
+  min-width: 36px;
+}
+.rr:has(.upd) .main {
+  padding-bottom: 148px;
+}
+.rr:has(.upd) .fab {
+  bottom: calc(136px + env(safe-area-inset-bottom));
+}
+@media (max-width: 420px) {
+  .upd .mark {
+    display: none;
+  }
+}
+@media (min-width: 680px) {
+  .upd {
+    left: 50%;
+    right: auto;
+    width: 440px;
+    transform: translateX(-50%);
+  }
+}
+@media (min-width: 960px) {
+  .upd {
+    bottom: 24px;
+  }
+  .rr:has(.upd) .fab {
+    bottom: 28px;
+  }
+}
