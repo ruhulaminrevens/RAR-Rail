@@ -9,9 +9,13 @@ import {
 } from './auth';
 import { runMasterCron } from './cron';
 import type { Env } from './env';
+import { handleAccountRoute } from './routes/account';
 import {
+  handleAdminActivity,
   handleAdminCreateNotice,
   handleAdminListUsers,
+  handleAdminResetPassword,
+  handleAdminSecurity,
   handleAdminToggleNotice,
   handleAdminUpdateUser,
 } from './routes/admin';
@@ -137,6 +141,11 @@ export default {
           return applySecurityHeaders(json({ error: 'UNAUTHENTICATED' }, 401));
         }
 
+        // Own profile, password and two-step sign-in
+        if (path === '/api/account' || path.startsWith('/api/account/')) {
+          return applySecurityHeaders(await handleAccountRoute(user, request, path, env));
+        }
+
         // Admin-only routes
         if (path.startsWith('/api/admin/')) {
           if (user.role !== 'admin' || user.status !== 'approved') {
@@ -149,15 +158,26 @@ export default {
           if (userMatch && method === 'PATCH') {
             return applySecurityHeaders(await handleAdminUpdateUser(userMatch[1], user, request, env));
           }
+          const resetMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/password$/);
+          if (resetMatch && method === 'POST') {
+            return applySecurityHeaders(await handleAdminResetPassword(resetMatch[1], user, env));
+          }
+          const securityMatch = path.match(/^\/api\/admin\/users\/([^/]+)\/security$/);
+          if (securityMatch && method === 'POST') {
+            return applySecurityHeaders(await handleAdminSecurity(securityMatch[1], user, request, env));
+          }
+          if (path === '/api/admin/activity' && method === 'GET') {
+            return applySecurityHeaders(await handleAdminActivity(request, env));
+          }
           if (path === '/api/admin/notices' && method === 'GET') {
             return applySecurityHeaders(await handleListNotices(env, true));
           }
           if (path === '/api/admin/notices' && method === 'POST') {
-            return applySecurityHeaders(await handleAdminCreateNotice(request, env, ctx));
+            return applySecurityHeaders(await handleAdminCreateNotice(user, request, env, ctx));
           }
           const noticeMatch = path.match(/^\/api\/admin\/notices\/([^/]+)$/);
           if (noticeMatch && method === 'PATCH') {
-            return applySecurityHeaders(await handleAdminToggleNotice(noticeMatch[1], request, env));
+            return applySecurityHeaders(await handleAdminToggleNotice(noticeMatch[1], user, request, env));
           }
           if (path === '/api/admin/payments' && method === 'GET') {
             return applySecurityHeaders(await handleAdminListPayments(env));

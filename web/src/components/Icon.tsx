@@ -119,6 +119,25 @@ const PATHS = {
     <path d="M4 20l1.3-4A8 8 0 1 1 8.3 19zM9 9c0 3.5 2.5 6 6 6l.8-2-2-1-1 .8a5 5 0 0 1-1.6-1.6L12 10l-1-2z" />
   ),
   send: <path d="M20 4L3 11l6 2.5L20 4l-3.5 15L9 13.5V19l3-3" />,
+  lock: (
+    <>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2" />
+    </>
+  ),
+  key: (
+    <>
+      <circle cx="8" cy="15" r="4" />
+      <path d="M11 12l8-8M16 7l3 3M14 9l2 2" />
+    </>
+  ),
+  camera: (
+    <>
+      <path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </>
+  ),
+  edit: <path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   phone: (
     <>

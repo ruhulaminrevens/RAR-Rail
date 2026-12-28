@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { checkForUpdate, clearAndReload, sizeText, storedBytes, useUpdateReady } from '../lib/app-update';
 import { formatDate } from '../lib/format';
 import { useUi } from '../lib/ui';
+import { CardHead } from './CardHead';
 import { Icon } from './Icon';
 import { SetRow } from './SetRow';
 
@@ -50,9 +51,9 @@ export function AppDataCard({ onSync }: { onSync: () => Promise<boolean> }) {
   }
 
   return (
-    <section className="card">
-      <h2>{T('App ও data', 'App and data')}</h2>
-      <div>
+    <section className="card" id="set-app">
+      <CardHead icon="download" tone="g" title={T('App ও data', 'App and data')} note={T('Version, sync আর এই device-এর copy', 'Version, sync and the copy on this device')} />
+      <div className="sets">
         <SetRow
           title={`Version ${__APP_VERSION__}`}
           hint={
@@ -77,7 +78,7 @@ export function AppDataCard({ onSync }: { onSync: () => Promise<boolean> }) {
           </button>
         </SetRow>
         <SetRow
-          title={bytes === null ? T('এই device-এর copy', 'Copy on this device') : T(`এই device-এর copy: ${sizeText(bytes)}`, `Copy on this device: ${sizeText(bytes)}`)}
+          title={bytes === null ? 'Offline copy' : `Offline copy ${sizeText(bytes)}`}
           hint={
             confirming
               ? T('App-এর file মুছে আবার নামবে। টিকিট আর প্ল্যান থাকবে।', 'App files are downloaded again. Tickets and plans stay.')

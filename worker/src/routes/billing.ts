@@ -1,4 +1,5 @@
 import type { BillingConfig, PaymentMethod, PaymentRequest, PublicUser } from '../../../shared/types';
+import { logActivity } from '../activity';
 import { json } from '../auth';
 import type { Env } from '../env';
 
@@ -198,6 +199,7 @@ export async function handleAdminReviewPayment(
     )
       .bind(adminUser.id, nowIso, note, paymentId)
       .run();
+    await logActivity(env, adminUser, 'payment_reviewed', payment.trx_id, 'rejected');
     return json({ ok: true, status: 'rejected' });
   }
 
@@ -221,5 +223,6 @@ export async function handleAdminReviewPayment(
     ).bind(newExpiresAt, nowIso, payment.user_id),
   ]);
 
+  await logActivity(env, adminUser, 'payment_reviewed', payment.trx_id, 'approved');
   return json({ ok: true, status: 'approved', planExpiresAt: newExpiresAt });
 }

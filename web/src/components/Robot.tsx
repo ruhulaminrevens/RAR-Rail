@@ -21,8 +21,8 @@ export function Robot({ size, face }: { size: number; face?: boolean }) {
           <stop offset="1" stopColor="#c3cbe6" />
         </linearGradient>
         <linearGradient id={`${id}v`} x1="0" y1="0" x2="0" y2="1">
-          <stop stopColor="#1a2fa8" />
-          <stop offset="1" stopColor="#3f6bff" />
+          <stop style={{ stopColor: 'var(--bot1, #1a2fa8)' }} />
+          <stop offset="1" style={{ stopColor: 'var(--bot2, #3f6bff)' }} />
         </linearGradient>
       </defs>
       <g className="bob">

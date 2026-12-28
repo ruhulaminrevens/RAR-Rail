@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { addDaysToIsoDate, getDhakaTodayIso } from '../../shared/booking-window';
 import { isExtensionLink, readExtensionLink } from '../../shared/extension-link';
+import type { AccountInfo } from '../../shared/account';
 import type { PublicUser, RouteNotice } from '../../shared/types';
 import { AuthGate } from './components/AuthGate';
+import { Avatar } from './components/Avatar';
 import { Icon, type IconName } from './components/Icon';
+import { LockScreen } from './components/LockScreen';
 import { NoticeBanner } from './components/NoticeBanner';
 import { Robot } from './components/Robot';
 import { UpdatePrompt } from './components/UpdatePrompt';
@@ -11,6 +14,8 @@ import { RailChat, useRailChat } from './components/RailChat';
 import type { Lang, Translate } from './i18n';
 import { api } from './lib/api';
 import { planName, roleName } from './lib/format';
+import { useLock } from './lib/lock';
+import { applyLook, loadLook } from './lib/prefs';
 import { useLiveShare } from './lib/live-share';
 import { disablePush, refreshPush } from './lib/push';
 import { addSeatCounts, canUseOfflinePlanner, clearPrivateClientCache, loadLang, loadLastTrain, rememberApproval, saveLang } from './lib/storage';
@@ -45,7 +50,7 @@ function readTelegramInitData(): string | null {
 function readStartPage(): { page: PageKey; jump: Jump } {
   const url = new URL(window.location.href);
   const wanted = url.searchParams.get('page');
-  if (wanted === null) return { page: 'home', jump: {} };
+  if (wanted === null) return { page: loadLook().startPage, jump: {} };
   const train = url.searchParams.get('train') ?? undefined;
   url.searchParams.delete('page');
   url.searchParams.delete('train');
@@ -53,6 +58,7 @@ function readStartPage(): { page: PageKey; jump: Jump } {
   return { page: PAGE_KEYS.find((key) => key === wanted) ?? 'home', jump: { train } };
 }
 
+applyLook(loadLook());
 const start = readStartPage();
 const RECONNECT_MS = 30_000;
 
@@ -63,6 +69,7 @@ export function App() {
   // Counts page openings, so a page starts fresh with what the previous one passed on.
   const [visit, setVisit] = useState<{ n: number; jump: Jump }>({ n: 0, jump: start.jump });
   const [user, setUser] = useState<PublicUser | null>(null);
+  const [account, setAccount] = useState<AccountInfo | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [offlineMode, setOfflineMode] = useState(false);
   // In the offline planner although the server answers: the person only has to sign in
@@ -95,6 +102,8 @@ export function App() {
     rule: 'auto_jan2027_7day',
   }));
 
+  const lock = useLock(offlineMode || user?.status === 'approved');
+  const { lock: lockNow, open: openLock } = lock;
   const online = Boolean(user && !offlineMode && isOnline);
   const chat = useRailChat(online);
   const askChat = chat.ask;
@@ -175,6 +184,28 @@ export function App() {
   useEffect(() => {
     if (approvedId) refreshPush().catch(() => {});
   }, [approvedId]);
+
+  const loadAccount = useCallback(() => {
+    api
+      .getAccount()
+      .then(setAccount)
+      .catch(() => {});
+  }, []);
+  useEffect(() => {
+    if (approvedId && online) loadAccount();
+  }, [approvedId, online, loadAccount]);
+
+  // Only while signed in with a connection, because the same password check has to open it again
+  useEffect(() => {
+    if (!approvedId || !online) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || !e.shiftKey || e.code !== 'KeyL') return;
+      e.preventDefault();
+      lockNow();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [approvedId, online, lockNow]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -272,6 +303,7 @@ export function App() {
       rememberApproval(me.user);
       setUser(me.user);
       setNotices(fresh.notices);
+      loadAccount();
       return true;
     } catch {
       return false;
@@ -285,6 +317,8 @@ export function App() {
     clearPrivateClientCache();
     chat.clear();
     setChatOpen(false);
+    openLock();
+    setAccount(null);
     setUser(null);
     setOfflineMode(false);
     setPage('home');
@@ -316,12 +350,22 @@ export function App() {
           user={user}
           onAuthenticated={(u) => {
             rememberApproval(u);
+            openLock();
             setUser(u);
             setOfflineMode(false);
           }}
           onLogout={handleLogout}
           onEnterOfflineMode={canUseOfflinePlanner() ? () => setOfflineMode(true) : undefined}
         />
+        <UpdatePrompt T={T} />
+      </>
+    );
+  }
+
+  if (lock.locked) {
+    return (
+      <>
+        <LockScreen T={T} email={user?.email} onOpen={openLock} onLogout={() => void handleLogout()} />
         <UpdatePrompt T={T} />
       </>
     );
@@ -359,7 +403,13 @@ export function App() {
               ))}
             </nav>
             <div className="me row">
-              <span className="mark">{user ? user.name.trim().charAt(0).toUpperCase() : <Icon name="offline" />}</span>
+              {user ? (
+                <Avatar name={user.name} photo={account?.photo} />
+              ) : (
+                <span className="mark">
+                  <Icon name="offline" />
+                </span>
+              )}
               <div className="gr">
                 <b>{user ? user.name : T('অফলাইন প্ল্যানার', 'Offline planner')}</b>
                 <div className="mu sm">{user ? `${roleName(user.role, T)} · ${planName(user.planTier)}` : T('সেভ করা সময়সূচি', 'Saved timetable')}</div>
@@ -447,6 +497,10 @@ export function App() {
               {current === 'admin' && user && <AdminPage currentUser={user} />}
               {current === 'settings' && (
                 <SettingsPage
+                  pageNames={PAGES}
+                  account={account}
+                  onAccountChange={loadAccount}
+                  lock={lock}
                   onChangeLang={changeLang}
                   theme={theme}
                   onChangeTheme={changeTheme}

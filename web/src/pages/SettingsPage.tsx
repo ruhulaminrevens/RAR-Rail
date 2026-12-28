@@ -1,17 +1,32 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type CSSProperties, type FormEvent } from 'react';
+import type { AccountInfo } from '../../../shared/account';
 import { DATASET_REVISION } from '../../../shared/br-data';
 import type { BillingConfig, PaymentMethod, PaymentRequest, PublicUser } from '../../../shared/types';
 import { AppDataCard } from '../components/AppDataCard';
+import { Avatar } from '../components/Avatar';
+import { CardHead } from '../components/CardHead';
 import { Inp, Seg, Sel } from '../components/fields';
-import { Icon } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 import { NotifyCard } from '../components/NotifyCard';
+import { Robot } from '../components/Robot';
+import { lockText, SecurityCard } from '../components/SecurityCard';
+import { SetRow } from '../components/SetRow';
 import type { Lang } from '../i18n';
 import { api } from '../lib/api';
 import { errorText, planName, roleName } from '../lib/format';
+import type { Lock } from '../lib/lock';
+import { toProfilePhoto } from '../lib/photo';
+import { loadLook, ROBOT_COLOURS, saveLook, START_PAGES, type LookPrefs, type RobotColour } from '../lib/prefs';
+import { getPushState } from '../lib/push';
+import { RELEASES } from '../lib/releases';
 import type { ColorSchemePref } from '../lib/theme';
-import { useUi } from '../lib/ui';
+import { useUi, type PageKey } from '../lib/ui';
 
 interface SettingsPageProps {
+  pageNames: ReadonlyArray<{ key: PageKey; bn: string; en: string }>;
+  account: AccountInfo | null;
+  onAccountChange: () => void;
+  lock: Lock;
   onChangeLang: (lang: Lang) => void;
   theme: ColorSchemePref;
   onChangeTheme: (pref: ColorSchemePref) => void;
@@ -21,21 +36,77 @@ interface SettingsPageProps {
   onExitOfflineMode: () => void;
 }
 
-export function SettingsPage({ onChangeLang, theme, onChangeTheme, onUserUpdated, onSync, onLogout, onExitOfflineMode }: SettingsPageProps) {
-  const { lang, T, user, online } = useUi();
+export function SettingsPage(props: SettingsPageProps) {
+  const { account, onAccountChange, lock, onUserUpdated, onSync, onLogout, onExitOfflineMode } = props;
+  const { lang, T, user, online, go } = useUi();
   const [leaving, setLeaving] = useState(false);
+  const [news, setNews] = useState(false);
+  const signedIn = user && online ? user : null;
+
+  const sections: Array<[string, IconName, string]> = [
+    ['set-look', 'settings', T('দেখার ধরন', 'Appearance')],
+    ['set-alerts', 'bell', T('এলার্ট', 'Alerts')],
+    ...(signedIn ? [['set-security', 'shield', 'Security'] as [string, IconName, string]] : []),
+    ['set-app', 'download', T('App ও data', 'App and data')],
+    ['set-account', 'users', T('অ্যাকাউন্ট', 'Account')],
+  ];
 
   return (
     <>
-      <div className="ph">
-        <h1>{T('সেটিংস', 'Settings')}</h1>
+      <div className="row">
+        <h1 className="gr">{T('সেটিংস', 'Settings')}</h1>
+        <button type="button" className="b2" aria-expanded={news} aria-controls="whats-new" onClick={() => setNews((v) => !v)}>
+          <Icon name="star" /> {T('নতুন কী', "What's new")}
+        </button>
+        {signedIn && (
+          <button type="button" className="b2" onClick={lock.lock}>
+            <Icon name="lock" /> Lock
+          </button>
+        )}
       </div>
-      <div className="cols ch">
+
+      <section className="card" id="whats-new" hidden={!news}>
+        {RELEASES.map((release) => (
+          <div key={release.version}>
+            <h3>Version {release.version}</h3>
+            <ul className="news">
+              {release[lang].map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+
+      {signedIn && (
+        <ProfileCard key={signedIn.name} user={signedIn} account={account} lock={lock} onAccountChange={onAccountChange} onUserUpdated={onUserUpdated} />
+      )}
+
+      <nav className="jump" aria-label={T('সেটিংসের ভাগ', 'Settings sections')}>
+        {sections.map(([id, icon, label]) => (
+          <button key={id} type="button" onClick={() => document.getElementById(id)?.scrollIntoView({ block: 'start' })}>
+            <Icon name={icon} size={18} /> {label}
+          </button>
+        ))}
+        {signedIn?.role === 'admin' && (
+          <button type="button" onClick={() => go('admin')}>
+            <Icon name="shield" size={18} /> {T('অ্যাডমিন', 'Admin')}
+          </button>
+        )}
+      </nav>
+
+      <div className="cols ch even">
         <div className="col">
-          {user && online ? (
-            <NotifyCard user={user} onUserUpdated={onUserUpdated} />
+          <LookCard {...props} />
+          {signedIn && <SecurityCard user={signedIn} account={account} lock={lock} onAccountChange={onAccountChange} />}
+          <AppDataCard onSync={onSync} />
+        </div>
+
+        <div className="col">
+          {signedIn ? (
+            <NotifyCard user={signedIn} onUserUpdated={onUserUpdated} />
           ) : (
-            <section className="card">
+            <section className="card" id="set-alerts">
               <h2>{T('বার্তা কোথায় যাবে', 'Where messages go')}</h2>
               <p className="mu">
                 {T('Telegram আর ফোনের notification ঠিক করতে ইন্টারনেট আর লগইন লাগবে।', 'Setting up Telegram and phone notifications needs the internet and a signed-in account.')}
@@ -47,43 +118,14 @@ export function SettingsPage({ onChangeLang, theme, onChangeTheme, onUserUpdated
               )}
             </section>
           )}
-        </div>
 
-        <div className="col">
-          <section className="card">
-            <h2>{T('দেখার ধরন', 'Appearance')}</h2>
-            <Seg
-              label={T('ভাষা', 'Language')}
-              value={lang}
-              options={[
-                ['bn', 'বাংলা'],
-                ['en', 'English'],
-              ]}
-              onChange={onChangeLang}
-            />
-            <Seg
-              label={T('থিম', 'Theme')}
-              value={theme}
-              options={[
-                ['light', T('লাইট', 'Light')],
-                ['dark', T('ডার্ক', 'Dark')],
-                ['system', T('সিস্টেম', 'System')],
-              ]}
-              onChange={onChangeTheme}
-            />
-          </section>
+          {signedIn && signedIn.planTier !== 'family_free' && <ProCard user={signedIn} />}
 
-          {user && online && user.planTier !== 'family_free' && <ProCard user={user} />}
-
-          <AppDataCard onSync={onSync} />
-
-          <section className="card">
-            <h2>{T('অ্যাকাউন্ট ও সিস্টেম', 'Account and system')}</h2>
+          <section className="card" id="set-account">
+            <CardHead icon="users" tone="b" title={T('অ্যাকাউন্ট ও সিস্টেম', 'Account and system')} note={T('প্ল্যান, সময়সূচি আর logout', 'Plan, timetable and sign-out')} />
             <div className="kv">
               {user && (
                 <>
-                  <Fact label={T('নাম', 'Name')} value={user.name} />
-                  <Fact label={T('ইমেইল', 'Email')} value={user.email} wide />
                   <Fact label="Role" value={roleName(user.role, T)} />
                   <Fact
                     label={T('প্ল্যান', 'Plan')}
@@ -93,8 +135,6 @@ export function SettingsPage({ onChangeLang, theme, onChangeTheme, onUserUpdated
                 </>
               )}
               <Fact label={T('সময়সূচির version', 'Timetable version')} value={DATASET_REVISION} />
-              <Fact label="Domain" value="rail.freebangla.com" />
-              <Fact label="Server" value={online ? T('সিঙ্ক আছে', 'Synced') : T('অফলাইন', 'Offline')} />
             </div>
             {user && (
               <button
@@ -113,6 +153,243 @@ export function SettingsPage({ onChangeLang, theme, onChangeTheme, onUserUpdated
         </div>
       </div>
     </>
+  );
+}
+
+function ProfileCard({
+  user,
+  account,
+  lock,
+  onAccountChange,
+  onUserUpdated,
+}: {
+  user: PublicUser;
+  account: AccountInfo | null;
+  lock: Lock;
+  onAccountChange: () => void;
+  onUserUpdated: (user: PublicUser) => void;
+}) {
+  const { T, say } = useUi();
+  const [name, setName] = useState(user.name);
+  const [busy, setBusy] = useState(false);
+  const [pushOn, setPushOn] = useState<boolean | null>(null);
+  const file = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    void getPushState().then((state) => setPushOn(state === 'on'));
+  }, []);
+
+  async function run(work: () => Promise<void>, done: string) {
+    setBusy(true);
+    try {
+      await work();
+      say(done);
+    } catch (err) {
+      say(errorText(err, T));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function choosePhoto(e: ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0];
+    e.target.value = '';
+    if (!picked) return;
+    let photo: string;
+    try {
+      photo = await toProfilePhoto(picked);
+    } catch {
+      say(T('ছবিটা খোলা যায়নি। JPG বা PNG ছবি দিন।', 'This picture could not be opened. Use a JPG or PNG.'));
+      return;
+    }
+    await run(async () => {
+      await api.saveProfile({ photo });
+      onAccountChange();
+    }, T('ছবি সেভ হয়েছে।', 'Photo saved.'));
+  }
+
+  function saveName(e: FormEvent) {
+    e.preventDefault();
+    const next = name.trim();
+    void run(async () => {
+      await api.saveProfile({ name: next });
+      onUserUpdated({ ...user, name: next });
+    }, T('নাম সেভ হয়েছে।', 'Name saved.'));
+  }
+
+  const on = T('চালু', 'On');
+  const off = T('বন্ধ', 'Off');
+  const tiles: Array<[IconName, string, string, boolean]> = [
+    ['refresh', 'Server', T('সিঙ্ক আছে', 'Synced'), true],
+    ['send', 'Telegram', user.telegramChatId ? T('যুক্ত', 'Linked') : T('যুক্ত নয়', 'Not linked'), Boolean(user.telegramChatId)],
+    ['bell', 'Notification', pushOn === null ? '…' : pushOn ? on : off, Boolean(pushOn)],
+    ['shield', '2FA', !account ? '…' : account.twoFactor ? on : off, Boolean(account?.twoFactor)],
+    ['lock', 'Auto-lock', lockText(lock.minutes, T), lock.minutes > 0],
+  ];
+
+  return (
+    <section className="card prof">
+      <div className="prof-t">
+        <div className="row">
+          <Avatar name={user.name} photo={account?.photo} size={72} />
+          <div className="gr">
+            <div className="row">
+              <h2 className="cut">{user.name}</h2>
+              <span className="tag b">{roleName(user.role, T)}</span>
+            </div>
+            <div className="mu sm cut">{user.email}</div>
+            <div className="row">
+              <button type="button" className="b3" disabled={busy || !account} onClick={() => file.current?.click()}>
+                <Icon name="camera" /> {account?.photo ? T('ছবি বদলান', 'Change photo') : T('ছবি দিন', 'Upload photo')}
+              </button>
+              {account?.photo && (
+                <button
+                  type="button"
+                  className="b3 rdx"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      await api.saveProfile({ photo: null });
+                      onAccountChange();
+                    }, T('ছবি সরানো হয়েছে।', 'Photo removed.'))
+                  }
+                >
+                  <Icon name="trash" /> {T('সরান', 'Remove')}
+                </button>
+              )}
+              <input ref={file} type="file" accept="image/*" hidden onChange={(e) => void choosePhoto(e)} />
+            </div>
+          </div>
+        </div>
+        <form className="name" onSubmit={saveName}>
+          <Inp label={T('আপনার নাম (অন্যরা যেমন দেখবে)', 'Your name (as others see it)')} required minLength={2} maxLength={60} autoComplete="name" value={name} onChange={setName} />
+          <button type="submit" className="b1" disabled={busy || name.trim() === user.name || name.trim().length < 2}>
+            {T('সেভ', 'Save')}
+          </button>
+        </form>
+      </div>
+      <div className="tiles">
+        {tiles.map(([icon, label, value, good]) => (
+          <div key={label}>
+            <span className={good ? 'ti g' : 'ti'}>
+              <Icon name={icon} size={18} />
+            </span>
+            <div className="gr">
+              <span className="mu sm">{label}</span>
+              <b>{value}</b>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function LookCard({ pageNames, onChangeLang, theme, onChangeTheme }: SettingsPageProps) {
+  const { lang, T } = useUi();
+  const [look, setLook] = useState(loadLook);
+  const change = (patch: Partial<LookPrefs>) => {
+    const next = { ...look, ...patch };
+    setLook(next);
+    saveLook(next);
+  };
+  const colours: Record<RobotColour, string> = {
+    blue: T('নীল', 'Blue'),
+    teal: T('সবুজাভ নীল', 'Teal'),
+    green: T('সবুজ', 'Green'),
+    purple: T('বেগুনি', 'Purple'),
+    pink: T('গোলাপি', 'Pink'),
+    red: T('লাল', 'Red'),
+    orange: T('কমলা', 'Orange'),
+    slate: T('ধূসর', 'Grey'),
+  };
+
+  return (
+    <section className="card" id="set-look">
+      <CardHead icon="settings" tone="b" title={T('দেখার ধরন', 'Appearance')} note={T('থিম, ভাষা, লেখা আর শুরুর page', 'Theme, language, text and start page')} />
+      <div className="sets wide-c">
+        <SetRow title={T('থিম', 'Theme')}>
+          <Seg
+            bare
+            label={T('থিম', 'Theme')}
+            value={theme}
+            options={[
+              ['light', T('লাইট', 'Light')],
+              ['dark', T('ডার্ক', 'Dark')],
+              ['system', T('সিস্টেম', 'System')],
+            ]}
+            onChange={onChangeTheme}
+          />
+        </SetRow>
+        <SetRow title={T('ভাষা', 'Language')}>
+          <Seg
+            bare
+            label={T('ভাষা', 'Language')}
+            value={lang}
+            options={[
+              ['bn', 'বাংলা'],
+              ['en', 'English'],
+            ]}
+            onChange={onChangeLang}
+          />
+        </SetRow>
+        <SetRow title={T('লেখার size', 'Text size')}>
+          <Seg
+            bare
+            label={T('লেখার size', 'Text size')}
+            value={look.textSize}
+            options={[
+              ['small', T('ছোট', 'Small')],
+              ['normal', T('স্বাভাবিক', 'Normal')],
+              ['large', T('বড়', 'Large')],
+            ]}
+            onChange={(textSize) => change({ textSize })}
+          />
+        </SetRow>
+        <SetRow title="Animation">
+          <Seg
+            bare
+            label="Animation"
+            value={look.calm ? 'less' : 'normal'}
+            options={[
+              ['normal', T('স্বাভাবিক', 'Normal')],
+              ['less', T('কম', 'Reduced')],
+            ]}
+            onChange={(v) => change({ calm: v === 'less' })}
+          />
+        </SetRow>
+        <SetRow title={T('শুরুর page', 'Start page')}>
+          <select className="in" aria-label={T('শুরুর page', 'Start page')} value={look.startPage} onChange={(e) => change({ startPage: e.target.value as PageKey })}>
+            {pageNames
+              .filter((p) => START_PAGES.some((key) => key === p.key))
+              .map((p) => (
+                <option key={p.key} value={p.key}>
+                  {T(p.bn, p.en)}
+                </option>
+              ))}
+          </select>
+        </SetRow>
+      </div>
+      <div className="row bot-c">
+        <Robot size={54} />
+        <div className="gr">
+          <b>{T('Robot-এর রঙ', 'Robot colour')}</b>
+          <div className="dabs" role="group" aria-label={T('Robot-এর রঙ', 'Robot colour')}>
+            {(Object.keys(ROBOT_COLOURS) as RobotColour[]).map((key) => (
+              <button
+                key={key}
+                type="button"
+                aria-label={colours[key]}
+                aria-pressed={look.robot === key}
+                className={look.robot === key ? 'on' : ''}
+                style={{ '--c': ROBOT_COLOURS[key][1] } as CSSProperties}
+                onClick={() => change({ robot: key })}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
