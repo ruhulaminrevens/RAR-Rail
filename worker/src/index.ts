@@ -43,6 +43,7 @@ import {
   handleDownloadExtension,
   handleGetExtension,
 } from './routes/extensions';
+import { handleLiveRoute } from './routes/live';
 import {
   handleCreateAlarm,
   handleDeleteAlarm,
@@ -265,6 +266,11 @@ export default {
         const slotMatch = path.match(/^\/api\/group-plans\/([^/]+)\/slots\/([^/]+)$/);
         if (slotMatch && method === 'PATCH') {
           return applySecurityHeaders(await handleUpdateGroupSlot(user, slotMatch[1], slotMatch[2], request, env));
+        }
+
+        // Live trains, day reports and train chat
+        if (path === '/api/live' || path.startsWith('/api/live/')) {
+          return applySecurityHeaders(await handleLiveRoute(user, request, path, env, ctx));
         }
 
         // Private Family "I'm Inside Train" Live Check-ins

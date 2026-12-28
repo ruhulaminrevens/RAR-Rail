@@ -6,6 +6,7 @@ const VAULT_KEY = 'rar-rail-offline-ticket-vault-v1';
 const LOCAL_GROUP_PLANS_KEY = 'rar-rail-local-group-plans-v1';
 const LAST_TRAIN_KEY = 'rar-rail-last-train';
 const SEAT_COUNTS_KEY = 'rar-rail-seat-counts-v1';
+const MY_SEAT_KEY = 'rar-rail-my-seat';
 const LANG_KEY = 'rar-rail-lang';
 const APPROVED_DEVICE_KEY = 'rar-rail-approved-device-v1';
 
@@ -75,6 +76,7 @@ export function clearPrivateClientCache(): void {
     localStorage.removeItem(LAST_TRAIN_KEY);
     localStorage.removeItem(SEAT_COUNTS_KEY);
     localStorage.removeItem(APPROVED_DEVICE_KEY);
+    localStorage.removeItem(MY_SEAT_KEY);
   } catch {
     // ignore
   }
@@ -111,6 +113,24 @@ export function loadLastTrain(): string {
 export function saveLastTrain(trainNumber: string): void {
   try {
     localStorage.setItem(LAST_TRAIN_KEY, trainNumber);
+  } catch {
+    // ignore
+  }
+}
+
+/** The seat written in the chat of one train. Only the last train is kept, on this device. */
+export function loadMySeat(trainNumber: string): string {
+  try {
+    const [train, seat] = (localStorage.getItem(MY_SEAT_KEY) ?? '').split('|');
+    return train === trainNumber ? (seat ?? '') : '';
+  } catch {
+    return '';
+  }
+}
+
+export function saveMySeat(trainNumber: string, seat: string): void {
+  try {
+    localStorage.setItem(MY_SEAT_KEY, `${trainNumber}|${seat}`);
   } catch {
     // ignore
   }

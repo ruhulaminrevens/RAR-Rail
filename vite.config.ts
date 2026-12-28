@@ -31,7 +31,7 @@ export default defineConfig({
         cacheId: 'rar-rail',
         importScripts: ['/sw-extra.js'],
         globPatterns: ['**/*.{js,css,html}', 'assets/anek-bangla-{bengali,latin}-wght-*.woff2'],
-        globIgnores: ['sw-extra.js'],
+        globIgnores: ['sw-extra.js', 'assets/Train3d-*'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [

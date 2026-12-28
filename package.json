@@ -23,12 +23,14 @@
   },
   "dependencies": {
     "@fontsource-variable/anek-bangla": "^6.0.0",
+    "maplibre-gl": "^6.23.1",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20260401.0",
+    "@types/geojson": "^7946.0.16",
     "@types/node": "^22.20.8",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",

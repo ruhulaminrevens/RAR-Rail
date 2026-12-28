@@ -1,4 +1,4 @@
-export const NOTIFY_EVENTS = ['drop15', 'drop5', 'checkin', 'arrival', 'notice'] as const;
+export const NOTIFY_EVENTS = ['drop15', 'drop5', 'checkin', 'train', 'arrival', 'notice'] as const;
 export type NotifyEvent = (typeof NOTIFY_EVENTS)[number];
 export const NOTIFY_CHANNELS = ['telegram', 'push'] as const;
 export type NotifyChannel = (typeof NOTIFY_CHANNELS)[number];

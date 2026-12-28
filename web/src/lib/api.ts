@@ -1,5 +1,6 @@
 import type { ChatMessage, RailChatAnswer } from '../../../shared/ai-chat';
 import type { ExtensionFile, ExtensionInfo } from '../../../shared/extension-files';
+import type { DayReport, LiveTrain, LiveTrainDetail, TrainMessage, TrainStatus } from '../../../shared/live-train';
 import type { NotifyPrefs, NotifySettings } from '../../../shared/notify';
 import type {
   FamilyCheckin,
@@ -125,6 +126,28 @@ export const api = {
     delayMinutes: number;
     note?: string;
   }) => request<{ checkin: FamilyCheckin }>('/api/checkins', { method: 'POST', body: JSON.stringify(payload) }),
+
+  getLiveTrains: () => request<{ trains: LiveTrain[] }>('/api/live'),
+  getLiveTrain: (train: string) => request<LiveTrainDetail>(`/api/live/trains/${train}`),
+  getDayReport: (train: string, date?: string) =>
+    request<DayReport>(`/api/live/trains/${train}/day${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+  sendPosition: (train: string, position: { lat: number; lon: number; speed: number | null }) =>
+    request<{ arrived: boolean; km: number; delay: number; runDate: string }>(`/api/live/trains/${train}/position`, {
+      method: 'POST',
+      body: JSON.stringify(position),
+    }),
+  stopSharing: () => request<{ ok: boolean }>('/api/live/share', { method: 'DELETE' }),
+  followTrain: (train: string, on: boolean) =>
+    request<{ following: boolean }>(`/api/live/trains/${train}/follow`, { method: 'PUT', body: JSON.stringify({ on }) }),
+  getTrainMessages: (train: string) => request<{ messages: TrainMessage[] }>(`/api/live/trains/${train}/messages`),
+  sendTrainMessage: (
+    train: string,
+    payload: { text?: string; coach?: string; replyTo?: string; options?: string[]; status?: TrainStatus; stationId?: string },
+  ) =>
+    request<{ messages: TrainMessage[] }>(`/api/live/trains/${train}/messages`, { method: 'POST', body: JSON.stringify(payload) }),
+  deleteTrainMessage: (id: string) => request<{ ok: boolean }>(`/api/live/messages/${id}`, { method: 'DELETE' }),
+  voteTrainPoll: (id: string, option: number | null) =>
+    request<{ ok: boolean }>(`/api/live/messages/${id}/vote`, { method: 'PUT', body: JSON.stringify({ option }) }),
 
   linkTelegram: (telegramChatId: string | null) =>
     request<{ ok: boolean; telegramChatId: string | null }>('/api/telegram/link', {

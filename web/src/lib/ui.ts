@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import type { BookingRuleMode } from '../../../shared/booking-window';
 import type { PublicUser, SeatClassCode } from '../../../shared/types';
 import type { Lang, Translate } from '../i18n';
+import type { LiveShare } from './live-share';
 
 export const PAGE_KEYS = ['home', 'split', 'seat', 'board', 'group', 'vault', 'settings', 'admin'] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
@@ -41,6 +42,8 @@ export interface Ui {
   /** True when signed in and not in the offline planner, so server features can be used. */
   online: boolean;
   trip: Trip;
+  /** This phone's location, sent for the train the person is on. */
+  share: LiveShare;
   setTrip: (patch: Partial<Trip>) => void;
 }
 

@@ -7,9 +7,10 @@ import { Icon, type IconName } from './components/Icon';
 import { NoticeBanner } from './components/NoticeBanner';
 import { Robot } from './components/Robot';
 import { RailChat, useRailChat } from './components/RailChat';
-import type { Lang } from './i18n';
+import type { Lang, Translate } from './i18n';
 import { api } from './lib/api';
 import { planName, roleName } from './lib/format';
+import { useLiveShare } from './lib/live-share';
 import { disablePush, refreshPush } from './lib/push';
 import { addSeatCounts, canUseOfflinePlanner, clearPrivateClientCache, loadLang, loadLastTrain, rememberApproval, saveLang } from './lib/storage';
 import { applyColorScheme, getStoredColorScheme, syncColorSchemeAcrossTabs, type ColorSchemePref } from './lib/theme';
@@ -17,17 +18,17 @@ import { PAGE_KEYS, UiContext, type Jump, type PageKey, type Trip, type Ui } fro
 import { AdminPage } from './pages/AdminPage';
 import { GroupBookingPage } from './pages/GroupBookingPage';
 import { HomePage } from './pages/HomePage';
+import { LiveTrainPage } from './pages/LiveTrainPage';
 import { SeatAssistantPage } from './pages/SeatAssistantPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SplitMatrixPage } from './pages/SplitMatrixPage';
-import { StationBoardPage } from './pages/StationBoardPage';
 import { TicketVaultPage } from './pages/TicketVaultPage';
 
 const PAGES: Array<{ key: PageKey; icon: IconName; bn: string; en: string; tab?: boolean }> = [
   { key: 'home', icon: 'timer', bn: 'স্নাইপার', en: 'Sniper', tab: true },
   { key: 'split', icon: 'split', bn: 'ব্রেক জার্নি', en: 'Split', tab: true },
   { key: 'seat', icon: 'seat', bn: 'সিট সহকারী', en: 'Seats', tab: true },
-  { key: 'board', icon: 'board', bn: 'বোর্ড ও বগি', en: 'Board', tab: true },
+  { key: 'board', icon: 'pin', bn: 'লাইভ ট্রেন', en: 'Live trains', tab: true },
   { key: 'group', icon: 'users', bn: 'গ্রুপ বুকিং', en: 'Group' },
   { key: 'vault', icon: 'ticket', bn: 'টিকিট ভল্ট', en: 'Ticket vault' },
   { key: 'settings', icon: 'settings', bn: 'সেটিংস', en: 'Settings' },
@@ -39,25 +40,27 @@ function readTelegramInitData(): string | null {
   return new URLSearchParams(window.location.hash.slice(1)).get('tgWebAppData');
 }
 
-/** Notifications open a page with ?page=, which is then removed so a refresh does not repeat it. */
-function readStartPage(): PageKey {
+/** Notifications open a page with ?page=, and a train with &train=. Both are then removed so a refresh does not repeat it. */
+function readStartPage(): { page: PageKey; jump: Jump } {
   const url = new URL(window.location.href);
   const wanted = url.searchParams.get('page');
-  if (wanted === null) return 'home';
+  if (wanted === null) return { page: 'home', jump: {} };
+  const train = url.searchParams.get('train') ?? undefined;
   url.searchParams.delete('page');
+  url.searchParams.delete('train');
   window.history.replaceState(null, '', url);
-  return PAGE_KEYS.find((key) => key === wanted) ?? 'home';
+  return { page: PAGE_KEYS.find((key) => key === wanted) ?? 'home', jump: { train } };
 }
 
-const startPage = readStartPage();
+const start = readStartPage();
 const RECONNECT_MS = 30_000;
 
 export function App() {
   const [lang, setLang] = useState<Lang>(() => loadLang());
   const [theme, setTheme] = useState<ColorSchemePref>(() => getStoredColorScheme());
-  const [page, setPage] = useState<PageKey>(startPage);
+  const [page, setPage] = useState<PageKey>(start.page);
   // Counts page openings, so a page starts fresh with what the previous one passed on.
-  const [visit, setVisit] = useState<{ n: number; jump: Jump }>({ n: 0, jump: {} });
+  const [visit, setVisit] = useState<{ n: number; jump: Jump }>({ n: 0, jump: start.jump });
   const [user, setUser] = useState<PublicUser | null>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [offlineMode, setOfflineMode] = useState(false);
@@ -226,12 +229,14 @@ export function App() {
     return () => window.removeEventListener('hashchange', receive);
   }, [go, say]);
 
+  const translate = useCallback<Translate>((bn, en) => (lang === 'bn' ? bn : en), [lang]);
+  const share = useLiveShare(online && user?.status === 'approved', translate, say);
   const closeChat = useCallback(() => setChatOpen(false), []);
 
   const ui = useMemo<Ui>(
     () => ({
       lang,
-      T: (bn, en) => (lang === 'bn' ? bn : en),
+      T: translate,
       say,
       go,
       openChat: (question) => {
@@ -241,9 +246,10 @@ export function App() {
       user,
       online,
       trip,
+      share,
       setTrip: (patch) => setTripState((prev) => ({ ...prev, ...patch })),
     }),
-    [lang, say, go, askChat, user, online, trip],
+    [lang, translate, say, go, askChat, user, online, trip, share],
   );
   const { T } = ui;
 
@@ -258,6 +264,7 @@ export function App() {
   }
 
   async function handleLogout() {
+    if (share.train) share.stop();
     await disablePush().catch(() => {});
     await api.logout().catch(() => {});
     clearPrivateClientCache();
@@ -375,6 +382,17 @@ export function App() {
             </header>
 
             <main className="main" key={`${current}-${visit.n}`}>
+              {share.train && (
+                <div className="note g mid">
+                  <Icon name="pin" />
+                  <div className="gr">
+                    <b>{T(`${share.train} থেকে আপনার location যাচ্ছে`, `Sharing your location from ${share.train}`)}</b>
+                  </div>
+                  <button type="button" className="b3" onClick={share.stop}>
+                    {T('বন্ধ করুন', 'Stop')}
+                  </button>
+                </div>
+              )}
               {current === 'home' && <NoticeBanner notices={notices} />}
               {!synced && (
                 <div className="note">
@@ -406,7 +424,7 @@ export function App() {
               {current === 'home' && <HomePage />}
               {current === 'split' && <SplitMatrixPage jump={visit.jump} />}
               {current === 'seat' && <SeatAssistantPage jump={visit.jump} />}
-              {current === 'board' && <StationBoardPage jump={visit.jump} />}
+              {current === 'board' && <LiveTrainPage jump={visit.jump} />}
               {current === 'group' && <GroupBookingPage />}
               {current === 'vault' && <TicketVaultPage jump={visit.jump} />}
               {current === 'admin' && user && <AdminPage currentUser={user} />}

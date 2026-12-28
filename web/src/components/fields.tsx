@@ -70,16 +70,19 @@ export function Seg<V extends string | number>({
   options,
   onChange,
   twoRows = false,
+  bare = false,
 }: {
   label: string;
   value: V;
   options: ReadonlyArray<readonly [V, string]>;
   onChange: (value: V) => void;
   twoRows?: boolean;
+  /** Keeps the label for screen readers only, where the buttons explain themselves. */
+  bare?: boolean;
 }) {
   return (
     <div className="f">
-      <span>{label}</span>
+      {!bare && <span>{label}</span>}
       <div className={twoRows ? 'seg two' : 'seg'} role="group" aria-label={label}>
         {options.map(([v, text]) => (
           <button key={v} type="button" className={v === value ? 'on' : ''} aria-pressed={v === value} onClick={() => onChange(v)}>
