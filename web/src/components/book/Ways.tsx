@@ -135,7 +135,8 @@ export function Ways({
         <button type="button" className="wy-h" aria-pressed={on} onClick={() => onHub(id)}>
           <i />
           <span className="gr">
-            <b>{via ? T(`${stationName(via.stationId, 'bn')} হয়ে, 2 টিকিট`, `Via ${stationName(via.stationId, 'en')}, two tickets`) : T('সরাসরি, 1 টিকিট', 'Direct, one ticket')}</b>
+            <b>{via ? T(`${stationName(via.stationId, 'bn')} হয়ে`, `Via ${stationName(via.stationId, 'en')}`) : T('সরাসরি', 'Direct')}</b>{' '}
+            <span className="mu sm wy-n">{via ? T('2 টিকিট', '2 tickets') : T('1 টিকিট', '1 ticket')}</span>
             {best === (id ?? 'direct') && <span className="tag g">{T('সিট আছে', 'Seats free')}</span>}
           </span>
           <span className="wy-f">

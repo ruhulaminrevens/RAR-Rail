@@ -4,119 +4,134 @@
   --spring: linear(0, 0.32 11%, 0.76 24%, 1.03 37%, 1.09 46%, 1.05 58%, 0.995 74%, 1);
 }
 
-/* Sunrise: raspberry sky, orange horizon, yellow action */
-:root[data-look='sunrise'] {
+/* Rose dusk: #F67280 #C06C84 #6C5B7B #355C7D */
+:root[data-look='rose'] {
   --r: 20px;
   --r2: 13px;
-  --bg: light-dark(#fbf3f5, #160a10);
-  --sf: light-dark(#fff, #23121a);
-  --s2: light-dark(#fcf0f3, #301a24);
-  --ln: light-dark(#f0dde3, #43262f);
-  --ln2: light-dark(#b37f8e, #8e5c6b);
-  --tx: light-dark(#2b0b18, #fdeef2);
-  --mu: light-dark(#74505d, #d2a8b5);
-  --br: light-dark(#c4124e, #ff8aa7);
-  --brs: light-dark(#fde2ea, #4c1729);
-  --on: light-dark(#fff, #38000f);
-  --hero: light-dark(#a80f42, #57102a);
-  --hero2: light-dark(#cf3a64, #7d2743);
-  --glow: light-dark(#e2452f, #8c2a22);
+  --bg: light-dark(#faf4f6, #131a25);
+  --sf: light-dark(#fff, #1c2636);
+  --s2: light-dark(#f7eef1, #263247);
+  --ln: light-dark(#ecdce2, #34425a);
+  --ln2: light-dark(#a98695, #70809c);
+  --tx: light-dark(#1d2939, #f6ecef);
+  --mu: light-dark(#5c5368, #b9b4c8);
+  --br: light-dark(#355c7d, #f67280);
+  --brs: light-dark(#f6dfe5, #3f2638);
+  --on: light-dark(#fff, #2b0a10);
+  --hero: light-dark(#355c7d, #2b4a66);
+  --hero2: light-dark(#6c5b7b, #57496a);
+  --glow: light-dark(#6c5b7b, #6c5b7b);
   --htx: #fff;
-  --hmu: #ffd9e1;
-  --hln: #f79ab1;
-  --sig: #ffc21a;
-  --sigi: #2b1200;
-  --sigs: light-dark(#fff0c6, #3d2a08);
-  --sigt: light-dark(#7a4700, #ffd166);
-  --shade: #6b0f3017;
+  --hmu: #eadbe4;
+  --hln: #c3a3b8;
+  --sig: #f67280;
+  --sigi: #26080d;
+  --sigs: light-dark(#ffe6dc, #46302b);
+  --sigt: light-dark(#7c3a16, #ffc0a0);
+  --hot: #ffc9cf;
+  --shade: #355c7d1c;
   --over: #fff;
-  --sky: linear-gradient(light-dark(#b30d45, #3a0a22), light-dark(#e8364a, #7d1a35) 46%, light-dark(#ff9646, #c9502f));
-  --sun: light-dark(#ffe7a0, #ffd9b8);
-  --cloud: light-dark(#ffffff3d, #ffffff14);
-  --far: light-dark(#a3174b, #4a0f2b);
-  --near: light-dark(#6a0f3a, #2f0a1e);
-  --land: light-dark(#3f0a26, #1c0612);
-  --pole: light-dark(#2a0619, #12040b);
-  --tr1: light-dark(#fff, #ffe6ec);
-  --tr2: #ffc21a;
-  --tr3: light-dark(#ffb3c4, #ff9db3);
-  --glass: light-dark(#4c0f2e, #ffd978);
+  --sky: linear-gradient(light-dark(#355c7d, #1b2c40) 12%, light-dark(#6c5b7b, #4a3d59) 42%, light-dark(#c06c84, #8d4d63) 70%, light-dark(#f67280, #c06c84));
+  --sun: light-dark(#ffe1d6, #ffd0c4);
+  --cloud: light-dark(#ffffff2e, #ffffff14);
+  --far: light-dark(#6c5b7b, #41374f);
+  --near: light-dark(#4a4766, #2a2c42);
+  --land: light-dark(#24384f, #131d2b);
+  --pole: light-dark(#1a2a3d, #0c131d);
+  --tr1: light-dark(#fff, #fdeef0);
+  --tr2: #f67280;
+  --tr3: light-dark(#e3b3c1, #c06c84);
+  --glass: light-dark(#355c7d, #ffd9a0);
+  --id0: #f67280;
+  --id1: #a9cde8;
+  --id2: #d9c3ec;
+  --id3: #f5cdb0;
 }
-/* Dusk: flat violet evening, pink sun and action */
-:root[data-look='dusk'] {
+/* Night line: #1D356D #52366F #86396E #C23E73 */
+:root[data-look='night'] {
   --r: 18px;
   --r2: 24px;
-  --bg: light-dark(#f5f3fb, #100b1f);
-  --sf: light-dark(#fff, #1b1430);
-  --s2: light-dark(#f3effd, #261d41);
-  --ln: light-dark(#e2dbf4, #352a56);
-  --ln2: light-dark(#9587c0, #74639f);
-  --tx: light-dark(#1c1036, #f1ecff);
-  --mu: light-dark(#5e5279, #b9acd9);
-  --br: light-dark(#5427c9, #b7a1ff);
-  --brs: light-dark(#e9e1ff, #34245f);
-  --on: light-dark(#fff, #1a0b45);
-  --hero: light-dark(#35167f, #2a1560);
-  --hero2: light-dark(#5a37ac, #462c86);
-  --glow: light-dark(#35167f, #2a1560);
+  --bg: light-dark(#f6f4fa, #0d1430);
+  --sf: light-dark(#fff, #161f45);
+  --s2: light-dark(#f1eef8, #202a56);
+  --ln: light-dark(#e0dbec, #303b6c);
+  --ln2: light-dark(#9288b3, #6f7bb0);
+  --tx: light-dark(#141f42, #f1effb);
+  --mu: light-dark(#57507a, #b8b8dd);
+  --br: light-dark(#1d356d, #ff8db4);
+  --brs: light-dark(#ebe2f2, #43285c);
+  --on: light-dark(#fff, #33061a);
+  --hero: light-dark(#1d356d, #1d356d);
+  --hero2: light-dark(#52366f, #52366f);
+  --glow: light-dark(#86396e, #86396e);
   --htx: #fff;
-  --hmu: #d9cdfb;
-  --hln: #a48fdc;
-  --sig: #ff86b0;
-  --sigi: #2e0519;
-  --sigs: light-dark(#ffefcb, #3d2c0c);
-  --sigt: light-dark(#754600, #ffd071);
-  --shade: #2d126a17;
+  --hmu: #dcd4f0;
+  --hln: #a791c9;
+  --sig: #c23e73;
+  --sigi: #fff;
+  --sigs: light-dark(#fbe3ed, #4a2148);
+  --sigt: light-dark(#8c2350, #ffb3cd);
+  --hot: #ff9dc0;
+  --shade: #1d356d1a;
   --over: #fff;
-  --sky: light-dark(#4a23a8, #1d0f47);
-  --sun: light-dark(#ff86b0, #ff9dbf);
-  --cloud: light-dark(#ffffff2b, #ffffff14);
-  --far: light-dark(#6a42cb, #332065);
-  --near: light-dark(#35167f, #241350);
-  --land: light-dark(#210c56, #140a30);
-  --pole: light-dark(#170740, #0b0520);
-  --tr1: light-dark(#fff, #efe8ff);
-  --tr2: #ff86b0;
-  --tr3: light-dark(#cbbcf7, #a994ea);
-  --glass: light-dark(#35167f, #ffd98a);
+  --sky: linear-gradient(light-dark(#1d356d, #0f1c40) 14%, light-dark(#52366f, #33224a) 46%, light-dark(#86396e, #5c274d) 72%, light-dark(#c23e73, #86396e));
+  --sun: light-dark(#ffc3d6, #ffb0ca);
+  --cloud: light-dark(#ffffff24, #ffffff12);
+  --far: light-dark(#6a3a72, #3c2452);
+  --near: light-dark(#3c2c63, #241c45);
+  --land: light-dark(#14244d, #0a1128);
+  --pole: light-dark(#0d1938, #060b1c);
+  --tr1: light-dark(#fff, #f6eefa);
+  --tr2: #c23e73;
+  --tr3: light-dark(#c9b5dc, #a288bd);
+  --glass: light-dark(#1d356d, #ffd98a);
+  --id0: #ff8db4;
+  --id1: #b7c6ff;
+  --id2: #d2b3ee;
+  --id3: #ffc7a8;
 }
-/* Mono: ink on paper, one yellow */
-:root[data-look='mono'] {
-  --r: 10px;
-  --r2: 8px;
-  --bg: light-dark(#f4f4f2, #0c0c0c);
-  --sf: light-dark(#fff, #181818);
-  --s2: light-dark(#f3f3f0, #242424);
-  --ln: light-dark(#dededa, #333);
-  --ln2: light-dark(#8b8b85, #6f6f6f);
-  --tx: light-dark(#111, #f5f5f3);
-  --mu: light-dark(#575752, #b3b3ae);
-  --br: light-dark(#111, #fff);
-  --brs: light-dark(#ecece6, #333);
-  --on: light-dark(#fff, #111);
-  --hero: light-dark(#111, #1f1f1f);
-  --hero2: light-dark(#3a3a38, #3d3d3b);
-  --glow: light-dark(#111, #1f1f1f);
+/* Open sky: #FA7768 #E8A468 #D6909E #98C0D6 #5870C6 */
+:root[data-look='sky'] {
+  --r: 22px;
+  --r2: 14px;
+  --bg: light-dark(#f3f7fb, #11162b);
+  --sf: light-dark(#fff, #1b2240);
+  --s2: light-dark(#eef4f9, #262f54);
+  --ln: light-dark(#d9e5ee, #343f69);
+  --ln2: light-dark(#7391aa, #6d7bb0);
+  --tx: light-dark(#1a2145, #eff3ff);
+  --mu: light-dark(#505a80, #b3bfe0);
+  --br: light-dark(#4c63b8, #98c0d6);
+  --brs: light-dark(#e1edf4, #2c3b68);
+  --on: light-dark(#fff, #0d1c30);
+  --hero: light-dark(#4c63b8, #35458a);
+  --hero2: light-dark(#35468f, #26336c);
+  --glow: light-dark(#5870c6, #5870c6);
   --htx: #fff;
-  --hmu: #cfcfca;
-  --hln: #8c8c86;
-  --sig: #ffd60a;
-  --sigi: #111;
-  --sigs: light-dark(#fff4b8, #3b3300);
-  --sigt: light-dark(#5e4d00, #ffe04d);
-  --shade: #00000012;
-  --over: light-dark(#111, #fff);
-  --sky: light-dark(#ffd60a, #1f1f1f);
-  --sun: light-dark(#fff, #ffd60a);
-  --cloud: light-dark(#ffffff8c, #ffffff14);
-  --far: light-dark(#e3b900, #333);
-  --near: light-dark(#a88800, #292929);
-  --land: light-dark(#111, #0c0c0c);
-  --pole: light-dark(#111, #0c0c0c);
-  --tr1: light-dark(#fff, #f5f5f3);
-  --tr2: light-dark(#111, #ffd60a);
-  --tr3: light-dark(#e2e2dd, #cfcfca);
-  --glass: light-dark(#111, #ffd60a);
+  --hmu: #e2ebfb;
+  --hln: #b3c6ee;
+  --sig: #fa7768;
+  --sigi: #2c0a05;
+  --sigs: light-dark(#fdeedd, #43321f);
+  --sigt: light-dark(#7a4510, #f3bd8a);
+  --hot: #ffe3c2;
+  --shade: #4c63b81c;
+  --over: #fff;
+  --sky: linear-gradient(light-dark(#5870c6, #1f2a5c) 34%, light-dark(#d6909e, #6a4a7c) 60%, light-dark(#fa7768, #b0525c) 82%, light-dark(#e8a468, #c98a56));
+  --sun: light-dark(#ffe6bd, #ffd9a3);
+  --cloud: light-dark(#98c0d68c, #98c0d62e);
+  --far: light-dark(#8a75b4, #3f3d78);
+  --near: light-dark(#4a559c, #2a3163);
+  --land: light-dark(#262f60, #141932);
+  --pole: light-dark(#1a2148, #0b0f22);
+  --tr1: light-dark(#fff, #f2f6ff);
+  --tr2: #fa7768;
+  --tr3: light-dark(#98c0d6, #98c0d6);
+  --glass: light-dark(#2f3d80, #ffd68f);
+  --id0: #fa7768;
+  --id1: #98c0d6;
+  --id2: #e8a468;
+  --id3: #d6909e;
 }
 :root[data-look] {
   --btn: linear-gradient(var(--br), var(--br));
@@ -124,8 +139,15 @@
   --side: var(--hero);
   --lift: 0 1px 2px light-dark(var(--shade), #0000), 0 8px 24px light-dark(var(--shade), #0000);
 }
-:root[data-look='mono'] .mark {
+.mark {
   color: var(--on);
+}
+
+/* On the deep panels the signal colour is a lighter one, so numbers stay easy to read */
+.hero,
+.pas-t {
+  --sig: var(--hot);
+  --sigi: var(--pole);
 }
 
 /* Shapes */
@@ -818,7 +840,7 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%);
+  background: linear-gradient(var(--p));
   transition: transform 0.35s var(--spring);
 }
 .sw .on i {
@@ -835,17 +857,14 @@
   white-space: nowrap;
   border: 1px solid var(--ln);
 }
-.sw-sunrise {
-  --a: #d3174b;
-  --b: #ffc21a;
+.sw-rose {
+  --p: 180deg, #f67280 0% 25%, #c06c84 25% 50%, #6c5b7b 50% 75%, #355c7d 75% 100%;
 }
-.sw-dusk {
-  --a: #4a23a8;
-  --b: #ff86b0;
+.sw-night {
+  --p: 180deg, #1d356d 0% 25%, #52366f 25% 50%, #86396e 50% 75%, #c23e73 75% 100%;
 }
-.sw-mono {
-  --a: #111;
-  --b: #ffd60a;
+.sw-sky {
+  --p: 180deg, #fa7768 0% 20%, #e8a468 20% 40%, #d6909e 40% 60%, #98c0d6 60% 80%, #5870c6 80% 100%;
 }
 
 /* Every press answers */

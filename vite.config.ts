@@ -47,7 +47,7 @@ export default defineConfig({
         // Cache only static UI shell and reviewed offline timetables. Never cache private /api responses.
         cacheId: 'rar-rail',
         importScripts: ['/sw-extra.js'],
-        globPatterns: ['**/*.{js,css,html}', 'assets/anek-bangla-{bengali,latin}-wght-*.woff2', 'assets/*.svg'],
+        globPatterns: ['**/*.{js,css,html}', 'assets/*.woff2', 'assets/*.svg'],
         globIgnores: ['sw-extra.js', 'assets/Train3d-*', 'assets/LiveMap-*', 'assets/maplibre-*'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],

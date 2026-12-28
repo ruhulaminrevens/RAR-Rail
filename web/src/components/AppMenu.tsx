@@ -141,9 +141,9 @@ export function AppMenu({ dark, onTheme, onLang, onClose }: { dark: boolean; onT
 }
 
 const NAMES: Record<Palette, [bn: string, en: string]> = {
-  sunrise: ['সূর্যোদয়', 'Sunrise'],
-  dusk: ['গোধূলি', 'Dusk'],
-  mono: ['সাদা-কালো', 'Mono'],
+  rose: ['গোলাপি', 'Rose'],
+  night: ['রাত', 'Night'],
+  sky: ['আকাশ', 'Sky'],
 };
 
 /** The colours of the whole app. */

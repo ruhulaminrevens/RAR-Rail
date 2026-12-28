@@ -187,7 +187,7 @@
   z-index: 100;
   overflow: hidden;
   color: var(--over);
-  font: 400 16px/1.45 'Anek Bangla Variable', system-ui, sans-serif;
+  font: 400 16px/1.45 'RAR Sans', 'Noto Sans Bengali', system-ui, sans-serif;
   --go: 0.6s;
 }
 .splash .rs-train {

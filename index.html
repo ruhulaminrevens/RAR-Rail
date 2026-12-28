@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="bn" data-look="sunrise">
+<html lang="bn" data-look="rose">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -11,7 +11,7 @@
           document.querySelector('meta[name="color-scheme"]').setAttribute('content', saved);
         }
         var look = JSON.parse(localStorage.getItem('rar-rail-look-v1') || '{}').palette;
-        if (look === 'dusk' || look === 'mono') document.documentElement.dataset.look = look;
+        if (look === 'night' || look === 'sky') document.documentElement.dataset.look = look;
         if (localStorage.getItem('rar-rail-lang') === 'en') document.documentElement.lang = 'en';
       } catch (e) {}
       if (saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)) {
@@ -19,7 +19,7 @@
       }
     </script>
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#23121a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#1c2636" media="(prefers-color-scheme: dark)" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-title" content="RAR Rail" />
     <meta

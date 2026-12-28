@@ -42,7 +42,7 @@ const TRAIN_M = 260;
 /** The way a train has come in about the last quarter of an hour, drawn behind it. */
 const TRAIL_KM = 16;
 const FRAME_MS = 66;
-const FONT = '"Anek Bangla Variable", system-ui, sans-serif';
+const FONT = '"RAR Sans", system-ui, sans-serif';
 
 const EMPTY_IMAGE = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 

@@ -362,10 +362,14 @@
 }
 .btr .wy-h .gr > b {
   display: inline;
-  margin-right: 8px;
+  margin-right: 2px;
 }
 .btr .wy-h .gr > .tag {
   display: inline-flex;
+}
+.btr .wy-h .gr > .wy-n {
+  display: inline-block;
+  white-space: nowrap;
 }
 .wy-f {
   text-align: right;
@@ -659,16 +663,16 @@
   background: var(--id);
 }
 .p0 {
-  --id: #ffb52e;
+  --id: var(--id0);
 }
 .p1 {
-  --id: #5fe0b5;
+  --id: var(--id1);
 }
 .p2 {
-  --id: #8cc4ff;
+  --id: var(--id2);
 }
 .p3 {
-  --id: #f5a3c7;
+  --id: var(--id3);
 }
 .smap figcaption {
   display: flex;
@@ -894,4 +898,12 @@
   .saved:has(> :nth-child(2)) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+/* Two buttons of unequal label length: the longer one takes the room it needs. */
+.g2.fit {
+  grid-template-columns: 1fr auto;
+}
+.g2.fit > .b2 {
+  white-space: nowrap;
+  padding-inline: 12px;
 }

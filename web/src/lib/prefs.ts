@@ -18,7 +18,7 @@ export const ROBOT_COLOURS = {
 export type RobotColour = keyof typeof ROBOT_COLOURS;
 
 /** Colour worlds of the app, painted in looks.css. */
-export const PALETTES = ['sunrise', 'dusk', 'mono'] as const;
+export const PALETTES = ['rose', 'night', 'sky'] as const;
 export type Palette = (typeof PALETTES)[number];
 
 export interface LookPrefs {
@@ -30,7 +30,7 @@ export interface LookPrefs {
 }
 
 const KEY = 'rar-rail-look-v1';
-const DEFAULTS: LookPrefs = { palette: 'sunrise', textSize: 'normal', calm: false, robot: 'blue', startPage: 'home' };
+const DEFAULTS: LookPrefs = { palette: 'rose', textSize: 'normal', calm: false, robot: 'blue', startPage: 'home' };
 /** The admin page is not offered: it does not exist for everyone who may use the device. */
 export const START_PAGES = PAGE_KEYS.filter((key) => key !== 'admin');
 

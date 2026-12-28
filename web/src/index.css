@@ -47,7 +47,7 @@ body {
   min-height: 100dvh;
   background: var(--bg);
   color: var(--tx);
-  font: 400 15px/1.45 'Anek Bangla Variable', system-ui, sans-serif;
+  font: 400 15px/1.45 'RAR Sans', 'Noto Sans Bengali', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 .rr * {
@@ -2150,7 +2150,7 @@ ol.how .bt {
   border-radius: 9px;
   height: 21px;
   padding: 0 5px;
-  font: 700 12px/1 'Anek Bangla Variable', system-ui, sans-serif;
+  font: 700 12px/1 'RAR Sans', 'Noto Sans Bengali', system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   display: grid;
   place-items: center;
@@ -3329,7 +3329,7 @@ ol.how .bt {
   border-radius: 14px;
   background: var(--sf);
   color: var(--tx);
-  font: 400 15px/1.4 'Anek Bangla Variable', system-ui, sans-serif;
+  font: 400 15px/1.4 'RAR Sans', 'Noto Sans Bengali', system-ui, sans-serif;
   box-shadow: 0 8px 28px #0004;
 }
 .upd .mark {

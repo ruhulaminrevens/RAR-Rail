@@ -136,7 +136,7 @@ function sideMaterial(look: CoachLook, name: string, dark: boolean): Material {
     c.fillStyle = '#fff';
     c.textBaseline = 'middle';
     c.textAlign = 'center';
-    c.font = `700 ${0.4 * m}px "Anek Bangla Variable", sans-serif`;
+    c.font = `700 ${0.4 * m}px "RAR Sans", sans-serif`;
     c.fillText(name, w / 2, up(0.28));
     if (look.code) for (const x of [3.4, 16.6]) c.fillText(look.code, x * m, up(0.28));
   });
@@ -280,7 +280,7 @@ function engine(number: string, parts: Parts, dark: boolean): Group {
     c.fillStyle = '#fff';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = `800 ${0.8 * m}px "Anek Bangla Variable", sans-serif`;
+    c.font = `800 ${0.8 * m}px "RAR Sans", sans-serif`;
     c.fillText(number, 9.0 * m, h * 0.36);
   });
   const hoodSide = new MeshLambertMaterial({ map: hood });
