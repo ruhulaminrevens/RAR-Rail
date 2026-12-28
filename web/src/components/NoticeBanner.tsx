@@ -1,5 +1,6 @@
 import type { RouteNotice } from '../../../shared/types';
 import type { Lang } from '../i18n';
+import { Icon } from './Icon';
 
 const FALLBACK_NOTICE: RouteNotice = {
   id: 'local-jan-2027-rule',
@@ -24,7 +25,7 @@ export function NoticeBanner({ notices, lang }: { notices: RouteNotice[]; lang: 
           className={`notice-banner notice-${notice.severity}`}
           role={notice.severity === 'critical' ? 'alert' : 'status'}
         >
-          <span>{notice.severity === 'critical' ? '🚨' : notice.severity === 'info' ? 'ℹ️' : '⚠️'}</span>
+          <Icon name={notice.severity === 'info' ? 'info' : 'alert'} />
           <div>
             <strong>{lang === 'bn' ? notice.titleBn : notice.titleEn}</strong>
             <div className="muted" style={{ marginTop: '2px' }}>

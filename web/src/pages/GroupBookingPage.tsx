@@ -3,6 +3,7 @@ import { addDaysToIsoDate, buildOfficialPortalUrl, getDhakaTodayIso } from '../.
 import { STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
 import { buildDefaultGroupSlots, isValidTrainRoute } from '../../../shared/planner';
 import type { GroupBookingPlan, PublicUser, SeatClassCode } from '../../../shared/types';
+import { Icon } from '../components/Icon';
 import type { Lang } from '../i18n';
 import { api } from '../lib/api';
 import { loadLocalGroupPlans, saveLocalGroupPlans } from '../lib/storage';
@@ -12,6 +13,12 @@ interface GroupBookingPageProps {
   user: PublicUser | null;
   offlineMode: boolean;
 }
+
+const SLOT_STATUS = {
+  ready: { bn: 'প্রস্তুত', en: 'Ready' },
+  searching: { bn: 'খোঁজা হচ্ছে', en: 'Searching' },
+  booked: { bn: 'বুক হয়েছে', en: 'Booked' },
+} as const;
 
 export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPageProps) {
   const [plans, setPlans] = useState<GroupBookingPlan[]>(() => loadLocalGroupPlans());
@@ -23,7 +30,7 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
   const [classCode, setClassCode] = useState<SeatClassCode>('SNIGDHA');
   const [totalSeats, setTotalSeats] = useState(8);
   const [targetCoach, setTargetCoach] = useState('CHA');
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
 
   useEffect(() => {
     if (!user || offlineMode) return;
@@ -41,11 +48,13 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
     setStatusMsg(null);
 
     if (!isValidTrainRoute(TRAIN_BY_NUMBER[trainNumber], fromId, toId)) {
-      setStatusMsg(
-        lang === 'bn'
-          ? '⛔ এই ট্রেন এই রুটে চলে না। ট্রেন বা স্টেশন বদলে আবার চেষ্টা করুন।'
-          : '⛔ This train does not run on this route. Change the train or stations and try again.',
-      );
+      setStatusMsg({
+        tone: 'warning',
+        text:
+          lang === 'bn'
+            ? 'এই ট্রেন এই রুটে চলে না। ট্রেন বা স্টেশন বদলে আবার চেষ্টা করুন।'
+            : 'This train does not run on this route. Change the train or stations and try again.',
+      });
       return;
     }
 
@@ -65,11 +74,11 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
         setPlans(next);
         saveLocalGroupPlans(next);
         setTitle('');
-        setStatusMsg(
-          lang === 'bn'
-            ? 'ফ্যামিলি গ্রুপ বুকিং প্ল্যান তৈরি ও সিঙ্ক হয়েছে!'
-            : 'Family Group Booking War-Room plan created & synced!',
-        );
+        setStatusMsg({
+          tone: 'info',
+          text:
+            lang === 'bn' ? 'ফ্যামিলি গ্রুপ প্ল্যান তৈরি ও সিঙ্ক হয়েছে।' : 'Family group plan created and synced.',
+        });
         return;
       } catch {
         // fallback to local
@@ -110,11 +119,10 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
     setPlans(next);
     saveLocalGroupPlans(next);
     setTitle('');
-    setStatusMsg(
-      lang === 'bn'
-        ? 'অফলাইন গ্রুপ বুকিং প্ল্যান তৈরি হয়েছে।'
-        : 'Group booking plan saved locally.',
-    );
+    setStatusMsg({
+      tone: 'info',
+      text: lang === 'bn' ? 'অফলাইন গ্রুপ বুকিং প্ল্যান তৈরি হয়েছে।' : 'Group booking plan saved locally.',
+    });
   }
 
   async function handleDeletePlan(planId: string) {
@@ -170,7 +178,7 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
         <div className="card-header">
           <div>
             <h1 className="section-title">
-              👨‍👩‍👧‍👦 {lang === 'bn' ? '৮-সিট ফ্যামিলি গ্রুপ বুকিং ওয়ার-রুম' : 'Family 8-Seat Group Booking War-Room'}
+              {lang === 'bn' ? 'ফ্যামিলি গ্রুপ বুকিং' : 'Family Group Booking'}
             </h1>
             <p className="muted" style={{ margin: '2px 0 0' }}>
               {lang === 'bn'
@@ -178,7 +186,6 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
                 : 'Splits 5–16 family seats into compliant 1–4 seat NID slots with synchronized 1-tap official portal links & live coach claim tracking.'}
             </p>
           </div>
-          <span className="badge badge-brand">100% BR Compliant</span>
         </div>
 
         <form onSubmit={handleCreatePlan} className="grid-3">
@@ -278,15 +285,15 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
 
           <div style={{ display: 'flex', alignItems: 'flex-end' }}>
             <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-              + {lang === 'bn' ? 'গ্রুপ ওয়ার-রুম তৈরি করুন' : 'Create Group Plan'}
+              + {lang === 'bn' ? 'গ্রুপ প্ল্যান তৈরি করুন' : 'Create Group Plan'}
             </button>
           </div>
         </form>
 
         {statusMsg && (
-          <div className="notice-banner notice-info" style={{ marginTop: '12px' }}>
-            <span>✅</span>
-            <span>{statusMsg}</span>
+          <div className={`notice-banner notice-${statusMsg.tone}`} style={{ marginTop: '12px' }} role="status">
+            <Icon name={statusMsg.tone === 'info' ? 'check' : 'alert'} />
+            <span>{statusMsg.text}</span>
           </div>
         )}
       </section>
@@ -318,18 +325,18 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
                 </span>
                 <button
                   type="button"
-                  className="btn btn-danger btn-sm"
-                  aria-label="Delete plan"
+                  className="icon-btn icon-btn-danger"
+                  aria-label={lang === 'bn' ? 'প্ল্যান মুছুন' : 'Delete plan'}
                   onClick={() => handleDeletePlan(plan.id)}
                 >
-                  🗑
+                  <Icon name="trash" size={16} />
                 </button>
               </div>
             </div>
 
             {bookedSlots.length > 0 && bookedSeatTotal < plan.totalSeats && (
               <div className="notice-banner notice-info" style={{ marginBottom: '12px' }}>
-                <span>⚡</span>
+                <Icon name="external" />
                 <span>
                   {lang === 'bn'
                     ? `স্লট আপডেট: ${bookedSlots
@@ -358,7 +365,7 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
                             : 'badge-neutral'
                       }`}
                     >
-                      {slot.seatCount} seats · {slot.status.toUpperCase()}
+                      {slot.seatCount} {lang === 'bn' ? 'সিট' : 'seats'} · {SLOT_STATUS[slot.status][lang]}
                     </span>
                   </div>
 
@@ -367,7 +374,7 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
                     {slot.bookedCoach && (
                       <>
                         {' '}
-                        · ✅ <strong className="mono">{slot.bookedCoach} ({slot.bookedSeats})</strong>
+                        · <strong className="mono">{slot.bookedCoach} ({slot.bookedSeats})</strong>
                       </>
                     )}
                   </div>
@@ -382,7 +389,7 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
                         if (slot.status === 'ready') handleMarkSlot(plan.id, slot.id, 'searching');
                       }}
                     >
-                      ⚡ {lang === 'bn' ? 'অফিশিয়াল পোর্টাল খুলুন' : 'Open Portal'}
+                      <Icon name="external" size={16} /> {lang === 'bn' ? 'অফিশিয়াল পোর্টাল খুলুন' : 'Open Portal'}
                     </a>
                     {slot.status !== 'booked' ? (
                       <button
@@ -400,7 +407,7 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
                           }
                         }}
                       >
-                        ✅ {lang === 'bn' ? 'বুকড মার্ক করুন' : 'Mark Booked'}
+                        <Icon name="check" size={16} /> {lang === 'bn' ? 'বুকড মার্ক করুন' : 'Mark Booked'}
                       </button>
                     ) : (
                       <button
@@ -408,7 +415,7 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
                         className="btn btn-sm"
                         onClick={() => handleMarkSlot(plan.id, slot.id, 'ready')}
                       >
-                        ↺ Reset
+                        <Icon name="refresh" size={16} /> Reset
                       </button>
                     )}
                   </div>

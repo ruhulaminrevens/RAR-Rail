@@ -2,6 +2,7 @@ import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { getDhakaTodayIso } from '../../../shared/booking-window';
 import { STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
 import type { LocalVaultTicket, SeatClassCode } from '../../../shared/types';
+import { Icon } from '../components/Icon';
 import type { Lang } from '../i18n';
 import { loadVaultTickets, saveVaultTickets } from '../lib/storage';
 
@@ -102,7 +103,7 @@ export function TicketVaultPage({ lang }: { lang: Lang }) {
   function handleShareWhatsApp(tk: LocalVaultTicket) {
     const fromName = STATION_BY_ID[tk.fromStationId]?.nameBn ?? tk.fromStationId;
     const toName = STATION_BY_ID[tk.toStationId]?.nameBn ?? tk.toStationId;
-    const text = `🚆 ${tk.trainName} (${tk.trainNumber})\n📍 ${fromName} → ${toName}\n📅 ${tk.journeyDate} · ${tk.departureTime}\n🚃 Coach: ${tk.coach} · Seats: ${tk.seats}\n💳 Fare: ৳${tk.fareBdt} (${tk.passengerCount} pax)`;
+    const text = `${tk.trainName} (${tk.trainNumber})\n${fromName} → ${toName}\n${tk.journeyDate} · ${tk.departureTime}\nCoach: ${tk.coach} · Seats: ${tk.seats}\nFare: ৳${tk.fareBdt} (${tk.passengerCount} pax)`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
   }
 
@@ -112,7 +113,7 @@ export function TicketVaultPage({ lang }: { lang: Lang }) {
         <div className="card-header">
           <div>
             <h1 className="section-title">
-              🎫 {lang === 'bn' ? 'অফলাইন ফ্যামিলি টিকিট ভল্ট (Zero Cloud PII)' : 'Offline Family Ticket Vault (Local Only)'}
+              {lang === 'bn' ? 'ফ্যামিলি টিকিট ভল্ট' : 'Family Ticket Vault'}
             </h1>
             <p className="muted" style={{ margin: '2px 0 0' }}>
               {lang === 'bn'
@@ -126,14 +127,14 @@ export function TicketVaultPage({ lang }: { lang: Lang }) {
             rel="noopener noreferrer"
             className="btn btn-sm"
           >
-            ↗ {lang === 'bn' ? 'অফিশিয়াল Purchase History' : 'Official Purchase History'}
+            <Icon name="external" size={16} /> {lang === 'bn' ? 'অফিশিয়াল Purchase History' : 'Official Purchase History'}
           </a>
         </div>
 
         {/* Client-Side BR PDF Ticket Importer */}
         <div className="card-subtle" style={{ marginBottom: '16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
           <div>
-            <strong>📄 {lang === 'bn' ? 'BR e-Ticket PDF ইমপোর্ট করুন (১০০% অফলাইন)' : 'Import Official BR e-Ticket PDF (100% Offline)'}</strong>
+            <strong>{lang === 'bn' ? 'e-Ticket PDF ইমপোর্ট করুন' : 'Import e-Ticket PDF'}</strong>
             <div className="muted">
               {lang === 'bn'
                 ? 'ট্রেন, তারিখ, কোচ, সিট, PNR ও ভাড়া অটোমেটিক ফর্মে বসে যাবে।'
@@ -146,8 +147,8 @@ export function TicketVaultPage({ lang }: { lang: Lang }) {
                 ? 'পড়া হচ্ছে...'
                 : 'Parsing PDF...'
               : lang === 'bn'
-                ? '📂 PDF বাছাই করুন'
-                : '📂 Choose BR PDF'}
+                ? 'PDF বাছাই করুন'
+                : 'Choose PDF'}
             <input
               type="file"
               accept="application/pdf,.pdf"
@@ -160,25 +161,25 @@ export function TicketVaultPage({ lang }: { lang: Lang }) {
 
         {pdfFeedback && (
           <div className="notice-banner notice-info" style={{ marginBottom: '14px' }} role="status">
-            <span>📄</span>
+            <Icon name="file" />
             <span>{pdfFeedback}</span>
           </div>
         )}
 
-        <div className="grid-3" style={{ marginBottom: '16px' }}>
+        <div className="stats">
           <div className="card-subtle">
             <div className="muted">{lang === 'bn' ? 'সংরক্ষিত টিকিট' : 'Saved Tickets'}</div>
-            <div className="mono" style={{ fontSize: '1.35rem', fontWeight: 800 }}>{tickets.length}</div>
+            <div className="stat-value">{tickets.length}</div>
           </div>
           <div className="card-subtle">
             <div className="muted">{lang === 'bn' ? 'মোট ফ্যামিলি রেল খরচ' : 'Total Family Spend'}</div>
-            <div className="mono" style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--brand)' }}>
+            <div className="stat-value">
               ৳{totalSpend.toLocaleString()}
             </div>
           </div>
           <div className="card-subtle">
             <div className="muted">{lang === 'bn' ? 'মোট যাত্রী ট্রিপ' : 'Total Passenger Trips'}</div>
-            <div className="mono" style={{ fontSize: '1.35rem', fontWeight: 800 }}>{totalPassengers}</div>
+            <div className="stat-value">{totalPassengers}</div>
           </div>
         </div>
 
@@ -268,7 +269,7 @@ export function TicketVaultPage({ lang }: { lang: Lang }) {
           <article key={tk.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             <div className="row-actions" style={{ justifyContent: 'space-between' }}>
               <strong>
-                🚆 {tk.trainName} <span className="mono muted">({tk.trainNumber})</span>
+                <Icon name="train" size={16} /> {tk.trainName} <span className="mono muted">({tk.trainNumber})</span>
               </strong>
               <span className="badge badge-brand">Offline Pass</span>
             </div>
@@ -277,19 +278,41 @@ export function TicketVaultPage({ lang }: { lang: Lang }) {
               {STATION_BY_ID[tk.fromStationId]?.nameBn} → {STATION_BY_ID[tk.toStationId]?.nameBn}
             </div>
 
-            <div className="card-subtle mono" style={{ fontSize: '0.84rem' }}>
-              <div>📅 {tk.journeyDate} · Dep {tk.departureTime}</div>
-              <div>🚃 Coach {tk.coach} · Seats {tk.seats} · {tk.classCode}</div>
-              <div>🧾 PNR: {tk.pnr} · ৳{tk.fareBdt} ({tk.passengerCount} pax)</div>
-              <div>🔔 Wake-up: {tk.wakeUpMinutesBefore} min before destination</div>
-            </div>
+            <dl className="pass-details">
+              <div>
+                <dt>{lang === 'bn' ? 'তারিখ ও সময়' : 'Date & time'}</dt>
+                <dd>
+                  {tk.journeyDate}, {tk.departureTime}
+                </dd>
+              </div>
+              <div>
+                <dt>{lang === 'bn' ? 'কোচ ও সিট' : 'Coach & seats'}</dt>
+                <dd>
+                  {tk.coach} · {tk.seats} ({tk.classCode})
+                </dd>
+              </div>
+              <div>
+                <dt>PNR</dt>
+                <dd>{tk.pnr}</dd>
+              </div>
+              <div>
+                <dt>{lang === 'bn' ? 'ভাড়া' : 'Fare'}</dt>
+                <dd>
+                  ৳{tk.fareBdt} ({tk.passengerCount} {lang === 'bn' ? 'জন' : 'pax'})
+                </dd>
+              </div>
+              <div>
+                <dt>{lang === 'bn' ? 'অ্যালার্ম' : 'Alarm'}</dt>
+                <dd>{lang === 'bn' ? `গন্তব্যের ${tk.wakeUpMinutesBefore} মিনিট আগে` : `${tk.wakeUpMinutesBefore} min before arrival`}</dd>
+              </div>
+            </dl>
 
             <div className="row-actions">
               <button type="button" className="btn btn-primary btn-sm" onClick={() => handleShareWhatsApp(tk)}>
-                📤 {lang === 'bn' ? 'ফ্যামিলিতে শেয়ার (WhatsApp)' : 'Share Summary (WhatsApp)'}
+                <Icon name="share" size={16} /> {lang === 'bn' ? 'WhatsApp-এ শেয়ার' : 'Share on WhatsApp'}
               </button>
               <button type="button" className="btn btn-danger btn-sm" onClick={() => handleDelete(tk.id)}>
-                🗑 {lang === 'bn' ? 'মুছুন' : 'Remove'}
+                <Icon name="trash" size={16} /> {lang === 'bn' ? 'মুছুন' : 'Remove'}
               </button>
             </div>
           </article>

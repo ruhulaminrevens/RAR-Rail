@@ -20,6 +20,7 @@ import {
 import { resolveOriginDateForBoarding } from '../../../shared/planner';
 import type { PublicUser, SeatClassCode, TripWatch } from '../../../shared/types';
 import { RailAssistantBar } from '../components/RailAssistantBar';
+import { Icon } from '../components/Icon';
 import { COPY, type Lang } from '../i18n';
 import { api, ApiError } from '../lib/api';
 
@@ -30,6 +31,13 @@ interface HomePageProps {
   onJumpToSplit: (trainNumber: string, fromId: string, toId: string, date: string, classCode: SeatClassCode) => void;
   onJumpToCoach: (trainNumber: string) => void;
 }
+
+const WATCH_STATUS: Record<TripWatch['status'], { bn: string; en: string; badge: string }> = {
+  active: { bn: 'চালু', en: 'Active', badge: 'badge-brand' },
+  notified: { bn: 'অ্যালার্ট গেছে', en: 'Alert sent', badge: 'badge-info' },
+  booked: { bn: 'বুক হয়েছে', en: 'Booked', badge: 'badge-brand' },
+  expired: { bn: 'মেয়াদ শেষ', en: 'Expired', badge: 'badge-neutral' },
+};
 
 export function HomePage({ lang, user, offlineMode, onJumpToSplit, onJumpToCoach }: HomePageProps) {
   const t = COPY[lang];
@@ -93,8 +101,8 @@ export function HomePage({ lang, user, offlineMode, onJumpToSplit, onJumpToCoach
       setWatches((prev) => [res.watch, ...prev]);
       setWatchMsg(
         lang === 'bn'
-          ? '✅ ড্রপ স্নাইপার অ্যালার্ট সেভ হয়েছে (টিকিট খোলার ১৫ ও ৫ মিনিট আগে Telegram অ্যালার্ট যাবে)।'
-          : '✅ Drop Sniper reminder saved (Telegram alerts at T-15m & T-5m before opening).',
+          ? 'ড্রপ স্নাইপার অ্যালার্ট সেভ হয়েছে (টিকিট খোলার ১৫ ও ৫ মিনিট আগে Telegram অ্যালার্ট যাবে)।'
+          : 'Drop Sniper reminder saved (Telegram alerts at T-15m & T-5m before opening).',
       );
     } catch (err) {
       setWatchMsg(err instanceof ApiError ? err.message : 'Failed to save watch.');
@@ -112,59 +120,74 @@ export function HomePage({ lang, user, offlineMode, onJumpToSplit, onJumpToCoach
 
   return (
     <>
-      {/* 7-Day Ticket Drop Sniper Countdown Hero */}
-      <section className="sniper-card" aria-label="Ticket Drop Sniper Countdown">
-        <div className="row-actions" style={{ justifyContent: 'space-between' }}>
-          <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>
-            🎯 {lang === 'bn' ? 'টিকিট ড্রপ স্নাইপার কাউন্টডাউন' : 'Ticket Drop Sniper Countdown'}
-          </span>
-          <span
-            style={{
-              background: 'rgba(255,255,255,0.18)',
-              padding: '3px 10px',
-              borderRadius: '999px',
-              fontSize: '0.75rem',
-              fontWeight: 600,
-            }}
-          >
-            {lang === 'bn' ? bookingWindow.ruleLabelBn : bookingWindow.ruleLabelEn}
-          </span>
-        </div>
-
-        <div className="sniper-timer">
-          {bookingWindow.isPastJourney
-            ? lang === 'bn'
-              ? 'তারিখ অতিক্রান্ত'
-              : 'Past Journey Date'
-            : bookingWindow.isOpenNow
+      {/* Ticket opening countdown */}
+      <section className="sniper-card" aria-label={lang === 'bn' ? 'টিকিট খোলার কাউন্টডাউন' : 'Ticket opening countdown'}>
+        <div className="sniper-head">
+          <h1 className="sniper-title">
+            {bookingWindow.isPastJourney || bookingWindow.isOpenNow
               ? lang === 'bn'
-                ? '🟢 টিকিট এখন খোলা আছে!'
-                : '🟢 BOOKING OPEN NOW!'
-              : `${countdown.days > 0 ? `${countdown.days}d ` : ''}${countdown.hours}:${countdown.minutes}:${countdown.seconds}`}
+                ? 'টিকিটের অবস্থা'
+                : 'Ticket status'
+              : lang === 'bn'
+                ? 'টিকিট খুলতে বাকি'
+                : 'Tickets open in'}
+          </h1>
+          <p className="sniper-rule">{lang === 'bn' ? bookingWindow.ruleLabelBn : bookingWindow.ruleLabelEn}</p>
         </div>
 
-        <div className="sniper-meta">
-          {lang === 'bn' ? 'টিকিট খোলার সময়:' : 'Opens at:'} <strong>{bookingWindow.opensAtDhakaLabel}</strong> ·{' '}
-          {fromStation?.nameBn} → {toStation?.nameBn} ({qty}x {classCode})
-        </div>
+        {bookingWindow.isPastJourney || bookingWindow.isOpenNow ? (
+          <div className="sniper-state">
+            {bookingWindow.isPastJourney
+              ? lang === 'bn'
+                ? 'তারিখ পেরিয়ে গেছে'
+                : 'Journey date has passed'
+              : lang === 'bn'
+                ? 'টিকিট এখন খোলা আছে'
+                : 'Booking is open now'}
+          </div>
+        ) : (
+          <div className="countdown" role="timer">
+            {[
+              { value: String(countdown.days), bn: 'দিন', en: 'days' },
+              { value: countdown.hours, bn: 'ঘণ্টা', en: 'hours' },
+              { value: countdown.minutes, bn: 'মিনিট', en: 'min' },
+              { value: countdown.seconds, bn: 'সেকেন্ড', en: 'sec' },
+            ].map((unit) => (
+              <div key={unit.en} className="countdown-unit">
+                <span className="countdown-value">{unit.value}</span>
+                <span className="countdown-label">{lang === 'bn' ? unit.bn : unit.en}</span>
+              </div>
+            ))}
+          </div>
+        )}
 
-        <div className="row-actions" style={{ marginTop: '4px' }}>
+        <dl className="sniper-meta">
+          <div>
+            <dt>{lang === 'bn' ? 'খোলার সময়' : 'Opens at'}</dt>
+            <dd>{bookingWindow.opensAtDhakaLabel}</dd>
+          </div>
+          <div>
+            <dt>{lang === 'bn' ? 'যাত্রা' : 'Journey'}</dt>
+            <dd>
+              {fromStation?.nameBn} → {toStation?.nameBn}, {qty} × {classCode}
+            </dd>
+          </div>
+        </dl>
+
+        <div className="sniper-actions">
           <a href={portalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-white">
-            ⚡ {t.openOfficialPortal}
+            <Icon name="external" />
+            {t.openOfficialPortal}
           </a>
           {matchingTrains[0] && (
-            <a href={buildOfficial16318SmsUri(matchingTrains[0].number)} className="btn" style={{ background: 'rgba(255,255,255,0.15)', color: '#fff', borderColor: 'rgba(255,255,255,0.3)' }}>
-              📱 {t.sms16318} ({matchingTrains[0].number})
+            <a href={buildOfficial16318SmsUri(matchingTrains[0].number)} className="btn btn-on-brand">
+              <Icon name="message" />
+              {t.sms16318} ({matchingTrains[0].number})
             </a>
           )}
-          <a
-            href={BD_TRAIN_TRACKING_PLAY_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn"
-            style={{ background: 'rgba(255,255,255,0.12)', color: '#fff', borderColor: 'rgba(255,255,255,0.25)' }}
-          >
-            📍 {t.bdTrainTrackingApp}
+          <a href={BD_TRAIN_TRACKING_PLAY_URL} target="_blank" rel="noopener noreferrer" className="btn btn-on-brand">
+            <Icon name="pin" />
+            {t.bdTrainTrackingApp}
           </a>
         </div>
       </section>
@@ -180,7 +203,7 @@ export function HomePage({ lang, user, offlineMode, onJumpToSplit, onJumpToCoach
       <section className="card">
         <div className="card-header">
           <h2 className="section-title">
-            🔍 {lang === 'bn' ? 'রুট ও ট্রেন খুঁজুন (অফলাইন টাইমটেবিল)' : 'Route & Train Search (Offline Timetable)'}
+            {lang === 'bn' ? 'রুট ও ট্রেন খুঁজুন' : 'Route & Train Search'}
           </h2>
           <button
             type="button"
@@ -190,11 +213,11 @@ export function HomePage({ lang, user, offlineMode, onJumpToSplit, onJumpToCoach
               setToId(fromId);
             }}
           >
-            ⇄ {lang === 'bn' ? 'স্টেশন অদলবদল' : 'Swap'}
+            <Icon name="swap" size={16} /> {lang === 'bn' ? 'স্টেশন অদলবদল' : 'Swap'}
           </button>
         </div>
 
-        <div className="grid-3">
+        <div className="grid-3 search-grid">
           <div className="field">
             <label htmlFor="from-station">{lang === 'bn' ? 'যাত্রা শুরু (From)' : 'From Station'}</label>
             <select
@@ -283,7 +306,7 @@ export function HomePage({ lang, user, offlineMode, onJumpToSplit, onJumpToCoach
 
       {watchMsg && (
         <div className="notice-banner notice-info" role="status">
-          <span>🔔</span>
+          <Icon name="bell" />
           <span>{watchMsg}</span>
         </div>
       )}
@@ -292,7 +315,7 @@ export function HomePage({ lang, user, offlineMode, onJumpToSplit, onJumpToCoach
       <section className="card">
         <div className="card-header">
           <h2 className="section-title">
-            🚆 {lang === 'bn' ? 'পাওয়া ট্রেনসমূহ' : 'Matching Intercity Trains'} ({matchingTrains.length})
+            {lang === 'bn' ? 'পাওয়া ট্রেনসমূহ' : 'Matching Intercity Trains'} ({matchingTrains.length})
           </h2>
           <span className="muted">
             {lang === 'bn' ? 'ভাড়া আনুমানিক — অফিশিয়াল পোর্টালে মিলিয়ে নিন' : 'Indicative fare — verify on official portal'}
@@ -314,69 +337,82 @@ export function HomePage({ lang, user, offlineMode, onJumpToSplit, onJumpToCoach
               const estFare = estimateIndicativeFare(train, fStop.seq, tStop.seq, classCode);
 
               return (
-                <article key={train.number} className="card-subtle" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <div className="row-actions" style={{ justifyContent: 'space-between' }}>
+                <article key={train.number} className="card-subtle train-card">
+                  <header className="train-head">
                     <div>
-                      <strong style={{ fontSize: '1rem' }}>
-                        {lang === 'bn' ? train.nameBn : train.nameEn}{' '}
-                        <span className="mono muted">({train.number})</span>
-                      </strong>
+                      <h3 className="train-name">
+                        {lang === 'bn' ? train.nameBn : train.nameEn} <span className="train-no">{train.number}</span>
+                      </h3>
                       <div className="muted">
                         {train.rakeType} · {train.zone === 'west' ? 'West Zone' : 'East Zone'}
                       </div>
                     </div>
+                    <div className="train-fare">
+                      <strong>~৳{estFare}</strong>
+                      <span className="muted">{lang === 'bn' ? 'প্রতি জন' : 'per seat'}</span>
+                    </div>
+                  </header>
+
+                  <div className="train-times">
+                    <div>
+                      <span className="train-time">{fStop.departure ?? fStop.arrival}</span>
+                      <span className="muted">{fromStation?.nameBn}</span>
+                    </div>
+                    <span className="train-line" aria-hidden="true" />
+                    <div>
+                      <span className="train-time">{tStop.arrival ?? tStop.departure}</span>
+                      <span className="muted">{toStation?.nameBn}</span>
+                    </div>
+                  </div>
+
+                  {(!originInfo.runsOnOriginDate || originInfo.boardingDayOffset > 0) && (
                     <div className="row-actions">
                       {!originInfo.runsOnOriginDate && (
-                        <span className="badge badge-danger">
-                          {lang === 'bn' ? 'সাপ্তাহিক বন্ধ!' : 'Weekly Off-Day!'}
-                        </span>
+                        <span className="badge badge-danger">{lang === 'bn' ? 'সাপ্তাহিক বন্ধ' : 'Weekly off-day'}</span>
                       )}
                       {originInfo.boardingDayOffset > 0 && (
                         <span className="badge badge-warning">
-                          🌙 {lang === 'bn' ? `ওভারনাইট (Origin: ${originInfo.originDateIso})` : `Overnight (Origin: ${originInfo.originDateIso})`}
+                          <Icon name="moon" size={14} />
+                          {lang === 'bn'
+                            ? `ওভারনাইট, ট্রেন ছাড়ে ${originInfo.originDateIso}`
+                            : `Overnight, departs ${originInfo.originDateIso}`}
                         </span>
                       )}
-                      <span className="badge badge-brand">
-                        ~৳{estFare} / {lang === 'bn' ? 'জন' : 'seat'}
-                      </span>
                     </div>
+                  )}
+
+                  <div className="muted">
+                    {lang === 'bn' ? 'প্রধান স্প্লিট হাব:' : 'Priority hubs:'}{' '}
+                    {train.priorityHubIds
+                      .map((id) => STATION_BY_ID[id]?.nameBn ?? id)
+                      .slice(0, 4)
+                      .join(', ')}
                   </div>
 
-                  <div className="row-actions" style={{ justifyContent: 'space-between', fontSize: '0.88rem' }}>
-                    <div>
-                      <span className="mono" style={{ fontWeight: 700 }}>{fStop.departure ?? fStop.arrival}</span>{' '}
-                      {fromStation?.nameBn} →{' '}
-                      <span className="mono" style={{ fontWeight: 700 }}>{tStop.arrival ?? tStop.departure}</span>{' '}
-                      {toStation?.nameBn}
-                    </div>
-                    <div className="muted">
-                      {lang === 'bn' ? 'প্রধান স্প্লিট হাব:' : 'Priority Hubs:'}{' '}
-                      {train.priorityHubIds
-                        .map((id) => STATION_BY_ID[id]?.nameBn ?? id)
-                        .slice(0, 4)
-                        .join(', ')}
-                    </div>
-                  </div>
-
-                  <div className="row-actions">
-                    <a href={portalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
-                      ⚡ {lang === 'bn' ? 'পোর্টালে খুঁজুন' : 'Search Portal'}
+                  <div className="train-actions">
+                    <a href={portalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary">
+                      <Icon name="external" />
+                      {lang === 'bn' ? 'পোর্টালে খুঁজুন' : 'Search Portal'}
                     </a>
+                    <button type="button" className="btn" onClick={() => handleSaveWatch(train.number)}>
+                      <Icon name="bell" />
+                      {lang === 'bn' ? 'অ্যালার্ট সেভ' : 'Save Alert'}
+                    </button>
                     <button
                       type="button"
-                      className="btn btn-sm"
+                      className="btn btn-quiet"
                       onClick={() => onJumpToSplit(train.number, fromId, toId, journeyDate, classCode)}
                     >
-                      🧭 {lang === 'bn' ? 'ব্রেক-জার্নি ম্যাট্রিক্স' : 'Split Matrix'}
+                      <Icon name="split" />
+                      {lang === 'bn' ? 'ব্রেক জার্নি' : 'Split'}
                     </button>
-                    <button type="button" className="btn btn-sm" onClick={() => onJumpToCoach(train.number)}>
-                      🚃 {lang === 'bn' ? 'বগি পজিশন' : 'Coach Position'}
+                    <button type="button" className="btn btn-quiet" onClick={() => onJumpToCoach(train.number)}>
+                      <Icon name="coach" />
+                      {lang === 'bn' ? 'বগি পজিশন' : 'Coach'}
                     </button>
-                    <button type="button" className="btn btn-sm" onClick={() => handleSaveWatch(train.number)}>
-                      ⏰ {lang === 'bn' ? 'ড্রপ অ্যালার্ট সেভ' : 'Save Drop Alert'}
-                    </button>
-                    <a href={buildOfficial16318SmsUri(train.number)} className="btn btn-sm">
-                      📱 16318 SMS
+                    <a href={buildOfficial16318SmsUri(train.number)} className="btn btn-quiet">
+                      <Icon name="message" />
+                      {t.sms16318}
                     </a>
                   </div>
                 </article>
@@ -391,19 +427,25 @@ export function HomePage({ lang, user, offlineMode, onJumpToSplit, onJumpToCoach
         <section className="card">
           <div className="card-header">
             <h2 className="section-title">
-              ⏰ {lang === 'bn' ? 'আমার সেভ করা ড্রপ অ্যালার্ট' : 'My Cloud Drop Alerts'} ({watches.length}/
+              {lang === 'bn' ? 'আমার সেভ করা ড্রপ অ্যালার্ট' : 'My Cloud Drop Alerts'} ({watches.length}/
               {user.maxActiveWatches})
             </h2>
-            <span className="badge badge-info">
-              {user.telegramChatId ? 'Telegram Linked' : 'Link Telegram in Settings'}
+            <span className={`badge ${user.telegramChatId ? 'badge-brand' : 'badge-warning'}`}>
+              {user.telegramChatId
+                ? lang === 'bn'
+                  ? 'Telegram যুক্ত'
+                  : 'Telegram linked'
+                : lang === 'bn'
+                  ? 'Settings-এ Telegram যুক্ত করুন'
+                  : 'Link Telegram in Settings'}
             </span>
           </div>
 
           {watches.length === 0 ? (
             <p className="muted" style={{ margin: 0 }}>
               {lang === 'bn'
-                ? 'কোনো অ্যালার্ট সেভ করা নেই। উপরের যেকোনো ট্রেনে "ড্রপ অ্যালার্ট সেভ" চাপুন।'
-                : 'No active watches yet. Click "Save Drop Alert" on any train above.'}
+                ? 'কোনো অ্যালার্ট সেভ করা নেই। উপরের যেকোনো ট্রেনে "অ্যালার্ট সেভ" চাপুন।'
+                : 'No active watches yet. Click "Save Alert" on any train above.'}
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -412,8 +454,7 @@ export function HomePage({ lang, user, offlineMode, onJumpToSplit, onJumpToCoach
                 return (
                   <div
                     key={w.id}
-                    className="card-subtle row-actions"
-                    style={{ justifyContent: 'space-between' }}
+                    className="card-subtle watch-row"
                   >
                     <div>
                       <strong>
@@ -421,19 +462,19 @@ export function HomePage({ lang, user, offlineMode, onJumpToSplit, onJumpToCoach
                       </strong>
                       <div className="muted">
                         {STATION_BY_ID[w.fromStationId]?.nameBn} → {STATION_BY_ID[w.toStationId]?.nameBn} ·{' '}
-                        {w.journeyDate} · {w.qty}x {w.classCode}
+                        {w.journeyDate} · {w.qty} × {w.classCode}
                       </div>
                     </div>
-                    <div className="row-actions">
-                      <span className="badge badge-brand">{w.status}</span>
-                      <button
-                        type="button"
-                        className="btn btn-danger btn-sm"
-                        onClick={() => handleDeleteWatch(w.id)}
-                      >
-                        ✕
-                      </button>
-                    </div>
+                    <span className={`badge ${WATCH_STATUS[w.status].badge}`}>{WATCH_STATUS[w.status][lang]}</span>
+                    <button
+                      type="button"
+                      className="icon-btn icon-btn-danger"
+                      aria-label={lang === 'bn' ? `${w.trainNumber} অ্যালার্ট মুছুন` : `Delete alert for ${w.trainNumber}`}
+                      title={lang === 'bn' ? 'মুছুন' : 'Delete'}
+                      onClick={() => handleDeleteWatch(w.id)}
+                    >
+                      <Icon name="trash" />
+                    </button>
                   </div>
                 );
               })}

@@ -4,6 +4,7 @@ import { STATION_BY_ID, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data'
 import { calculateTicketNeed, makePairKey, MAX_TICKETS_PER_ID, planSplitJourney, resolveOriginDateForBoarding } from '../../../shared/planner';
 import { makeSampleExtensionSnapshot, parseExtensionSnapshot } from '../../../shared/snapshot';
 import type { ObservationState, SeatClassCode, SeatObservation } from '../../../shared/types';
+import { Icon } from '../components/Icon';
 import type { Lang } from '../i18n';
 
 interface SplitMatrixPageProps {
@@ -43,7 +44,7 @@ export function SplitMatrixPage({
   // Store user/extension-entered seat counts keyed by "fromSeq->toSeq"
   const [drafts, setDrafts] = useState<Record<string, CellDraft>>({});
   const [snapshotJson, setSnapshotJson] = useState('');
-  const [snapshotMsg, setSnapshotMsg] = useState<string | null>(null);
+  const [snapshotMsg, setSnapshotMsg] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
 
   const fromStop = train.stops.find((s) => s.stationId === fromId) ?? train.stops[0];
   const toStop = train.stops.find((s) => s.stationId === toId) ?? train.stops[train.stops.length - 1];
@@ -63,7 +64,7 @@ export function SplitMatrixPage({
     setSnapshotMsg(null);
     const res = parseExtensionSnapshot(snapshotJson);
     if (!res.ok) {
-      setSnapshotMsg(`⛔ Snapshot rejected: ${res.error}`);
+      setSnapshotMsg({ tone: 'warning', text: `Snapshot rejected: ${res.error}` });
       return;
     }
     if (res.trainNumber && TRAIN_BY_NUMBER[res.trainNumber]) {
@@ -83,11 +84,13 @@ export function SplitMatrixPage({
       };
     }
     setDrafts(nextDrafts);
-    setSnapshotMsg(
-      lang === 'bn'
-        ? `✅ Extension snapshot থেকে ${res.importedCount}টি পেয়ার লোড হয়েছে (টোকেন/কুকি মুক্ত)।`
-        : `✅ Imported ${res.importedCount} sanitized seat pairs from extension snapshot.`,
-    );
+    setSnapshotMsg({
+      tone: 'info',
+      text:
+        lang === 'bn'
+          ? `Extension snapshot থেকে ${res.importedCount}টি পেয়ার লোড হয়েছে।`
+          : `Imported ${res.importedCount} seat pairs from extension snapshot.`,
+    });
   }
 
   function loadDemoScenario() {
@@ -159,7 +162,7 @@ export function SplitMatrixPage({
         <div className="card-header">
           <div>
             <h1 className="section-title">
-              🧭 {lang === 'bn' ? 'স্মার্ট ব্রেক-জার্নি ও স্প্লিট ম্যাট্রিক্স' : 'Smart Split-Journey Matrix'}
+              {lang === 'bn' ? 'স্মার্ট ব্রেক-জার্নি ও স্প্লিট ম্যাট্রিক্স' : 'Smart Split-Journey Matrix'}
             </h1>
             <p className="muted" style={{ margin: '2px 0 0' }}>
               {lang === 'bn'
@@ -168,7 +171,7 @@ export function SplitMatrixPage({
             </p>
           </div>
           <button type="button" className="btn btn-primary btn-sm" onClick={loadDemoScenario}>
-            ✨ {lang === 'bn' ? 'নমুনা ডেটা লোড করুন' : 'Load 4-Seat Demo'}
+            {lang === 'bn' ? 'নমুনা ডেটা লোড করুন' : 'Load 4-Seat Demo'}
           </button>
         </div>
 
@@ -260,7 +263,7 @@ export function SplitMatrixPage({
 
         {originInfo.boardingDayOffset > 0 && (
           <div className="notice-banner notice-info" style={{ marginTop: '12px' }}>
-            <span>🌙</span>
+            <Icon name="moon" />
             <span>
               {lang === 'bn'
                 ? `ওভারনাইট ট্রেন: ${boardingDate} তারিখে বোর্ডিং করতে হলে মূল ট্রেনটি ${originInfo.originDateIso} তারিখে যাত্রা শুরু করবে।`
@@ -271,7 +274,6 @@ export function SplitMatrixPage({
 
         <details className="card-subtle" style={{ marginTop: '12px' }}>
           <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
-            🧩{' '}
             {lang === 'bn'
               ? 'RAR-Rail-Assist Extension Snapshot ইমপোর্ট (অপশনাল)'
               : 'RAR-Rail-Assist Extension Snapshot Import (Optional)'}
@@ -299,7 +301,7 @@ export function SplitMatrixPage({
                 setSnapshotMsg(null);
               }}
             >
-              📋 {lang === 'bn' ? 'নমুনা JSON লোড করুন' : 'Load Sample JSON'}
+              <Icon name="file" size={16} /> {lang === 'bn' ? 'নমুনা JSON লোড করুন' : 'Load Sample JSON'}
             </button>
             <button
               type="button"
@@ -307,15 +309,13 @@ export function SplitMatrixPage({
               disabled={!snapshotJson.trim()}
               onClick={handleImportSnapshot}
             >
-              📥 {lang === 'bn' ? 'Snapshot ইমপোর্ট করুন' : 'Import Snapshot'}
+              <Icon name="download" size={16} /> {lang === 'bn' ? 'Snapshot ইমপোর্ট করুন' : 'Import Snapshot'}
             </button>
           </div>
           {snapshotMsg && (
-            <div
-              className={`notice-banner ${snapshotMsg.startsWith('⛔') ? 'notice-warning' : 'notice-info'}`}
-              style={{ marginTop: '8px' }}
-            >
-              <span>{snapshotMsg}</span>
+            <div className={`notice-banner notice-${snapshotMsg.tone}`} style={{ marginTop: '8px' }} role="status">
+              <Icon name={snapshotMsg.tone === 'info' ? 'check' : 'alert'} />
+              <span>{snapshotMsg.text}</span>
             </div>
           )}
         </details>
@@ -325,18 +325,17 @@ export function SplitMatrixPage({
       <section className="card">
         <div className="card-header">
           <h2 className="section-title">
-            {planResult.status === 'DIRECT_AVAILABLE' && '✅ সরাসরি টিকিট সম্ভব (Direct Available)'}
-            {planResult.status === 'SPLIT_AVAILABLE' && '🧭 সেরা ১-ব্রেক পথ পাওয়া গেছে (Recommended Split)'}
-            {planResult.status === 'INCOMPLETE_DATA' && '⏸ সিদ্ধান্ত স্থগিত — অসম্পূর্ণ বা পুরোনো তথ্য (Incomplete Data)'}
-            {planResult.status === 'NO_PATH' && '⛔ পর্যাপ্ত সিট নেই (No Valid Path)'}
+            {planResult.status === 'DIRECT_AVAILABLE' && (lang === 'bn' ? 'সরাসরি টিকিট সম্ভব' : 'Direct Available')}
+            {planResult.status === 'SPLIT_AVAILABLE' && (lang === 'bn' ? 'সেরা ১-ব্রেক পথ পাওয়া গেছে' : 'Recommended Split')}
+            {planResult.status === 'INCOMPLETE_DATA' && (lang === 'bn' ? 'সিদ্ধান্ত স্থগিত — অসম্পূর্ণ বা পুরোনো তথ্য' : 'Incomplete Data')}
+            {planResult.status === 'NO_PATH' && (lang === 'bn' ? 'পর্যাপ্ত সিট নেই' : 'No Valid Path')}
           </h2>
-          <span className="badge badge-neutral mono">sameCoachVerified: false</span>
         </div>
 
         {planResult.bestCandidate ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div className="notice-banner notice-info">
-              <span>ℹ️</span>
+              <Icon name="info" />
               <span>
                 {lang === 'bn'
                   ? `সর্বনিম্ন প্রাপ্য সিট: ${planResult.bestCandidate.bottleneckSeats}টি · আনুমানিক মোট ভাড়া: ৳${planResult.bestCandidate.estimatedTotalFareBdt}/জন। আলাদা টিকিটে একই কোচ বা পাশাপাশি বসা নিশ্চিত নয়—পোর্টালে কোচ যাচাই করে কিনুন।`
@@ -346,7 +345,7 @@ export function SplitMatrixPage({
 
             {ticketNeed.exceedsSingleId && (
               <div className="notice-banner notice-warning" role="status">
-                <span>⚠️</span>
+                <Icon name="alert" />
                 <span>
                   {lang === 'bn'
                     ? `মোট ${ticketNeed.totalTickets}টি টিকিট লাগবে (${planResult.requiredSeats} জন × ${planResult.bestCandidate.legs.length} Leg)। এক ID দিয়ে এক যাত্রায় সর্বোচ্চ ${MAX_TICKETS_PER_ID}টি টিকিট কাটা যায়, তাই ${ticketNeed.idsNeeded}টি আলাদা Verified ID প্রস্তুত রাখুন।`
@@ -373,7 +372,7 @@ export function SplitMatrixPage({
                     ~৳{leg.estimatedFareBdt}
                   </div>
                   <a href={leg.portalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
-                    ⚡ {lang === 'bn' ? `Leg ${idx + 1} পোর্টালে খুলুন` : `Open Leg ${idx + 1} on Portal`}
+                    <Icon name="external" size={16} /> {lang === 'bn' ? `Leg ${idx + 1} পোর্টালে খুলুন` : `Open Leg ${idx + 1} on Portal`}
                   </a>
                 </div>
               ))}
@@ -392,7 +391,7 @@ export function SplitMatrixPage({
       <section className="card">
         <div className="card-header">
           <h2 className="section-title">
-            📊 {lang === 'bn' ? '১-ব্রেক হাব যাচাই টেবিল (মোট ' : '1-Break Hub Matrix ('}
+            {lang === 'bn' ? '১-ব্রেক হাব যাচাই টেবিল (মোট ' : '1-Break Hub Matrix ('}
             {1 + intermediateStops.length * 2} {lang === 'bn' ? 'টি পেয়ার)' : 'pairs)'}
           </h2>
           <span className="muted">
@@ -427,11 +426,11 @@ export function SplitMatrixPage({
                 return (
                   <tr key={key}>
                     <th>
-                      🎯 Direct: {STATION_BY_ID[fromStop.stationId]?.nameBn} → {STATION_BY_ID[toStop.stationId]?.nameBn}
+                      {lang === 'bn' ? 'সরাসরি:' : 'Direct:'} {STATION_BY_ID[fromStop.stationId]?.nameBn} → {STATION_BY_ID[toStop.stationId]?.nameBn}
                     </th>
                     <td>
                       <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
-                        ↗ Check
+                        <Icon name="external" size={16} /> {lang === 'bn' ? 'দেখুন' : 'Check'}
                       </a>
                     </td>
                     <td>
@@ -441,10 +440,10 @@ export function SplitMatrixPage({
                         value={cell.state}
                         onChange={(e) => updateCell(key, { state: e.target.value as ObservationState })}
                       >
-                        <option value="UNKNOWN">UNKNOWN</option>
-                        <option value="KNOWN">KNOWN</option>
-                        <option value="STALE">STALE</option>
-                        <option value="ERROR">ERROR</option>
+                        <option value="UNKNOWN">{lang === 'bn' ? 'অজানা' : 'Unknown'}</option>
+                        <option value="KNOWN">{lang === 'bn' ? 'জানা আছে' : 'Known'}</option>
+                        <option value="STALE">{lang === 'bn' ? 'পুরোনো' : 'Stale'}</option>
+                        <option value="ERROR">{lang === 'bn' ? 'ত্রুটি' : 'Error'}</option>
                       </select>
                     </td>
                     <td>
@@ -468,8 +467,8 @@ export function SplitMatrixPage({
               {intermediateStops.flatMap((hub) => {
                 const isPriority = train.priorityHubIds.includes(hub.stationId);
                 const pairs = [
-                  { from: fromStop, to: hub, tag: isPriority ? '★ Priority Leg 1' : 'Leg 1' },
-                  { from: hub, to: toStop, tag: isPriority ? '★ Priority Leg 2' : 'Leg 2' },
+                  { from: fromStop, to: hub, tag: isPriority ? `${lang === 'bn' ? 'প্রধান হাব' : 'Priority'} · Leg 1` : 'Leg 1' },
+                  { from: hub, to: toStop, tag: isPriority ? `${lang === 'bn' ? 'প্রধান হাব' : 'Priority'} · Leg 2` : 'Leg 2' },
                 ];
                 return pairs.map(({ from, to, tag }) => {
                   const key = `${from.seq}->${to.seq}`;
@@ -490,7 +489,7 @@ export function SplitMatrixPage({
                       </th>
                       <td>
                         <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
-                          ↗ Check
+                          <Icon name="external" size={16} /> {lang === 'bn' ? 'দেখুন' : 'Check'}
                         </a>
                       </td>
                       <td>
@@ -500,10 +499,10 @@ export function SplitMatrixPage({
                           value={cell.state}
                           onChange={(e) => updateCell(key, { state: e.target.value as ObservationState })}
                         >
-                          <option value="UNKNOWN">UNKNOWN</option>
-                          <option value="KNOWN">KNOWN</option>
-                          <option value="STALE">STALE</option>
-                          <option value="ERROR">ERROR</option>
+                          <option value="UNKNOWN">{lang === 'bn' ? 'অজানা' : 'Unknown'}</option>
+                          <option value="KNOWN">{lang === 'bn' ? 'জানা আছে' : 'Known'}</option>
+                          <option value="STALE">{lang === 'bn' ? 'পুরোনো' : 'Stale'}</option>
+                          <option value="ERROR">{lang === 'bn' ? 'ত্রুটি' : 'Error'}</option>
                         </select>
                       </td>
                       <td>

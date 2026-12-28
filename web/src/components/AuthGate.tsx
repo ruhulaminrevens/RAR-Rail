@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import type { PublicUser } from '../../../shared/types';
+import { Icon } from './Icon';
 import { COPY, type Lang } from '../i18n';
 import { api, ApiError } from '../lib/api';
 
@@ -35,7 +36,7 @@ export function AuthGate({
       <div className="auth-wrap">
         <section className="card auth-card">
           <div className="brand-lockup">
-            <div className="brand-mark">🚆</div>
+            <div className="brand-mark"><Icon name="train" size={20} /></div>
             <div>
               <h1 className="brand-title">{t.appName}</h1>
               <p className="brand-sub">{t.appSubtitle}</p>
@@ -43,7 +44,7 @@ export function AuthGate({
           </div>
 
           <div className={`notice-banner ${isPending ? 'notice-warning' : 'notice-critical'}`}>
-            <span>{isPending ? '⏳' : '⛔'}</span>
+            <Icon name={isPending ? 'timer' : 'ban'} />
             <div>
               <strong>
                 {isPending
@@ -74,7 +75,7 @@ export function AuthGate({
 
           <div className="row-actions">
             <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
-              🔄 {lang === 'bn' ? 'স্ট্যাটাস রিফ্রেশ করুন' : 'Check Approval Status'}
+              <Icon name="refresh" size={16} /> {lang === 'bn' ? 'স্ট্যাটাস রিফ্রেশ করুন' : 'Check Approval Status'}
             </button>
             <button type="button" className="btn btn-danger" onClick={onLogout}>
               {t.signOut}
@@ -116,7 +117,7 @@ export function AuthGate({
     <div className="auth-wrap">
       <section className="card auth-card">
         <div className="brand-lockup">
-          <div className="brand-mark">🚆</div>
+          <div className="brand-mark"><Icon name="train" size={20} /></div>
           <div>
             <h1 className="brand-title">{t.appName}</h1>
             <p className="brand-sub">{t.appSubtitle}</p>
@@ -129,7 +130,7 @@ export function AuthGate({
             : 'New accounts require Admin Approval before accessing synced family watches, Telegram alerts & Group Booking War-Room.'}
         </p>
 
-        <div className="row-actions">
+        <div className="segmented">
           <button
             type="button"
             className={`btn btn-sm ${mode === 'login' ? 'btn-primary' : ''}`}
@@ -154,7 +155,7 @@ export function AuthGate({
 
         {error && (
           <div className="notice-banner notice-critical" role="alert">
-            <span>⚠️</span>
+            <Icon name="alert" />
             <span>{error}</span>
           </div>
         )}
@@ -231,7 +232,7 @@ export function AuthGate({
         {onEnterOfflineMode && (
           <div style={{ borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
             <button type="button" className="btn" style={{ width: '100%' }} onClick={onEnterOfflineMode}>
-              ✈️ {t.offlineContinue}
+              <Icon name="offline" size={16} /> {t.offlineContinue}
             </button>
           </div>
         )}
