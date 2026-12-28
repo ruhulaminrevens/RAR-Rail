@@ -27,8 +27,13 @@ export function NoticeBanner({ notices }: { notices: RouteNotice[] }) {
         <div key={notice.id} className={TONE[notice.severity]} role={notice.severity === 'critical' ? 'alert' : 'status'}>
           <Icon name={notice.severity === 'info' ? 'info' : 'alert'} />
           <div className="gr">
-            <b>{T(normalizeBengaliDigits(notice.titleBn), notice.titleEn)}</b>
-            <div>{T(normalizeBengaliDigits(notice.bodyBn), notice.bodyEn)}</div>
+            <b>{T(normalizeBengaliDigits(notice.titleBn), normalizeBengaliDigits(notice.titleEn))}</b>
+            <div className="note-t">{T(normalizeBengaliDigits(notice.bodyBn), normalizeBengaliDigits(notice.bodyEn))}</div>
+            {notice.sourceUrl && (
+              <a href={notice.sourceUrl} target="_blank" rel="noopener noreferrer">
+                {T('railway.gov.bd-এ মূল নোটিশ', 'Original on railway.gov.bd')}
+              </a>
+            )}
           </div>
           <button
             type="button"

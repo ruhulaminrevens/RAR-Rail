@@ -19,6 +19,7 @@ import { applyLook, loadLook } from './lib/prefs';
 import { useLiveShare } from './lib/live-share';
 import { disablePush, refreshPush } from './lib/push';
 import { addSeatCounts, canUseOfflinePlanner, clearPrivateClientCache, loadLang, loadLastTrain, rememberApproval, saveLang } from './lib/storage';
+import { refreshTimetable } from './lib/timetable';
 import { applyColorScheme, getStoredColorScheme, syncColorSchemeAcrossTabs, type ColorSchemePref } from './lib/theme';
 import { PAGE_KEYS, UiContext, type Jump, type PageKey, type Trip, type Ui } from './lib/ui';
 import { AdminPage } from './pages/AdminPage';
@@ -76,6 +77,8 @@ export function App() {
   const [needsLogin, setNeedsLogin] = useState(false);
   const [isOnline, setIsOnline] = useState(() => navigator.onLine);
   const [notices, setNotices] = useState<RouteNotice[]>([]);
+  // Goes up when new train times arrive, so the open page is drawn again with them
+  const [timesVersion, setTimesVersion] = useState(0);
   const [moreOpen, setMoreOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
   const [toast, setToast] = useState('');
@@ -138,8 +141,9 @@ export function App() {
             // user hasn't linked telegram yet
           }
         }
-        const nRes = await api.getNotices().catch(() => ({ notices: [] }));
+        const [nRes, timesChanged] = await Promise.all([api.getNotices().catch(() => ({ notices: [] })), refreshTimetable()]);
         setNotices(nRes.notices);
+        if (timesChanged) setTimesVersion((n) => n + 1);
       } catch {
         // Server unreachable: only a device last used by an approved member gets the offline planner
         setOfflineMode(canUseOfflinePlanner());
@@ -299,7 +303,8 @@ export function App() {
 
   async function syncNow(): Promise<boolean> {
     try {
-      const [me, fresh] = await Promise.all([api.getMe(), api.getNotices()]);
+      const [me, fresh, timesChanged] = await Promise.all([api.getMe(), api.getNotices(), refreshTimetable()]);
+      if (timesChanged) setTimesVersion((n) => n + 1);
       rememberApproval(me.user);
       setUser(me.user);
       setNotices(fresh.notices);
@@ -448,7 +453,7 @@ export function App() {
               </button>
             </header>
 
-            <main className="main" key={`${current}-${visit.n}`}>
+            <main className="main" key={`${current}-${visit.n}-${timesVersion}`}>
               {share.train && (
                 <div className="note g mid">
                   <Icon name="pin" />

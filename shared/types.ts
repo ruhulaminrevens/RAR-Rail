@@ -146,6 +146,8 @@ export interface RouteNotice {
   severity: 'info' | 'warning' | 'critical';
   active: boolean;
   createdAt: string;
+  /** The page on railway.gov.bd it came from; empty when the admin wrote it. */
+  sourceUrl?: string | null;
 }
 
 export interface TripWatch {

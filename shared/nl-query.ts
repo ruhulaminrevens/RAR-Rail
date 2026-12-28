@@ -117,12 +117,18 @@ function wordStart(text: string, term: string, latin: boolean): number {
   return -1;
 }
 
-const STATION_TERMS = STATIONS.map((station) => ({
+const termsOf = (station: Station) => ({
   station,
   terms: [station.nameEn, station.nameBn, station.portalName.replace(/_/g, ' '), ...station.aliases]
     .map((s) => s.replace(/\s*\(.*?\)/g, '').trim().toLowerCase())
     .filter((s) => s.length >= 3),
-}));
+});
+let stationTerms = STATIONS.map(termsOf);
+/** The daily timetable check can add stations. */
+function getStationTerms(): typeof stationTerms {
+  if (stationTerms.length !== STATIONS.length) stationTerms = STATIONS.map(termsOf);
+  return stationTerms;
+}
 
 const namesTrain = (text: string): boolean => /express|এক্সপ্রেস|commuter|কমিউটার/i.test(text);
 
@@ -135,7 +141,7 @@ export function extractStationsInOrder(normalized: string): Station[] {
     }
   }
   const hits: Array<{ idx: number; len: number; station: Station }> = [];
-  for (const { station, terms } of STATION_TERMS) {
+  for (const { station, terms } of getStationTerms()) {
     for (const term of terms) {
       const idx = wordStart(text, term.normalize('NFC'), /^[a-z]/.test(term));
       if (idx !== -1) hits.push({ idx, len: term.length, station });
@@ -158,11 +164,12 @@ export function extractTrainFromQuery(normalized: string) {
   const lower = normalized.toLowerCase();
   const full = TRAINS.find((tr) => lower.includes(tr.nameEn.toLowerCase()) || normalized.includes(tr.nameBn));
   if (full) return full;
+  const allTerms = getStationTerms();
   for (const tr of TRAINS) {
     const shortEn = tr.nameEn.toLowerCase().replace(/\s*express\s*/i, '').trim();
     const shortBn = tr.nameBn.replace(/\s*এক্সপ্রেস\s*/g, '').trim();
     // "Dhaka to Jamalpur" asks about the station, not about Jamalpur Express
-    if (STATION_TERMS.some(({ terms }) => terms.includes(shortEn) || terms.includes(shortBn))) continue;
+    if (allTerms.some(({ terms }) => terms.includes(shortEn) || terms.includes(shortBn))) continue;
     if ((shortEn.length >= 4 && lower.includes(shortEn)) || (shortBn.length >= 3 && normalized.includes(shortBn))) {
       return tr;
     }

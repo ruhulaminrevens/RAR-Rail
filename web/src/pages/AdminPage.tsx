@@ -6,8 +6,9 @@ import { ActivityCard } from '../components/ActivityCard';
 import { Area, Inp, Seg } from '../components/fields';
 import { Icon } from '../components/Icon';
 import { MemberCards, type MemberPatch } from '../components/MemberCards';
+import { RailwayCard } from '../components/RailwayCard';
 import { api } from '../lib/api';
-import { errorText } from '../lib/format';
+import { errorText, formatDate } from '../lib/format';
 import { useUi } from '../lib/ui';
 
 const EMPTY_NOTICE = { titleBn: '', titleEn: '', bodyBn: '', bodyEn: '' };
@@ -192,9 +193,47 @@ export function AdminPage({ currentUser }: { currentUser: PublicUser }) {
         )}
       </section>
 
+      <RailwayCard
+        onSynced={() => {
+          setChanges((n) => n + 1);
+          void refresh();
+        }}
+      />
+
       <section className="card">
-        <h2>{T('রেলওয়ে নোটিশ', 'Railway notices')}</h2>
-        <div className="cols ch">
+        <div className="ph">
+          <h2>{T('রেলওয়ে নোটিশ', 'Railway notices')}</h2>
+          <p className="mu sm">
+            {T('যাত্রীদের official নোটিশ এখানে নিজে আসে, tender বা সভার নোটিশ বাদ যায়।', 'Official passenger notices arrive by themselves. Tenders and meetings are left out.')}
+          </p>
+        </div>
+        {notices.length > 0 && (
+          <div>
+            {notices.map((n) => (
+              <div key={n.id} className="li">
+                <div className="gr">
+                  <b>{T(normalizeBengaliDigits(n.titleBn), normalizeBengaliDigits(n.titleEn))}</b>
+                  <div className="mu sm note-t">{T(normalizeBengaliDigits(n.bodyBn), normalizeBengaliDigits(n.bodyEn))}</div>
+                  <div className="mu sm">
+                    {formatDate(n.createdAt.slice(0, 10))} · {severityNames[n.severity]} ·{' '}
+                    {n.sourceUrl ? (
+                      <a href={n.sourceUrl} target="_blank" rel="noopener noreferrer">
+                        railway.gov.bd
+                      </a>
+                    ) : (
+                      T('নিজের লেখা', 'Written here')
+                    )}
+                  </div>
+                </div>
+                <button type="button" className="b2" onClick={() => void toggleNotice(n.id, !n.active)}>
+                  {n.active ? T('লুকান', 'Hide') : T('চালু করুন', 'Show')}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <details className="fold">
+          <summary>{T('নিজে নোটিশ লিখুন', 'Write a notice yourself')}</summary>
           <form className="net" onSubmit={publishNotice}>
             <Inp label="শিরোনাম (বাংলা)" required value={notice.titleBn} onChange={(titleBn) => setNotice({ ...notice, titleBn })} />
             <Inp label="Title (English)" value={notice.titleEn} onChange={(titleEn) => setNotice({ ...notice, titleEn })} />
@@ -216,24 +255,7 @@ export function AdminPage({ currentUser }: { currentUser: PublicUser }) {
               {T('প্রকাশ করুন', 'Publish')}
             </button>
           </form>
-          {notices.length > 0 && (
-            <div>
-              {notices.map((n) => (
-                <div key={n.id} className="li">
-                  <div className="gr">
-                    <b>{T(normalizeBengaliDigits(n.titleBn), n.titleEn)}</b>
-                    <div className="mu sm">
-                      {severityNames[n.severity]} · {T(normalizeBengaliDigits(n.bodyBn), n.bodyEn)}
-                    </div>
-                  </div>
-                  <button type="button" className="b2" onClick={() => void toggleNotice(n.id, !n.active)}>
-                    {n.active ? T('লুকান', 'Hide') : T('চালু করুন', 'Show')}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        </details>
       </section>
     </>
   );

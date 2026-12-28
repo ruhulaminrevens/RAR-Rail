@@ -1,9 +1,10 @@
 import { PORTAL_FARES } from './fares';
+import { minutesUntil, type PortalTrain, type TrainUpdate } from './portal-timetable';
 import { searchOptions } from './search';
 import { MORE_STATIONS, TIMETABLE } from './timetable';
 import type { CoachPosition, RailwayZone, SeatClassCode, Station, TrainDefinition, TrainStop } from './types';
 
-export const DATASET_REVISION = '2026.12-portal-v6';
+export const DATASET_REVISION = '2026.12-portal-v7';
 
 export const SEAT_CLASS_LABELS: Record<SeatClassCode, { en: string; bn: string }> = {
   AC_B: { en: 'AC Berth', bn: 'এসি বার্থ' },
@@ -208,7 +209,7 @@ const TRAIN_INFO = `
 751,752|Lalmoni Express|লালমনি এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|PT INKA Broad Gauge|tangail,ullapara,natore,santahar,bogura
 731,732|Barendra Express|বরেন্দ্র এক্সপ্রেস|west|SNIGDHA,S_CHAIR|West Regional Broad Gauge|natore,santahar,joypurhat,parbatipur,saidpur
 726,725|Sundarban Express|সুন্দরবন এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|Padma Bridge Broad Gauge|bhanga,faridpur,rajbari,kushtia_court,chuadanga,jashore
-826,825|Jahanabad Express|জাহানাবাদ এক্সপ্রেস|west|SNIGDHA,S_CHAIR|Padma Bridge Fast Broad Gauge|bhanga,kashiani,narail
+826,825|Jahanabad Express|জাহানাবাদ এক্সপ্রেস|west|SNIGDHA,S_CHAIR|Padma Bridge Fast Broad Gauge|bhanga_junction,kashiani,narail
 796,795|Benapole Express|বেনাপোল এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|Padma Bridge PT INKA|bhanga,faridpur,rajbari,kushtia_court,jashore
 764,763|Chitra Express|চিত্রা এক্সপ্রেস|west|AC_B,SNIGDHA,S_CHAIR|Jamuna Bridge Broad Gauge|tangail,ullapara,ishwardi,bheramara,chuadanga,jashore
 756,755|Madhumati Express|মধুমতি এক্সপ্রেস|west|SNIGDHA,S_CHAIR|Padma-Rajshahi Broad Gauge|bhanga,faridpur,rajbari,kushtia_court,ishwardi
@@ -265,6 +266,7 @@ const TRAIN_INFO = `
 801,802|Chattala Express|চট্টলা এক্সপ্রেস|east|F_SEAT,S_CHAIR,SHOVAN||
 803,804|Banglabandha Express|বাংলাবান্ধা এক্সপ্রেস|west|S_CHAIR,SNIGDHA||
 807|Pabna Godhuli Express|পাবনা গোধূলি এক্সপ্রেস|west|S_CHAIR,SNIGDHA||
+827,828|Ruposhi Bangla Express|রূপসী বাংলা এক্সপ্রেস|west|S_CHAIR,SNIGDHA||
 808|Pabna Provati Express|পাবনা প্রভাতী এক্সপ্রেস|west|S_CHAIR,SNIGDHA||
 821,824|Shaikat Express|সৈকত এক্সপ্রেস|east|S_CHAIR,SNIGDHA||
 822,823|Probal Express|প্রবাল এক্সপ্রেস|east|S_CHAIR,SNIGDHA||`;
@@ -308,38 +310,47 @@ function classesOnPortal(number: string): SeatClassCode[] | undefined {
   return sold.length ? (Object.keys(SEAT_CLASS_LABELS) as SeatClassCode[]).filter((c) => sold.includes(c)) : undefined;
 }
 
-function readTrains(): TrainDefinition[] {
-  const infoOf = new Map(rows(TRAIN_INFO).flatMap((info) => list(info[0]).map((number) => [number, info] as const)));
-  const trains = rows(TIMETABLE).map(([number, offDay, stopsCell]): TrainDefinition => {
-    const info = infoOf.get(number);
-    if (!info) throw new Error(`No details for train ${number}`);
-    const [, nameEn, nameBn, zoneCell, classCell, rake, hubs] = info;
-    const zone = zoneCell as RailwayZone;
-    const classes = classesOnPortal(number) ?? (list(classCell) as SeatClassCode[]);
-    const stops = readStops(stopsCell);
-    const between = stops.slice(1, -1).map((s) => s.stationId);
-    const commuter = Number(number) < 700;
-    const standard = zone === 'west' ? STANDARD_WEST_RAKE : STANDARD_EAST_RAKE;
-    return {
-      number,
-      nameEn,
-      nameBn,
-      zone,
-      offDay: offDay === '-' ? null : Number(offDay),
-      classes,
-      rakeType: rake || (commuter ? 'Commuter' : 'Intercity'),
-      priorityHubIds: hubs ? list(hubs).filter((id) => between.includes(id)) : between.filter((id) => STATION_BY_ID[id].isMajorHub).slice(0, 6),
-      stops,
-      // The order of a commuter train's coaches is not known, so none is shown
-      coaches: commuter ? [] : standard.filter((c) => !(c.classCode in SEAT_CLASS_LABELS) || classes.includes(c.classCode as SeatClassCode)),
-      indicativeBasePerKm: INDICATIVE_RATES,
-    };
-  });
-  // Commuter trains after the intercity ones
-  return [...trains.filter((t) => t.coaches.length), ...trains.filter((t) => !t.coaches.length)];
+const INFO_OF = new Map(rows(TRAIN_INFO).flatMap((info) => list(info[0]).map((number) => [number, info] as const)));
+
+function makeTrain(number: string, info: string[], offDay: number | null, stops: TrainStop[]): TrainDefinition {
+  const [, nameEn, nameBn, zoneCell, classCell, rake, hubs] = info;
+  const zone = zoneCell as RailwayZone;
+  const classes = classesOnPortal(number) ?? (list(classCell) as SeatClassCode[]);
+  const between = stops.slice(1, -1).map((s) => s.stationId);
+  const commuter = Number(number) < 700;
+  const standard = zone === 'west' ? STANDARD_WEST_RAKE : STANDARD_EAST_RAKE;
+  return {
+    number,
+    nameEn,
+    nameBn,
+    zone,
+    offDay,
+    classes,
+    rakeType: rake || (commuter ? 'Commuter' : 'Intercity'),
+    priorityHubIds: hubs ? list(hubs).filter((id) => between.includes(id)) : between.filter((id) => STATION_BY_ID[id].isMajorHub).slice(0, 6),
+    stops,
+    // The order of a commuter train's coaches is not known, so none is shown
+    coaches: commuter ? [] : standard.filter((c) => !(c.classCode in SEAT_CLASS_LABELS) || classes.includes(c.classCode as SeatClassCode)),
+    indicativeBasePerKm: INDICATIVE_RATES,
+  };
 }
 
-export const TRAINS: TrainDefinition[] = readTrains();
+/** Commuter trains after the intercity ones. */
+const inOrder = (trains: TrainDefinition[]): TrainDefinition[] => [
+  ...trains.filter((t) => t.coaches.length),
+  ...trains.filter((t) => !t.coaches.length),
+];
+
+const BUILT_IN: ReadonlyMap<string, TrainDefinition> = new Map(
+  rows(TIMETABLE).map(([number, offDay, stopsCell]) => {
+    const info = INFO_OF.get(number);
+    if (!info) throw new Error(`No details for train ${number}`);
+    return [number, makeTrain(number, info, offDay === '-' ? null : Number(offDay), readStops(stopsCell))];
+  }),
+);
+
+/** Every train that runs. applyTimetable changes this list and TRAIN_BY_NUMBER in place. */
+export const TRAINS: TrainDefinition[] = inOrder([...BUILT_IN.values()]);
 
 export const TRAIN_BY_NUMBER: Record<string, TrainDefinition> = Object.fromEntries(
   TRAINS.map((t) => [t.number, t]),
@@ -351,14 +362,99 @@ export function namesOfStation(id: string): string {
   return [s.nameEn, s.nameBn, s.portalName, ...s.aliases].join(' ');
 }
 
-const STOP_NAMES = new Map(TRAINS.map((t) => [t.number, t.stops.map((s) => namesOfStation(s.stationId)).join(' ')]));
+const stopNames = new WeakMap<TrainDefinition, string>();
 /** The names of every station a train stops at. */
-export const namesOfStops = (trainNumber: string): string => STOP_NAMES.get(trainNumber) ?? '';
+export function namesOfStops(trainNumber: string): string {
+  const train = TRAIN_BY_NUMBER[trainNumber];
+  if (!train) return '';
+  let names = stopNames.get(train);
+  if (names === undefined) stopNames.set(train, (names = train.stops.map((s) => namesOfStation(s.stationId)).join(' ')));
+  return names;
+}
 
-const STATION_LIST = STATIONS.map((s) => ({ value: s.id, label: s.nameEn, search: `${namesOfStation(s.id)} ${s.code}`, station: s }));
+const toOption = (s: Station) => ({ value: s.id, label: s.nameEn, search: `${namesOfStation(s.id)} ${s.code}`, station: s });
+const STATION_LIST = STATIONS.map(toOption);
 
 /** Stations for a typed name in Bangla or English, best match first. */
 export const searchStations = (query: string): Station[] => searchOptions(STATION_LIST, query).map((o) => o.station);
+
+const ID_BY_PORTAL_NAME = new Map(STATIONS.map((s) => [s.portalName, s.id]));
+
+/** The id of a portal station. A station the app does not know yet is added under its portal name. */
+function stationIdFor(portalName: string, zone: RailwayZone): string {
+  const known = ID_BY_PORTAL_NAME.get(portalName);
+  if (known) return known;
+  const name = portalName.replace(/_/g, ' ');
+  const station: Station = { id: `new_${portalName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`, code: '', nameEn: name, nameBn: name, portalName, zone, aliases: [] };
+  STATIONS.push(station);
+  STATION_BY_ID[station.id] = station;
+  STATION_LIST.push(toOption(station));
+  ID_BY_PORTAL_NAME.set(portalName, station.id);
+  return station.id;
+}
+
+/** A train's distance between two of its stops; 0 when it does not make that trip. */
+function kmOn(train: TrainDefinition | undefined, from: string, to: string): number {
+  const a = train?.stops.find((s) => s.stationId === from);
+  const b = train?.stops.find((s) => s.stationId === to);
+  return a && b ? Math.abs(b.distanceKm - a.distanceKm) : 0;
+}
+
+/** Used only between two stations no train of the built-in timetable connects. */
+const USUAL_KM_PER_MIN = 0.8;
+
+function trainFromPortal(number: string, portal: PortalTrain): TrainDefinition {
+  const builtIn = BUILT_IN.get(number);
+  const ids = portal.stops.map(([name]) => ID_BY_PORTAL_NAME.get(name));
+  const zone = builtIn?.zone ?? STATION_BY_ID[ids.find((id) => id && id !== 'dhaka' && id !== 'biman_bandar') ?? 'dhaka'].zone;
+  const info = INFO_OF.get(number) ?? [number, portal.name, portal.name, zone, Number(number) < 700 ? 'SHOVAN' : 'S_CHAIR', '', ''];
+  let km = 0;
+  const cell = portal.stops.map(([name, arrival, departure], i) => {
+    const id = stationIdFor(name, zone);
+    if (i > 0) {
+      const from = stationIdFor(portal.stops[i - 1][0], zone);
+      const guess = () => Math.round(minutesUntil(portal.stops[i - 1][2]!, arrival!) * USUAL_KM_PER_MIN);
+      const other = () => [...BUILT_IN.values()].reduce((found, t) => found || kmOn(t, from, id), 0);
+      km += kmOn(builtIn, from, id) || other() || Math.max(1, guess());
+    }
+    return `${id} ${arrival?.replace(':', '') ?? '-'} ${departure?.replace(':', '') ?? '-'} ${km}`;
+  });
+  return makeTrain(number, info, portal.offDay, readStops(cell.join(',')));
+}
+
+/** True when the built-in timetable already has these days, stops and times. */
+export function isBuiltIn(number: string, portal: PortalTrain): boolean {
+  const train = BUILT_IN.get(number);
+  return (
+    train !== undefined &&
+    train.offDay === portal.offDay &&
+    train.stops.length === portal.stops.length &&
+    train.stops.every((s, i) => {
+      const [name, arrival, departure] = portal.stops[i];
+      return STATION_BY_ID[s.stationId].portalName === name && s.arrival === arrival && s.departure === departure;
+    })
+  );
+}
+
+/**
+ * Puts what the daily check found over the built-in timetable; what an earlier call put there is dropped first.
+ * A train that no longer runs leaves the lists but keeps its details, so saved tickets for it still open.
+ */
+export function applyTimetable(updates: TrainUpdate[]): void {
+  const running = new Map(BUILT_IN);
+  for (const number of Object.keys(TRAIN_BY_NUMBER)) if (!BUILT_IN.has(number)) delete TRAIN_BY_NUMBER[number];
+  Object.assign(TRAIN_BY_NUMBER, Object.fromEntries(BUILT_IN));
+  for (const update of updates) {
+    if ('gone' in update) {
+      running.delete(update.number);
+      continue;
+    }
+    const train = trainFromPortal(update.number, update);
+    running.set(update.number, train);
+    TRAIN_BY_NUMBER[update.number] = train;
+  }
+  TRAINS.splice(0, TRAINS.length, ...inOrder([...running.values()]));
+}
 
 export function findTrainsBetween(fromStationId: string, toStationId: string): TrainDefinition[] {
   return TRAINS.filter((train) => {

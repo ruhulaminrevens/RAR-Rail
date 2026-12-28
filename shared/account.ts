@@ -29,6 +29,8 @@ export type ActivityAction =
   | 'member_changed'
   | 'notice_published'
   | 'notice_toggled'
+  | 'notice_imported'
+  | 'timetable_changed'
   | 'payment_reviewed';
 
 export interface ActivityEntry {
@@ -39,4 +41,19 @@ export interface ActivityEntry {
   /** The member or notice it is about. */
   subject: string;
   detail: string;
+}
+
+/** What the daily check of the official railway sites did, for the admin page. */
+export interface RailwaySyncStatus {
+  notices: { okAt: string | null; error: string | null };
+  trains: {
+    total: number;
+    /** Trains still to be compared in this round */
+    left: number;
+    okAt: string | null;
+    error: string | null;
+    /** Trains whose official data differs from the timetable built into the app, newest change first */
+    changed: Array<{ number: string; name: string; at: string; gone: boolean }>;
+    problems: Array<{ number: string; problem: string }>;
+  };
 }

@@ -13,13 +13,14 @@ import { lockText, SecurityCard } from '../components/SecurityCard';
 import { SetRow } from '../components/SetRow';
 import type { Lang } from '../i18n';
 import { api } from '../lib/api';
-import { errorText, planName, roleName } from '../lib/format';
+import { errorText, planName, roleName, timeAgo } from '../lib/format';
 import type { Lock } from '../lib/lock';
 import { toProfilePhoto } from '../lib/photo';
 import { loadLook, ROBOT_COLOURS, saveLook, START_PAGES, type LookPrefs, type RobotColour } from '../lib/prefs';
 import { getPushState } from '../lib/push';
 import { RELEASES } from '../lib/releases';
 import type { ColorSchemePref } from '../lib/theme';
+import { timetableCheckedAt } from '../lib/timetable';
 import { useUi, type PageKey } from '../lib/ui';
 
 interface SettingsPageProps {
@@ -39,6 +40,7 @@ interface SettingsPageProps {
 export function SettingsPage(props: SettingsPageProps) {
   const { account, onAccountChange, lock, onUserUpdated, onSync, onLogout, onExitOfflineMode } = props;
   const { lang, T, user, online, go } = useUi();
+  const checkedAt = timetableCheckedAt();
   const [leaving, setLeaving] = useState(false);
   const [news, setNews] = useState(false);
   const signedIn = user && online ? user : null;
@@ -134,7 +136,7 @@ export function SettingsPage(props: SettingsPageProps) {
                   <Fact label={T('এলার্টের সীমা', 'Alert limit')} value={String(user.maxActiveWatches)} />
                 </>
               )}
-              <Fact label={T('সময়সূচির version', 'Timetable version')} value={DATASET_REVISION} />
+              <Fact label={T('সময়সূচি মেলানো', 'Timetable checked')} value={checkedAt ? timeAgo(checkedAt, T) : DATASET_REVISION} />
             </div>
             {user && (
               <button
