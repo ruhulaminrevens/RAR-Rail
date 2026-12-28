@@ -133,6 +133,12 @@ export function clockAt(minutes: number): string {
   return formatClock(`${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`);
 }
 
+/** A wait that counts down: seconds in the last hour, hours and minutes before that. */
+export function countdown(ms: number, T: Translate): string {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return seconds < 3600 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : formatDuration(Math.floor(seconds / 60), T);
+}
+
 export function delayText(minutes: number, T: Translate): string {
   return minutes >= 5 ? T(`${formatDuration(minutes, T)} দেরি`, `${formatDuration(minutes, T)} late`) : T('সময়মতো', 'On time');
 }

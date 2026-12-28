@@ -385,7 +385,7 @@ function track(points: TrackPoint[], dark: boolean): Group {
   return group;
 }
 
-/** The scene around the front of the train. `place` moves the train on its track. */
+/** The scene around the front of the train. `move` puts the train on its track. */
 export function buildScene(number: string, name: string, looks: CoachLook[], dark: boolean) {
   const scene = new Scene();
   scene.add(new AmbientLight('#ffffff', dark ? 0.7 : 1.1), new HemisphereLight('#e6f3ff', '#b7ab95', dark ? 0.6 : 1.3));
@@ -399,12 +399,14 @@ export function buildScene(number: string, name: string, looks: CoachLook[], dar
   return {
     scene,
     /** `bogies` holds the front and back bogie of every vehicle, the engine first. */
-    place(bogies: Array<[TrackPoint, TrackPoint]>, line: TrackPoint[]) {
+    move(bogies: Array<[TrackPoint, TrackPoint]>) {
       vehicles.forEach((vehicle, i) => {
         const [front, back] = bogies[i];
         vehicle.position.set((front.x + back.x) / 2, (front.y + back.y) / 2, RAIL_TOP);
         vehicle.rotation.z = -Math.atan2(front.x - back.x, front.y - back.y);
       });
+    },
+    layTrack(line: TrackPoint[]) {
       if (rails) {
         scene.remove(rails);
         rails.traverse((o) => o instanceof Mesh && o.geometry.dispose());

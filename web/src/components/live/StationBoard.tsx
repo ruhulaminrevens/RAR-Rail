@@ -11,6 +11,8 @@ import { Pick } from '../Pick';
 /** Rows under the "now" line, and how many of the latest passed trains stay above it. */
 const COMING_SHOWN = 8;
 const PASSED_SHOWN = 2;
+/** With few trains to come, more of the passed ones fill the board. */
+const ROWS_AT_LEAST = 4;
 const PASSED_AFTER_MIN = 3;
 
 interface Row {
@@ -27,9 +29,9 @@ function dhakaTime(nowMs: number) {
 }
 
 /** All trains of one station around now. A train somebody reports shows its real delay. */
-export function StationBoard({ lives, nowMs, onOpen }: { lives: LiveTrain[]; nowMs: number; onOpen: (train: string) => void }) {
-  const { lang, T, trip } = useUi();
-  const [stationId, setStationId] = useState(trip.from);
+export function StationBoard({ first, lives, nowMs, onOpen }: { first: string; lives: LiveTrain[]; nowMs: number; onOpen: (train: string) => void }) {
+  const { lang, T } = useUi();
+  const [stationId, setStationId] = useState(first);
   const [windowMinutes, setWindowMinutes] = useState(180);
   const [showAll, setShowAll] = useState(false);
   const { minutes, dow } = dhakaTime(nowMs);
@@ -49,13 +51,13 @@ export function StationBoard({ lives, nowMs, onOpen }: { lives: LiveTrain[]; now
   );
   const passed = rows.filter((r) => r.due < -PASSED_AFTER_MIN);
   const coming = rows.filter((r) => r.due >= -PASSED_AFTER_MIN);
-  const above = showAll ? passed : passed.slice(-PASSED_SHOWN);
+  const above = showAll ? passed : passed.slice(-Math.max(PASSED_SHOWN, ROWS_AT_LEAST - coming.length));
   const below = showAll ? coming : coming.slice(0, COMING_SHOWN);
   const hidden = rows.length - above.length - below.length;
 
   const line = (row: Row) => <BoardRow key={row.entry.trainNumber} row={row} time={clockAt(minutes + row.due)} onOpen={onOpen} />;
   return (
-    <section className="card">
+    <section className="card grow bd">
       <Pick kind="station" label={T('স্টেশন', 'Station')} placeholder={T('স্টেশন বাছুন', 'Choose a station')} value={stationId} options={stationOptions(lang)} onChange={setStationId} />
       <Seg
         label={T('সময়সীমা', 'Time range')}
@@ -72,7 +74,7 @@ export function StationBoard({ lives, nowMs, onOpen }: { lives: LiveTrain[]; now
           {T('এই সময়সীমায় কোনো নির্ধারিত ট্রেন নেই। ±3 ঘণ্টা বা সারাদিন বেছে দেখুন।', 'No scheduled train in this range. Try ±3 hours or the full day.')}
         </p>
       ) : (
-        <div>
+        <div className="bd-r">
           {above.map(line)}
           <div className="nowl">{T(`এখন ${clockAt(minutes)}`, `Now ${clockAt(minutes)}`)}</div>
           {below.map(line)}

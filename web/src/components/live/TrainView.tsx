@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { plannedPosition, plannedStops, positionAt, runMinutes } from '../../../../shared/live-train';
-import { distanceKm, trainPath, type GeoPoint } from '../../../../shared/rail-map';
+import { headingAtKm, trainPath, type GeoPoint } from '../../../../shared/rail-map';
 import type { TrainDefinition } from '../../../../shared/types';
 import { api } from '../../lib/api';
-import { clockAt, delayText, errorText, formatDate, stationName, timeAgo, trainName, weekday } from '../../lib/format';
+import { clockAt, errorText, formatDate, stationName, trainName, weekday } from '../../lib/format';
 import { useNow, usePolled, useWide } from '../../lib/live-data';
 import { project } from '../../lib/map-base';
 import { useUi } from '../../lib/ui';
@@ -14,12 +14,14 @@ import { CoachGuide } from './CoachGuide';
 import { DayReportView } from './DayReportView';
 import { placeAt, RailMap, StationLabel } from './RailMap';
 import { TrainChat } from './TrainChat';
+import { trainNow, TrainProgress } from './TrainFocus';
 import { TrainStops } from './TrainStops';
 
 const Train3d = lazy(() => import('./Train3d'));
+const LiveMap = lazy(() => import('./LiveMap'));
 
 export type TrainTab = 'stops' | 'map' | 'chat' | 'coach';
-type Screen = 'train' | 'day' | '3d';
+export type TrainScreen = 'train' | 'day' | '3d';
 
 const REFRESH_MS = 30_000;
 /** With this many stops or fewer the coaches go under the stations, so both columns end together. */
@@ -29,33 +31,33 @@ export function TrainView({
   train,
   firstTab = 'stops',
   firstCoach = '',
+  firstScreen = 'train',
   onBack,
 }: {
   train: TrainDefinition;
   firstTab?: TrainTab;
   firstCoach?: string;
+  firstScreen?: TrainScreen;
   onBack: () => void;
 }) {
   const { lang, T, online, say, share } = useUi();
   const [tab, setTab] = useState<TrainTab>(firstTab);
-  const [screen, setScreen] = useState<Screen>('train');
+  const [screen, setScreen] = useState<TrainScreen>(firstScreen);
   const [coach, setCoach] = useState(firstCoach);
-  const now = useNow();
+  const now = useNow(1000);
   const { data, reload, set } = usePolled(online ? () => api.getLiveTrain(train.number) : null, train.number, REFRESH_MS);
 
   const plan = plannedStops(train);
-  const lastKm = plan[plan.length - 1].km;
   const live = data?.live ?? null;
   const planned = plannedPosition(train, now);
+  const state = trainNow(train, live, now);
   const runDate = live?.runDate ?? planned?.runDate ?? null;
   const km = live?.km ?? planned?.km ?? null;
   const at: GeoPoint | null = km === null ? null : positionAt(train, km);
   const minutes = runDate ? runMinutes(runDate, now) : 0;
-  const nextIndex = km === null ? -1 : plan.findIndex((s) => s.km > km);
-  const next = nextIndex < 0 ? null : plan[nextIndex];
-  const before = nextIndex > 0 ? plan[nextIndex - 1] : null;
-  const due = next ? (next.arrives ?? next.departs!) + Math.max(0, live?.delay ?? 0) : 0;
-  const share100 = km === null ? 0 : Math.round((km / lastKm) * 100);
+  const [riding, setRiding] = useState(false);
+  const [noMap, setNoMap] = useState(false);
+  const liveOnly = useMemo(() => (live ? [live] : []), [live]);
   const sharing = share.train === train.number;
   const path = trainPath(train);
   // A wide screen has room for everything at once; a phone shows one part at a time
@@ -114,40 +116,32 @@ export function TrainView({
     );
   }
 
-  if (screen === '3d' && live) {
-    const ahead = path.find((p) => p.km > live.km + 0.5) ?? path[path.length - 1];
-    const from = distanceKm(ahead, live) > 0.05 ? live : path[path.length - 2];
+  if (screen === '3d' && state && at) {
     return (
       <>
         <Head title={`${train.number} · ${trainName(train, lang)}`} sub={`3D view · ${route}`} onBack={() => setScreen('train')} />
         <Suspense fallback={<p className="card mu">{T('3D ম্যাপ লোড হচ্ছে', 'Loading the 3D map')}</p>}>
           <Train3d
-            at={{ lat: live.lat, lon: live.lon }}
-            forward={Math.atan2((ahead.lon - from.lon) * Math.cos((from.lat * Math.PI) / 180), ahead.lat - from.lat)}
+            at={live ?? at}
+            forward={headingAtKm(path, state.km)}
+            speed={(state.speed ?? 0) / 3.6}
             number={train.number}
             name={trainName(train, lang)}
             coaches={train.coaches}
           />
         </Suspense>
-        <section className="card">
-          {next && (
-            <div className="row sb">
-              <span>
-                <span className="mu">{T('পরের স্টেশন', 'Next stop')}</span> <b>{stationName(next.stationId, lang)}</b>
-              </span>
-              <b className="num">{clockAt(due)}</b>
-            </div>
-          )}
-          <div className="row sb">
-            <span className={live.delay >= 5 ? 'tag a' : 'tag g'}>{delayText(live.delay, T)}</span>
-            <span className="mu sm">{timeAgo(live.seenAt, T)}</span>
-            {live.speed !== null && <b className="num">{T(`${Math.round(live.speed)} কিমি/ঘণ্টা`, `${Math.round(live.speed)} km/h`)}</b>}
-          </div>
+        <section className="hero">
+          <TrainProgress train={train} state={state} at={now} />
           <p className="mu sm">
-            {T(
-              'ট্রেনের জায়গা, রেললাইন, রাস্তা আর নদী আসল। ট্রেনের চেহারা, মাঠ আর গাছ আঁকা।',
-              'The position, track, roads and water are real. The look of the train, the fields and the trees are drawn.',
-            )}
+            {live
+              ? T(
+                  'ট্রেনের জায়গা, রেললাইন, রাস্তা আর নদী আসল। ট্রেনের চেহারা, মাঠ আর গাছ আঁকা।',
+                  'The position, track, roads and water are real. The look of the train, the fields and the trees are drawn.',
+                )
+              : T(
+                  'রেললাইন, রাস্তা আর নদী আসল। ট্রেনের জায়গা আর গতি সময়সূচির হিসাব; ট্রেনের চেহারা, মাঠ আর গাছ আঁকা।',
+                  'The track, roads and water are real. Where the train is and its speed come from the timetable; its look, the fields and the trees are drawn.',
+                )}
           </p>
         </section>
       </>
@@ -175,61 +169,18 @@ export function TrainView({
           </>
         }
       >
-        {live ? (
-          <div className="toph">
-            <div className="net">
-              <div className="row sb">
-                <span className={live.delay >= 5 ? 'big' : 'big ok'}>{delayText(live.delay, T)}</span>
-                <span className="pin">
-                  <span className="pulse" />
-                  {timeAgo(live.seenAt, T)}
-                </span>
-              </div>
-              {next && (
-                <div className="row sb">
-                  <span>
-                    <span className="mu">{T('পরের স্টেশন', 'Next stop')}</span> <b>{stationName(next.stationId, lang)}</b>
-                  </span>
-                  <b className="num">{clockAt(due)}</b>
-                </div>
-              )}
-              <div className="trk" aria-hidden="true">
-                <i style={{ width: `${share100}%` }} />
-                <em style={{ left: `${share100}%` }}>
-                  <Icon name="train" size={18} />
-                </em>
-              </div>
-            </div>
-            <div className="st3">
-              <div>
-                <b className="num">{live.speed === null ? '–' : Math.round(live.speed)}</b>
-                <span>{T('কিমি/ঘণ্টা', 'km/h')}</span>
-              </div>
-              <div>
-                <b className="num">{Math.max(0, Math.round(lastKm - live.km))}</b>
-                <span>{T('কিমি বাকি', 'km to go')}</span>
-              </div>
-              <div>
-                <b className="num">{share100}%</b>
-                <span>{T('পথ শেষ', 'of the way')}</span>
-              </div>
-            </div>
-          </div>
+        {state ? (
+          <TrainProgress train={train} state={state} at={now} />
         ) : (
           <div>
-            <b>{planned ? T('এখন live তথ্য নেই', 'No live position now') : T('ট্রেনটি এখন পথে থাকার কথা নয়', 'This train should not be running now')}</b>
+            <b>{T('ট্রেনটি এখন পথে থাকার কথা নয়', 'This train should not be running now')}</b>
             <div className="mu sm">
-              {planned && next && before
+              {data
                 ? T(
-                    `কোনো সদস্য এই ট্রেন থেকে location পাঠাচ্ছেন না। সময়মতো চললে এখন ${stationName(before.stationId, lang)} আর ${stationName(next.stationId, lang)} স্টেশনের মাঝে থাকার কথা।`,
-                    `No member is sharing a location from this train. If it is on time, it is between ${stationName(before.stationId, lang)} and ${stationName(next.stationId, lang)}.`,
+                    `পরের যাত্রা ${formatDate(data.runDate, lang)}, ${clockAt(plan[0].departs ?? 0)}।`,
+                    `Next run ${formatDate(data.runDate, lang)}, ${clockAt(plan[0].departs ?? 0)}.`,
                   )
-                : data
-                  ? T(
-                      `পরের যাত্রা ${formatDate(data.runDate, lang)}, ${clockAt(plan[0].departs ?? 0)}।`,
-                      `Next run ${formatDate(data.runDate, lang)}, ${clockAt(plan[0].departs ?? 0)}.`,
-                    )
-                  : T(`প্রথম স্টেশন ছাড়ে ${clockAt(plan[0].departs ?? 0)}।`, `Leaves its first station at ${clockAt(plan[0].departs ?? 0)}.`)}
+                : T(`প্রথম স্টেশন ছাড়ে ${clockAt(plan[0].departs ?? 0)}।`, `Leaves its first station at ${clockAt(plan[0].departs ?? 0)}.`)}
             </div>
           </div>
         )}
@@ -277,27 +228,34 @@ export function TrainView({
         <div className="stack">
           {shows('map') && (
             <section className="card grow">
-              <RailMap height={470} route={path} fit={path} focus={at}>
-                {({ scale }) => (
-                  <>
-                    <RouteLabels train={train} km={km} at={live ?? at} scale={scale} />
-                    {at && (
-                      <span className={live ? 'mk lv' : 'mk lv es'} style={placeAt(live ?? at)}>
-                        <Icon name="train" size={16} />
-                        {train.number}
-                      </span>
-                    )}
-                  </>
-                )}
-              </RailMap>
+              {noMap ? (
+                <RailMap height={470} route={path} fit={path} focus={at}>
+                  {({ scale }) => (
+                    <>
+                      <RouteLabels train={train} km={km} at={live ?? at} scale={scale} />
+                      {at && (
+                        <span className={live ? 'mk lv' : 'mk lv es'} style={placeAt(live ?? at)}>
+                          <Icon name="train" size={16} />
+                          {train.number}
+                        </span>
+                      )}
+                    </>
+                  )}
+                </RailMap>
+              ) : (
+                <div className="lmh">
+                  <Suspense fallback={null}>
+                    <LiveMap lives={liveOnly} read={Date.now} present picked={train.number} onPick={() => setRiding(true)} follow={riding} onFollow={setRiding} single onFail={() => setNoMap(true)} />
+                  </Suspense>
+                </div>
+              )}
               {!live && planned && <p className="mu sm">{T('এটা সময়সূচির হিসাব, live নয়।', 'This is worked out from the timetable, not live.')}</p>}
               <div className="g2">
                 <button
                   type="button"
                   className="b2"
-                  onClick={() =>
-                    live ? setScreen('3d') : say(T('কেউ এই ট্রেন থেকে location পাঠালে 3D-তে দেখা যাবে।', '3D opens when someone shares a location from this train.'))
-                  }
+                  disabled={!state || noMap}
+                  onClick={() => setScreen('3d')}
                 >
                   <Icon name="play" size={18} /> {T('3D-তে দেখুন', '3D view')}
                 </button>

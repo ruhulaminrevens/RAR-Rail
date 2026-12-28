@@ -129,6 +129,24 @@ export function pointAtKm(path: PathPoint[], km: number): GeoPoint | null {
   return { lat: a.lat + (b.lat - a.lat) * share, lon: a.lon + (b.lon - a.lon) * share };
 }
 
+/** The part of the way between two distances, both ends included. */
+export function pathBetween(path: PathPoint[], fromKm: number, toKm: number): GeoPoint[] {
+  const [from, to] = [pointAtKm(path, fromKm), pointAtKm(path, toKm)];
+  if (!from || !to) return [];
+  return [from, ...path.filter((p) => p.km > fromKm && p.km < toKm), to];
+}
+
+/** Compass direction from one point to another, in radians. */
+export const headingOf = (a: GeoPoint, b: GeoPoint): number => Math.atan2((b.lon - a.lon) * Math.cos((a.lat * Math.PI) / 180), b.lat - a.lat);
+
+/** The direction a train travels in at `km`, in radians. */
+export function headingAtKm(path: PathPoint[], km: number): number {
+  const last = path[path.length - 1]?.km ?? 0;
+  const from = Math.min(km, last - 0.4);
+  const [a, b] = [pointAtKm(path, from), pointAtKm(path, from + 0.4)];
+  return a && b ? headingOf(a, b) : 0;
+}
+
 /** Where along the way a position is. Of parts that are about equally near, the one closest to `expectedKm` counts. */
 export function matchToPath(path: PathPoint[], at: GeoPoint, expectedKm: number): { km: number; offKm: number } | null {
   const scale = Math.cos((at.lat * Math.PI) / 180);
