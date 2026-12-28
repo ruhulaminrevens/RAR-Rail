@@ -1,6 +1,6 @@
 /**
- * Hand-over between this app and the two browser extensions. The data travels in the part of a link after `#`,
- * which browsers never send to a server. The extension side is `extension/app-link.js` in both extension repositories.
+ * Hand-over between this app and the browser extension. The data travels in the part of a link after `#`,
+ * which browsers never send to a server. The extension side is `extension/app-link.js` in the RAR-Rail-Assist-Pro repository.
  */
 import { STATIONS, TRAIN_BY_NUMBER } from './br-data';
 import type { SeatClassCode, TrainDefinition } from './types';
@@ -20,13 +20,11 @@ export interface ExtensionSettings {
   count: number;
   min: number;
   comfort: 'strict' | 'balanced' | 'flexible';
-  pair: 'prefer_together' | 'together' | 'separate';
   sameRows: boolean;
   flex: boolean;
   coach: string;
   first: string;
   skip: string;
-  scan: boolean;
   xtr: boolean;
   release: { date: string; time: string } | null;
   retry: boolean;

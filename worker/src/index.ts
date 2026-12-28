@@ -37,7 +37,12 @@ import {
   handleListMyPayments,
   handleSubmitPayment,
 } from './routes/billing';
-import { handleAdminPutExtension, handleDownloadExtension, handleListExtensions } from './routes/extensions';
+import {
+  handleAdminPutExtension,
+  handleAdminSyncExtension,
+  handleDownloadExtension,
+  handleGetExtension,
+} from './routes/extensions';
 import {
   handleCreateAlarm,
   handleDeleteAlarm,
@@ -160,7 +165,10 @@ export default {
           if (payMatch && method === 'PATCH') {
             return applySecurityHeaders(await handleAdminReviewPayment(payMatch[1], user, request, env));
           }
-          const extensionMatch = path.match(/^\/api\/admin\/extensions\/([^/]+)$/);
+          if (path === '/api/admin/extension/sync' && method === 'POST') {
+            return applySecurityHeaders(await handleAdminSyncExtension(env));
+          }
+          const extensionMatch = path.match(/^\/api\/admin\/extension\/([^/]+)$/);
           if (extensionMatch && method === 'PUT') {
             return applySecurityHeaders(await handleAdminPutExtension(decodeURIComponent(extensionMatch[1]), request, env));
           }
@@ -192,13 +200,12 @@ export default {
           );
         }
 
-        // Browser extension downloads
-        if (path === '/api/extensions' && method === 'GET') {
-          return applySecurityHeaders(await handleListExtensions(env));
+        // Browser extension download
+        if (path === '/api/extension' && method === 'GET') {
+          return applySecurityHeaders(await handleGetExtension(env));
         }
-        const extensionFile = path.match(/^\/api\/extensions\/(pro|assist)$/);
-        if (extensionFile && method === 'GET') {
-          return applySecurityHeaders(await handleDownloadExtension(extensionFile[1], env));
+        if (path === '/api/extension/file' && method === 'GET') {
+          return applySecurityHeaders(await handleDownloadExtension(env));
         }
 
         // RAR AI chat (approved members only)

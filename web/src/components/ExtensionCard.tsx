@@ -1,41 +1,58 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ExtensionFile, ExtensionKind } from '../../../shared/extension-files';
-import { readExtensionFileName } from '../../../shared/extension-files';
+import { readExtensionFileName, type ExtensionInfo } from '../../../shared/extension-files';
 import { api } from '../lib/api';
+import { formatDate } from '../lib/format';
 import { useUi } from '../lib/ui';
 import { Icon } from './Icon';
 
+const TAKEN_KEY = 'rar-rail-extension-taken-v1';
+
 export function ExtensionCard() {
   const { T, say, user } = useUi();
-  const [files, setFiles] = useState<ExtensionFile[] | null>(null);
+  const [info, setInfo] = useState<ExtensionInfo | null>(null);
   const [failed, setFailed] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [busy, setBusy] = useState(false);
+  // The version last downloaded in this browser, to point out a newer one
+  const [taken, setTaken] = useState(() => localStorage.getItem(TAKEN_KEY));
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    api.getExtensions().then(
-      (r) => setFiles(r.files),
-      () => setFailed(true),
-    );
+    api.getExtension().then(setInfo, () => setFailed(true));
   }, []);
 
-  const upload = async (picked: File[]) => {
-    setSaving(true);
+  const file = info?.file;
+
+  const upload = async (picked: File) => {
+    if (!readExtensionFileName(picked.name)) {
+      say(T(`এটা Assist Pro-র release ZIP নয়: ${picked.name}`, `Not an Assist Pro release ZIP: ${picked.name}`));
+      return;
+    }
+    setBusy(true);
     try {
-      for (const file of picked) {
-        if (!readExtensionFileName(file.name)) {
-          say(T(`এটা extension-এর release ZIP নয়: ${file.name}`, `Not an extension release ZIP: ${file.name}`));
-          continue;
-        }
-        const saved = (await api.adminPutExtension(file)).file;
-        setFiles((prev) => [...(prev ?? []).filter((f) => f.kind !== saved.kind), saved]);
-        setFailed(false);
-        say(T(`${saved.version} রাখা হয়েছে`, `${saved.version} is up`));
-      }
+      const saved = (await api.adminPutExtension(picked)).file;
+      setInfo((prev) => ({ autoUpdate: prev?.autoUpdate ?? false, file: saved }));
+      say(T(`${saved.version} রাখা হয়েছে`, `${saved.version} is up`));
     } catch {
       say(T('ZIP রাখা যায়নি। আবার চেষ্টা করুন।', 'The ZIP could not be saved. Try again.'));
     } finally {
-      setSaving(false);
+      setBusy(false);
+    }
+  };
+
+  const checkNow = async () => {
+    setBusy(true);
+    try {
+      const res = await api.adminSyncExtension();
+      setInfo({ autoUpdate: true, file: res.file });
+      say(
+        res.updated
+          ? T(`নতুন version ${res.file?.version} এসেছে`, `Version ${res.file?.version} is in`)
+          : T('এটাই সবচেয়ে নতুন version', 'This is already the newest version'),
+      );
+    } catch {
+      say(T('GitHub থেকে আনা যায়নি। Token-এর মেয়াদ বা অনুমতি দেখুন।', 'Could not read GitHub. Check the token and its access.'));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -48,52 +65,47 @@ export function ExtensionCard() {
     }
   };
 
-  const kinds: Array<[ExtensionKind, string, string]> = [
-    [
-      'pro',
-      'Assist Pro',
-      T(
-        'Main extension: test-এ বেশি বার পুরো সিট পেয়েছে',
-        'Main extension: got the full group more often in tests',
-      ),
-    ],
-    [
-      'assist',
-      'Assist',
-      T('Comfort mode, আলাদা 2 সিট বা সব বগি তুলনা লাগলে', 'For comfort mode, two separate seats or comparing all coaches'),
-    ],
-  ];
+  const remember = () => {
+    if (!file) return;
+    localStorage.setItem(TAKEN_KEY, file.version);
+    setTaken(file.version);
+  };
 
   return (
     <section className="card">
       <h2>{T('Extension download', 'Download the extension')}</h2>
-      {kinds.map(([kind, name, detail]) => {
-        const file = files?.find((f) => f.kind === kind);
-        return (
-          <div key={kind} className="li">
-            <div className="gr">
-              <b>
-                {name} {file?.version}
-              </b>
-              <div className="mu sm">{detail}</div>
-            </div>
-            {file ? (
-              <a className={kind === 'pro' ? 'b1' : 'b2'} href={`/api/extensions/${kind}`} download={file.fileName}>
-                <Icon name="download" /> Download
-              </a>
-            ) : (
-              <span className="tag">{files || failed ? T('এখনো নেই', 'Not up yet') : '…'}</span>
-            )}
+      <div className="li">
+        <div className="gr">
+          <b>Assist Pro {file?.version}</b>
+          <div className="mu sm">
+            {file
+              ? T(`${formatDate(file.updatedAt.slice(0, 10))} তারিখে এসেছে`, `Added ${formatDate(file.updatedAt.slice(0, 10))}`)
+              : T('PC-র Chrome বা Edge-এর জন্য', 'For Chrome or Edge on a PC')}
           </div>
-        );
-      })}
+        </div>
+        {file ? (
+          <a className="b1" href="/api/extension/file" download={file.fileName} onClick={remember}>
+            <Icon name="download" /> Download
+          </a>
+        ) : (
+          <span className="tag">{info || failed ? T('এখনো নেই', 'Not up yet') : '…'}</span>
+        )}
+      </div>
+      {file && taken && taken !== file.version && (
+        <p className="sm">
+          {T(
+            `আপনি শেষবার ${taken} নামিয়েছিলেন। নতুনটা নামিয়ে নিচের update-এর ধাপ দেখুন।`,
+            `You last downloaded ${taken}. Get the new one and follow the update steps below.`,
+          )}
+        </p>
+      )}
       {failed && (
-        <p className="mu sm">{T('তালিকা আনা যায়নি। পাতাটি আবার খুলুন।', 'The list could not be loaded. Open the page again.')}</p>
+        <p className="mu sm">{T('তথ্য আনা যায়নি। পাতাটি আবার খুলুন।', 'This could not be loaded. Open the page again.')}</p>
       )}
       <p className="mu sm">
         {T(
-          'PC-র Chrome বা Edge-এর জন্য। একসাথে একটাই চালু রাখুন, নইলে একই পাতায় দুটি panel আসে।',
-          'For Chrome or Edge on a PC. Keep only one of them on, otherwise two panels appear on the page.',
+          'PC-র Chrome বা Edge-এর জন্য। আগের RAR Rail Assist install করা থাকলে বন্ধ রাখুন, নইলে একই পাতায় দুটি panel আসে।',
+          'For Chrome or Edge on a PC. If the older RAR Rail Assist is installed, turn it off, otherwise two panels appear on the page.',
         )}
       </p>
 
@@ -159,28 +171,34 @@ export function ExtensionCard() {
         </div>
       </details>
 
-      {user?.role === 'admin' && (
+      {user?.role === 'admin' && info && (
         <div className="li">
           <div className="gr">
-            <b>{T('নতুন ZIP রাখুন', 'Put up a new ZIP')}</b>
+            <b>{info.autoUpdate ? T('নিজে update হয়', 'Updates by itself') : T('ZIP রাখুন', 'Put up a ZIP')}</b>
             <div className="mu sm">
-              {T('শুধু admin দেখে। আগেরটার জায়গায় বসবে।', 'Only the admin sees this. It replaces the old one.')}
+              {info.autoUpdate
+                ? T('GitHub-এ নতুন version এলে 5 মিনিটের মধ্যে এখানে আসে।', 'A new version on GitHub arrives here within 5 minutes.')
+                : T('GitHub token বসানো হয়নি, তাই হাতে দিতে হবে।', 'No GitHub token is set, so add it by hand.')}
             </div>
           </div>
-          <button type="button" className="b2" disabled={saving} onClick={() => input.current?.click()}>
-            {saving ? T('রাখছি…', 'Saving…') : T('ZIP বাছুন', 'Choose ZIP')}
+          <button
+            type="button"
+            className="b2"
+            disabled={busy}
+            onClick={() => (info.autoUpdate ? void checkNow() : input.current?.click())}
+          >
+            {busy ? T('একটু…', 'Wait…') : info.autoUpdate ? T('এখনই দেখুন', 'Check now') : T('ZIP বাছুন', 'Choose ZIP')}
           </button>
           <input
             ref={input}
             type="file"
             accept=".zip"
-            multiple
             hidden
-            aria-label={T('Extension ZIP', 'Extension ZIP')}
+            aria-label="Extension ZIP"
             onChange={(e) => {
-              const picked = [...(e.target.files ?? [])];
+              const picked = e.target.files?.[0];
               e.target.value = '';
-              if (picked.length) void upload(picked);
+              if (picked) void upload(picked);
             }}
           />
         </div>

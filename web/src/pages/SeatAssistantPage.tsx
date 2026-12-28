@@ -74,7 +74,7 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
     T('আপনি', 'You'),
   ];
   const lastStep = stepNames.length - 1;
-  const picked = sampleSeats(trip.seats, prefs.pair);
+  const picked = sampleSeats(trip.seats);
   const showPicked = step < 0 || step > 4;
   const seatList = picked
     .map(seatNumber)
@@ -113,11 +113,6 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
     ...(trip.seats > 2 ? [{ value: '2', label: T('কমপক্ষে 2টি', 'At least 2') }] : []),
   ];
   const minSeats = minOptions.some((o) => o.value === prefs.minSeats) ? prefs.minSeats : 'exact';
-  const pairOptions: Option[] = [
-    { value: 'prefer', label: T('পাশাপাশি আগে, না পেলে আলাদা', 'Together first, otherwise separate') },
-    { value: 'together', label: T('পাশাপাশি লাগবেই', 'Must be together') },
-    { value: 'separate', label: T('শুধু আলাদা দুটি', 'Only two separate seats') },
-  ];
   const portalUrl = buildOfficialPortalUrl(STATION_BY_ID[trip.from], STATION_BY_ID[trip.to], trip.date, trip.cls);
   const nameOf = (options: Option[], value: string) => options.find((o) => o.value === value)?.label ?? value;
   const yesNo = (on: boolean) => (on ? 'ON' : 'OFF');
@@ -129,10 +124,9 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
       `${T('কম সিট পাওয়া গেলে', 'Fewer seats')}: ${nameOf(minOptions, minSeats)}`,
       `Backup: ${prefs.backup1 || '–'} / ${prefs.backup2 || '–'}`,
       `${T('বগি', 'Coach')}: ${coach === 'auto' ? 'Auto' : coach} · ${T('আগে', 'First')}: ${prefs.coachFirst || '–'} · ${T('বাদ', 'Skip')}: ${prefs.coachSkip || '–'}`,
-      `${T('শুধু একই বা পাশের সারি', 'Same or next row only')}: ${yesNo(prefs.sameRows)} · ${T('সম্ভাবনা বাড়ান', 'More chances')}: ${yesNo(prefs.flexSeats)} · XTR: ${yesNo(prefs.xtr)}`,
+      `Comfort: ${prefs.comfort} · XTR: ${yesNo(prefs.xtr)}`,
       `Arm: ${releaseDate} ${prefs.releaseTime}`,
       `Auto Retry: ${prefs.retry ? `${prefs.retryEvery}s / ${prefs.retryLimit === '0' ? 'Stop' : `${prefs.retryLimit} min`}` : 'OFF'} · ${T('শব্দ', 'Sound')}: ${yesNo(prefs.sound)}`,
-      `Assist 7.2: Comfort ${prefs.comfort}${trip.seats === 2 ? ` · ${nameOf(pairOptions, prefs.pair)}` : ''} · ${T('সব বগি তুলনা', 'Compare coaches')}: ${yesNo(prefs.scanCoaches)}`,
     ].join('\n');
   }
 
@@ -144,13 +138,11 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
       count: trip.seats,
       min: minSeats === 'exact' ? trip.seats : Number(minSeats),
       comfort: prefs.comfort,
-      pair: prefs.pair === 'prefer' ? 'prefer_together' : prefs.pair,
-      sameRows: prefs.sameRows,
-      flex: prefs.flexSeats,
+      sameRows: prefs.comfort === 'strict',
+      flex: prefs.comfort === 'flexible',
       coach,
       first: prefs.coachFirst,
       skip: prefs.coachSkip,
-      scan: prefs.scanCoaches,
       xtr: prefs.xtr,
       release: { date: releaseDate, time: prefs.releaseTime },
       retry: prefs.retry,
@@ -178,8 +170,8 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
         <h1>{T('সিট সহকারী', 'Seat assistant')}</h1>
         <p className="mu">
           {T(
-            'আপনার দুই extension-এর সব পছন্দ এক জায়গায়। এখানে ঠিক করুন, নিচের button চাপলে extension-এর panel-এ নিজে বসে যাবে।',
-            'All choices of both extensions in one place. Set them here; the button below fills them into the extension panel.',
+            'Extension-এর সব পছন্দ এক জায়গায়। এখানে ঠিক করুন, নিচের button চাপলে extension-এর panel-এ নিজে বসে যাবে।',
+            'All choices of the extension in one place. Set them here; the button below fills them into the extension panel.',
           )}
         </p>
       </div>
@@ -319,7 +311,7 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
               onChange={(v) => set({ minSeats: v as SeatPrefs['minSeats'] })}
             />
             <Seg
-              label={T('Comfort mode (Assist 7.2)', 'Comfort mode (Assist 7.2)')}
+              label="Comfort mode"
               value={prefs.comfort}
               options={[
                 ['strict', 'Strict'],
@@ -332,43 +324,20 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
               {
                 {
                   strict: T(
-                    'আরাম আগে: একদম সামনে-পেছনের সারি বাদ, 2 সিটে পাশাপাশি লাগবেই।',
-                    'Comfort first: skips the front and back rows, and two seats must be together.',
+                    '3–4 সিটে শুধু একই বা পাশের সারি। না মিললে সিট নেবে না।',
+                    'For 3–4 seats, only the same or the next row. Otherwise no seat is taken.',
                   ),
                   balanced: T(
-                    'মাঝের সারি আগে, না পেলে একই বগির অন্য ভালো সিট। সাধারণত এটাই ভালো।',
-                    'Middle rows first, then other good seats in the same coach. Best for most trips.',
+                    'আগে কাছের সারি, না পেলে একটা জোড়া আর বাকি সিট একই বগির অন্য জায়গায়। সাধারণত এটাই ভালো।',
+                    'Close rows first, then one pair with the other seats elsewhere in the same coach. Best for most trips.',
                   ),
                   flexible: T(
-                    'সিট পাওয়া আগে: পুরো সংখ্যা মিললেই একই বগির যেকোনো ভালো জায়গা।',
-                    'Availability first: any good place in one coach that has all the seats.',
+                    'সিট পাওয়া আগে: সামনে বা পেছনের সারির জোড়াও নেয়, আর 4 সিটে শেষে আলাদা সিট।',
+                    'Availability first: also takes pairs in the front or back rows and, for 4 seats, separate seats as a last step.',
                   ),
                 }[prefs.comfort]
               }
             </p>
-            {trip.seats === 2 && (
-              <Sel
-                label={T('2টি সিটের পছন্দ (Assist 7.2)', 'For two seats (Assist 7.2)')}
-                value={prefs.pair}
-                options={pairOptions}
-                onChange={(v) => set({ pair: v as SeatPrefs['pair'] })}
-              />
-            )}
-            <Tgl
-              label={T('শুধু একই বা পাশের সারি', 'Same or next row only')}
-              hint={T('3–4 সিটে দূরের সারি নেবে না', 'For 3–4 seats, no far-apart rows')}
-              checked={prefs.sameRows}
-              onChange={(sameRows) => set({ sameRows })}
-            />
-            <Tgl
-              label={T('সিট পাওয়ার সম্ভাবনা বাড়ান', 'Raise the chance of getting seats')}
-              hint={T(
-                'সামনে বা পেছনের সারি শুধু জোড়া হলে; 4 সিটে শেষে আলাদা সিট',
-                'Front or back rows only as a pair; for 4 seats, separate seats as a last step',
-              )}
-              checked={prefs.flexSeats}
-              onChange={(flexSeats) => set({ flexSeats })}
-            />
           </section>
 
           <section className="card">
@@ -398,12 +367,6 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
                 onChange={(v) => set({ coachSkip: v.toUpperCase() })}
               />
             </div>
-            <Tgl
-              label={T('সব বগি তুলনা করুন', 'Compare all coaches')}
-              hint={T('সেরা group পেতে সব উপযুক্ত বগি দেখে (Assist 7.2)', 'Checks every suitable coach for the best group (Assist 7.2)')}
-              checked={prefs.scanCoaches}
-              onChange={(scanCoaches) => set({ scanCoaches })}
-            />
             <Tgl
               label={T('XTR বগিও খুঁজুন', 'Search XTR coaches too')}
               hint={T('অতিরিক্ত charge লাগতে পারে', 'May cost extra')}

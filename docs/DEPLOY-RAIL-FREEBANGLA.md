@@ -38,6 +38,7 @@ npx wrangler secret put ADMIN_EMAIL
 npx wrangler secret put ADMIN_BOOTSTRAP_PASSWORD
 # Optional for 24/7 Telegram Ticket Drop Sniper alerts & Mini App:
 npx wrangler secret put TELEGRAM_BOT_TOKEN
+npx wrangler secret put GITHUB_EXTENSION_TOKEN   # read-only, only RAR-Rail-Assist-Pro: new extension versions reach the app by themselves
 ```
 
 ## 4. Connect Custom Domain `rail.freebangla.com`
