@@ -14,6 +14,7 @@ amirabad|Amirabad|Amirabad|আমিরাবাদ|west|
 amnura_bypass|Amnura_Bypass|Amnura Bypass|আমনুরা বাইপাস|west|
 amnura_junction|Amnura_Junction|Amnura Junction|আমনুরা জংশন|west|
 arani|Arani|Arani|আড়ানী|west|
+arkandi|Arkandi|Arkandi|আড়কান্দি|west|
 atharabari|Atharabari|Atharabari|আঠারবাড়ি|east|
 azampur|Azampur|Azampur|আজমপুর|east|
 azim_nagar|Azim Nagar|Azim Nagar|আজিমনগর|west|lalpur
@@ -22,14 +23,19 @@ badherhat|Badherhat|Badherhat|বাঁধেরহাট|west|
 badiakhali|Badiakhali|Badiakhali|বাদিয়াখালী|west|
 baharpur|Baharpur|Baharpur|বহরপুর|west|
 bajra|Bajra|Bajra|বজরা|east|
+bakhunda|Bakhunda|Bakhunda|বাখুণ্ডা|west|
 bamondanga|Bamondanga|Bamondanga|বামনডাঙ্গা|west|sundarganj
 banani|Banani|Banani|বনানী|east|
 baramchal|Baramchal|Baramchal|বরমচাল|east|
 barhatta|Barhatta|Barhatta|বারহাট্টা|east|
 barkhata|Barkhata|Barkhata|বড়খাতা|west|
+basantapur|Basantapur|Basantapur|বসন্তপুর|west|
+baspur|Baspur|Baspur|ব্যাসপুর|west|byaspur
 baura|Baura|Baura|বাউরা|west|
+belgachi|Belgachi|Belgachi|বেলগাছি|west|
 bhanga_junction|Bhanga_Junction|Bhanga Junction|ভাঙ্গা জংশন|west|
 bhanugach|Bhanugach|Bhanugach|ভানুগাছ|east|kamalganj,কমলগঞ্জ
+bhatiapara_ghat|Bhatiapara_Ghat|Bhatiapara Ghat|ভাটিয়াপাড়া ঘাট|west|vatiapara
 bhatiary|Bhatiary|Bhatiary|ভাটিয়ারী|east|
 bhomradah|Bhomradah|Bhomradah|ভোমরাদহ|west|
 bhotmari|Bhotmari|Bhotmari|ভোটমারী|west|
@@ -38,6 +44,7 @@ bidyaganj|Bidyaganj|Bidyaganj|বিদ্যাগঞ্জ|east|
 birol|Birol|Birol|বিরল|west|
 boalmari_bazar|Boalmari_Bazar|Boalmari Bazar|বোয়ালমারী বাজার|west|
 bolakhal|Bolakhal|Bolakhal|বলাখাল|east|
+bonomalipur|Bonomalipur (Narail)|Bonomalipur|বনমালীপুর|west|banamalipur
 boral_bridge|Boral_Bridge|Boral Bridge|বড়াল ব্রিজ|west|bhangura,ভাঙ্গুড়া
 borashi|Borashi|Borashi|বোড়াশী|west|
 chakaria|Chakaria|Chakaria|চকরিয়া|east|
@@ -47,6 +54,7 @@ chapta|Chapta|Chapta|চাপতা|west|
 chirirbandar|Chirirbandar|Chirirbandar|চিরিরবন্দর|west|
 chitoshi_road|Chitoshi_Road|Chitoshi Road|চিতোষী রোড|east|
 chobbishnagar|Chobbishnagar|Chobbishnagar|চব্বিশনগর|west|
+choraikol|Choraikol|Choraikol|চড়াইকোল|west|
 choto_bahirbag|Choto Bahirbag|Choto Bahirbag|ছোট বাহিরবাগ|west|
 chulkati_bazar|Chulkati_Bazar|Chulkati Bazar|চুলকাঠি বাজার|west|
 dashuria|Dashuria|Dashuria|দাশুড়িয়া|west|
@@ -56,15 +64,18 @@ dhalarchar|Dhalarchar|Dhalarchar|ঢালারচর|west|
 dohazari|Dohazari|Dohazari|দোহাজারী|east|
 dublia|Dublia|Dublia|দুবলিয়া|west|
 dulahazara|Dulahazara|Dulahazara|ডুলাহাজারা|east|
-gomdandi|GOMDANDI|Gomdandi|গোমদণ্ডী|east|boalkhali,বোয়ালখালী
 gachihata|Gachihata|Gachihata|গচিহাটা|east|
+ghorakhali|Ghorakhali|Ghorakhali|ঘোড়াখালী|west|
+goalanda_bazar|Goalanda_Bazar|Goalanda Bazar|গোয়ালন্দ বাজার|west|goalando
+goalanda_ghat|Goalanda_Ghat|Goalanda Ghat|গোয়ালন্দ ঘাট|west|goalando,daulatdia,দৌলতদিয়া
 gobra|Gobra|Gobra|গোবরা|west|
 golabari|Golabari|Golabari|গোলাবাড়ি|west|
+gomdandi|GOMDANDI|Gomdandi|গোমদণ্ডী|east|boalkhali,বোয়ালখালী
 gopalganj|Gopalganj|Gopalganj|গোপালগঞ্জ|west|
 gunabati|Gunabati|Gunabati|গুণবতী|east|
-harbang|HARBANG|Harbang|হারবাং|east|
 hajiganj|Hajiganj|Hajiganj|হাজীগঞ্জ|east|
 harashpur|Harashpur|Harashpur|হরষপুর|east|
+harbang|HARBANG|Harbang|হারবাং|east|
 hasanpur|Hasanpur|Hasanpur|হাসানপুর|east|
 hatibandha|Hatibandha|Hatibandha|হাতীবান্ধা|west|
 hemnagar|Hemnagar|Hemnagar|হেমনগর|east|
@@ -73,6 +84,7 @@ hili|Hili|Hili|হিলি|west|
 islamabad|ISLAMABAD|Islamabad (Cox's Bazar)|ইসলামাবাদ (কক্সবাজার)|east|eidgaon,ঈদগাঁও
 jaforshahi|Jaforshahi|Jaforshahi|জাফরশাহী|east|
 jagannathgonj_bazar|Jagannathgonj_Bazar|Jagannathgonj Bazar|জগন্নাথগঞ্জ বাজার|east|
+jagati|Jagati|Jagati|জগতি|west|
 jamalganj|Jamalganj|Jamalganj|জামালগঞ্জ|west|
 jamtail|Jamtail|Jamtail|জামতৈল|west|jamtoil,kamarkhanda,কামারখন্দ
 janali_hat|Janali_Hat|Janali Hat|জানালী হাট|east|
@@ -87,16 +99,19 @@ katakhali|Katakhali|Katakhali|কাটাখালী|west|
 kawgaon|Kawgaon|Kawgaon|কাউগাঁও|west|
 kendua_bazar|Kendua_Bazar|Kendua Bazar|কেন্দুয়া বাজার|east|
 keraniganj|Keraniganj|Keraniganj|কেরানীগঞ্জ|west|
+khankhanapur|Khankhanapur|Khankhanapur|খানখানাপুর|west|
 khoksha|Khoksha|Khoksha|খোকসা|west|
 kholahati|Kholahati|Kholahati|খোলাহাটি|west|
 kismat|Kismat|Kismat|কিসমত|west|
 kuliarchar|Kuliarchar|Kuliarchar|কুলিয়ারচর|east|
 kumarkhali|Kumarkhali|Kumarkhali|কুমারখালী|west|
 kumira|Kumira|Kumira|কুমিরা|east|
+kushtia|Kushtia|Kushtia|কুষ্টিয়া|west|
 lohagara|LOHAGARA|Lohagara (Chattogram)|লোহাগাড়া (চট্টগ্রাম)|east|
 lohagora|Lohagora|Lohagora (Narail)|লোহাগড়া (নড়াইল)|west|
 lokmanpur|Lokmanpur|Lokmanpur|লোকমানপুর|west|
 lolitnagar|Lolitnagar|Lolitnagar|ললিতনগর|west|
+machpara|Machpara|Machpara|মাছপাড়া|west|
 madhnagar|Madhnagar|Madhnagar|মাধনগর|west|
 madhukhali|Madhukhali|Madhukhali|মধুখালী|west|
 mahendranagar|Mahendranagar|Mahendranagar|মহেন্দ্রনগর|west|
@@ -135,8 +150,8 @@ nayapara|Nayapara|Nayapara|নয়াপাড়া|east|
 nijampur|Nijampur|Nijampur|নিজামপুর|west|
 pabna|Pabna|Pabna|পাবনা|west|
 pachuria|Pachuria|Pachuria|পাঁচুরিয়া|west|
-padma|Padma|Padma|পদ্মা|west|
 padmabila|Padmabila|Padmabila|পদ্মবিলা|west|
+padma|Padma|Padma|পদ্মা|west|
 pahartali|Pahartali|Pahartali|পাহাড়তলী|east|
 paksey|Paksey|Paksey|পাকশী|west|
 panchbibi|Panchbibi|Panchbibi|পাঁচবিবি|west|
@@ -148,13 +163,15 @@ pukuria|Pukuria|Pukuria|পুকুরিয়া|west|
 quasba|Quasba|Kasba|কসবা|east|quasba
 raghabpur|Raghabpur|Raghabpur|রাঘবপুর|west|
 rajshahi_court|Rajshahi_Court|Rajshahi Court|রাজশাহী কোর্ট|west|
+ramdia|Ramdia|Ramdia|রামদিয়া|west|
 ramu|Ramu|Ramu|রামু|east|
 rohanpur|Rohanpur|Rohanpur|রহনপুর|west|gomastapur
 ruhia|Ruhia|Ruhia|রুহিয়া|west|
-soydabad|SOYDABAD|Saydabad (Sirajganj)|সায়দাবাদ (সিরাজগঞ্জ)|west|soydabad,sayedabad
 safdarpur|Safdarpur|Safdarpur|সাফদারপুর|west|
+sahasrail|Sahasrail|Sahasrail|সহস্রাইল|west|
 sararchar|Sararchar|Sararchar|সরারচর|east|
 sardah_road|Sardah_Road|Sardah Road|সারদা রোড|west|
+satair|Satair|Satair|সাতৈর|west|
 sathia_rajapur|Sathia_Rajapur|Sathia Rajapur|সাঁথিয়া রাজাপুর|west|
 satkania|Satkania|Satkania|সাতকানিয়া|east|
 setabganj|Setabganj|Setabganj|সেতাবগঞ্জ|west|
@@ -174,8 +191,10 @@ sirajganjraipur|Sirajganjraipur|Sirajganj Raipur|সিরাজগঞ্জ র
 sitlai|Sitlai|Sitlai|শীতলাই|west|
 sonaimuri|Sonaimuri|Sonaimuri|সোনাইমুড়ী|east|
 sonatola|Sonatola|Sonatola|সোনাতলা|west|
+soydabad|SOYDABAD|Saydabad (Sirajganj)|সায়দাবাদ (সিরাজগঞ্জ)|west|soydabad,sayedabad
 sreenagar|Sreenagar|Sreenagar|শ্রীনগর|west|munshiganj,মুন্সিগঞ্জ
 sultanpur|Sultanpur|Sultanpur|সুলতানপুর|west|
+surjanagar|Surjanagar|Surjanagar|সূর্যনগর|west|
 talma|Talma|Talma|তালমা|west|
 talora|Talora|Talora|তালোড়া|west|
 tantibandha|Tantibandha|Tantibandha|তাঁতিবন্ধ|west|
@@ -197,6 +216,12 @@ export const TIMETABLE = `
 66|-|burimari - 1045 0,patgram 1057 1059 11,baura 1114 1116 29,barkhata 1124 1126 37,hatibandha 1137 1140 46,bhotmari 1157 1159 58,tushbhandar 1209 1211 66,kankina 1217 1219 70,aditmari 1236 1238 82,lalmonirhat 1255 - 93
 77|3|rajshahi - 1500 0,kakonhat 1526 1526 22,lolitnagar 1536 1536 29,amnura_junction 1549 1549 37,nachole 1605 1607 49,rohanpur 1630 - 62
 78|3|rohanpur - 1220 0,nachole 1238 1240 14,amnura_junction 1256 1256 26,lolitnagar 1311 1311 34,kakonhat 1321 1321 41,rajshahi_court 1344 1344 58,rajshahi 1400 - 62
+101|-|rajbari - 0700 0,pachuria 0709 0711 8,khankhanapur 0719 0721 13,basantapur 0728 0730 17,amirabad 0736 0738 21,faridpur 0751 0754 32,bakhunda 0804 0806 39,talma 0815 0817 47,pukuria 0828 0830 57,bhanga 0845 - 63
+102|-|bhanga - 0925 0,pukuria 0933 0935 6,talma 0947 0949 16,bakhunda 0958 1000 24,faridpur 1009 1011 31,amirabad 1023 1025 42,basantapur 1031 1033 46,khankhanapur 1040 1042 50,pachuria 1050 1052 55,rajbari 1101 1111 63,kalukhali 1145 - 80
+103|-|kalukhali - 1210 0,ramdia 1220 1222 8,baharpur 1229 1231 14,arkandi 1239 1241 20,naliagram 1248 1250 26,madhukhali 1258 1300 32,ghorakhali 1308 1310 38,satair 1321 1323 45,boalmari_bazar 1330 1332 51,sahasrail 1342 1344 57,bonomalipur 1351 1353 62,baspur 1359 1401 67,kashiani 1409 1412 72,bhatiapara_ghat 1425 - 75
+104|-|bhatiapara_ghat - 1450 0,kashiani 1456 1459 3,baspur 1507 1509 8,bonomalipur 1515 1517 13,sahasrail 1524 1526 18,boalmari_bazar 1536 1538 24,satair 1545 1547 30,ghorakhali 1557 1600 37,madhukhali 1608 1610 43,naliagram 1618 1620 49,arkandi 1627 1629 55,baharpur 1637 1639 61,ramdia 1646 1648 67,kalukhali 1700 - 75
+105|-|kalukhali - 1730 0,rajbari 1800 1810 17,pachuria 1819 1821 25,khankhanapur 1829 1831 30,basantapur 1838 1840 34,amirabad 1846 1848 38,faridpur 1900 1903 49,bakhunda 1912 1914 56,talma 1922 1924 64,pukuria 1935 1937 74,bhanga 1950 - 80
+106|-|bhanga - 2015 0,pukuria 2023 2025 6,talma 2036 2038 16,bakhunda 2046 2048 24,faridpur 2058 2101 31,amirabad 2113 2115 42,basantapur 2121 2123 46,khankhanapur 2130 2132 50,pachuria 2140 2142 55,rajbari 2200 - 63
 110|4|chapainawabganj - 1415 0,amnura_bypass 1432 1435 14,lolitnagar 1445 1447 23,kakonhat 1455 1457 30,rajshahi 1540 - 52
 125|-|rajshahi - 0610 0,sitlai 0631 0642 11,chobbishnagar 0651 0653 17,kakonhat 0705 0720 22,lolitnagar 0730 0732 29,amnura_junction 0743 0748 37,nijampur 0757 0759 44,nachole 0806 0808 49,golabari 0817 0819 55,rohanpur 0830 - 62
 126|-|rohanpur - 1930 0,golabari 1943 1945 7,nachole 1955 1957 14,nijampur 2005 2007 18,amnura_junction 2020 2030 26,rajshahi 2150 - 62
@@ -204,6 +229,11 @@ export const TIMETABLE = `
 128|-|chapainawabganj - 1015 0,lolitnagar 1044 1046 21,kakonhat 1056 1108 28,chobbishnagar 1116 1118 33,sitlai 1128 1130 39,rajshahi_court 1140 1140 46,rajshahi 1200 - 50
 135|6|gopalganj - 1915 0,kashiani 1956 1959 32,maheshpur 2007 2009 40,muksudpur 2018 2018 48,nagarkanda 2024 2026 58,bhanga_junction 2037 2040 69,shibchar 2051 2055 82,mawa 2116 2118 107,sreenagar 2124 2126 111,keraniganj 2142 2145 129,dhaka 2225 - 143
 136|6|dhaka - 1530 0,keraniganj 1550 1552 14,sreenagar 1608 1610 32,mawa 1616 1618 36,shibchar 1638 1640 61,bhanga_junction 1656 1659 74,nagarkanda 1710 1712 85,muksudpur 1720 1726 95,maheshpur 1735 1737 103,kashiani 1753 1753 111,gopalganj 1845 - 143
+137|-|rajbari - 0615 0,pachuria 0625 0627 8,goalanda_bazar 0638 0640 14,goalanda_ghat 0700 - 19
+138|-|goalanda_ghat - 0730 0,goalanda_bazar 0745 0747 5,pachuria 0757 0800 11,rajbari 0810 0815 19,surjanagar 0823 0825 24,belgachi 0834 0836 30,kalukhali 0846 0849 36,pangsha 0900 0902 43,machpara 0911 0913 50,khoksha 0922 1006 56,kumarkhali 1017 1019 63,choraikol 1026 1028 68,kushtia 1039 1041 75,kushtia_court 1046 1049 77,jagati 1056 1058 81,poradaha 1115 - 88
+139|-|poradaha - 1200 0,jagati 1209 1211 7,kushtia_court 1218 1223 11,kushtia 1229 1232 13,choraikol 1243 1246 20,kumarkhali 1253 1255 25,khoksha 1306 1309 32,machpara 1319 1321 38,pangsha 1330 1332 45,kalukhali 1343 1348 52,belgachi 1358 1400 58,surjanagar 1410 1412 64,rajbari 1425 1445 69,pachuria 1455 1457 77,goalanda_bazar 1513 1516 83,goalanda_ghat 1530 - 88
+140|-|goalanda_ghat - 1550 0,goalanda_bazar 1600 1603 5,pachuria 1618 1620 11,rajbari 1630 1635 19,surjanagar 1643 1645 24,belgachi 1653 1655 30,kalukhali 1705 1714 36,pangsha 1725 1727 43,machpara 1736 1738 50,khoksha 1747 1749 56,kumarkhali 1759 1801 63,choraikol 1808 1818 68,kushtia 1829 1831 75,kushtia_court 1837 1840 77,jagati 1848 1850 81,poradaha 1915 - 88
+141|-|poradaha - 2000 0,jagati 2009 2011 7,kushtia_court 2019 2021 11,kushtia 2027 2029 13,choraikol 2040 2042 20,kumarkhali 2049 2051 25,khoksha 2101 2103 32,machpara 2112 2114 38,pangsha 2123 2125 45,kalukhali 2135 2137 52,belgachi 2147 2150 58,surjanagar 2158 2200 64,rajbari 2220 - 69
 701|1|chattogram - 0700 0,dhaka 1155 - 307
 702|1|dhaka - 1630 0,biman_bandar 1653 1658 17,chattogram 2125 - 307
 703|-|chattogram - 1500 0,feni 1620 1622 89,gunabati 1636 1638 103,laksam 1704 1706 129,cumilla 1727 1729 153,akhaura 1820 1823 200,brahmanbaria 1841 1845 216,bhairab_bazar 1905 1908 232,narsingdi 1936 1938 263,dhaka 2045 - 319

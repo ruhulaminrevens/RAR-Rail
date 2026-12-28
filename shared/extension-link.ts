@@ -10,7 +10,7 @@ const MAX_LENGTH = 6000;
 export const SEAT_COUNT_TTL_MS = 15 * 60 * 1000;
 const RESULT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const CLOCK_SLACK_MS = 10 * 60 * 1000;
-const CLASS_CODES: SeatClassCode[] = ['AC_B', 'AC_S', 'SNIGDHA', 'F_BERTH', 'F_SEAT', 'S_CHAIR', 'SHOVAN', 'SHULOV'];
+const CLASS_CODES: SeatClassCode[] = ['AC_B', 'AC_S', 'SNIGDHA', 'F_BERTH', 'F_SEAT', 'F_CHAIR', 'S_CHAIR', 'SHOVAN', 'SHULOV'];
 
 export interface ExtensionSettings {
   /** Empty means: choose by departure time. */

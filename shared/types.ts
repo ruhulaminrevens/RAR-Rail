@@ -6,6 +6,7 @@ export type SeatClassCode =
   | 'SNIGDHA'
   | 'F_BERTH'
   | 'F_SEAT'
+  | 'F_CHAIR'
   | 'S_CHAIR'
   | 'SHOVAN'
   | 'SHULOV';
