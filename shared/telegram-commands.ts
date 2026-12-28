@@ -38,7 +38,8 @@ export function buildTelegramCommandReply(
         `• <code>/drop 705 2027-01-10</code> — ৭-দিনের টিকিট খোলার সময় ও ১-ট্যাপ লিংক\n` +
         `• <code>/coach 705 CHA</code> — আপনার বগি প্ল্যাটফর্মের কোথায় থামবে\n` +
         `• <code>/board dhaka</code> — স্টেশন বোর্ড (আসন্ন ট্রেন)\n` +
-        `• <code>/id</code> — আপনার Chat ID দেখুন`,
+        `• <code>/id</code> — আপনার Chat ID দেখুন\n\n` +
+        `অনুমোদিত সদস্যরা সাধারণ ভাষায় প্রশ্ন লিখলেই <b>RAR AI</b> উত্তর দেবে। যেমন: শুক্রবার ঢাকা থেকে সান্তাহার কোন ট্রেন ভালো?`,
       replyMarkup: {
         inline_keyboard: [[{ text: '🚆 Open RAR Rail Mini App', web_app: { url: appOrigin } }]],
       },
@@ -51,7 +52,7 @@ export function buildTelegramCommandReply(
     };
   }
 
-  if (['/drop', '/coach', '/board'].includes(cmd) && !isApprovedMember) {
+  if ((['/drop', '/coach', '/board'].includes(cmd) || !cmd.startsWith('/')) && !isApprovedMember) {
     return {
       text:
         `🔒 এই সার্ভিস শুধু অনুমোদিত সদস্যদের জন্য।\n` +

@@ -67,7 +67,7 @@ export function normalizeBengaliDigits(text: string): string {
   return text.replace(/[০-৯]/g, (ch) => BN_DIGITS[ch] ?? ch);
 }
 
-function detectDateFromQuery(normalized: string, now: Date): string {
+export function detectDateFromQuery(normalized: string, now: Date): string {
   const iso = normalized.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
   if (iso) return iso[1];
 
@@ -104,7 +104,7 @@ function detectDateFromQuery(normalized: string, now: Date): string {
   return addDaysToIsoDate(today, 7);
 }
 
-function extractStationsInOrder(normalized: string): Station[] {
+export function extractStationsInOrder(normalized: string): Station[] {
   const lower = normalized.toLowerCase();
   const hits: Array<{ idx: number; len: number; station: Station }> = [];
 
@@ -137,7 +137,7 @@ function extractStationsInOrder(normalized: string): Station[] {
   return deduped;
 }
 
-function extractTrainFromQuery(normalized: string) {
+export function extractTrainFromQuery(normalized: string) {
   const numMatch = normalized.match(/\b(\d{3})\b/);
   if (numMatch && TRAIN_BY_NUMBER[numMatch[1]]) {
     return TRAIN_BY_NUMBER[numMatch[1]];
@@ -153,7 +153,7 @@ function extractTrainFromQuery(normalized: string) {
   return null;
 }
 
-function extractSeatClass(normalized: string): SeatClassCode {
+export function extractSeatClass(normalized: string): SeatClassCode {
   if (/ac_b|ac berth|এসি বার্থ/i.test(normalized)) return 'AC_B';
   if (/ac_s|ac seat|এসি সিট/i.test(normalized)) return 'AC_S';
   if (/s_chair|shovan chair|শোভন চেয়ার/i.test(normalized)) return 'S_CHAIR';

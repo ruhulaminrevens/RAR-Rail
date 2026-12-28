@@ -1,6 +1,6 @@
 import type { CoachPosition, SeatClassCode, Station, TrainDefinition } from './types';
 
-export const DATASET_REVISION = '2027.01-reviewed-v3';
+export const DATASET_REVISION = '2027.01-reviewed-v4';
 
 export const SEAT_CLASS_LABELS: Record<SeatClassCode, { en: string; bn: string }> = {
   AC_B: { en: 'AC Berth', bn: 'এসি বার্থ' },
@@ -145,6 +145,7 @@ const STANDARD_EAST_RAKE: CoachPosition[] = [
   { code: 'THA', labelBn: 'ঠ (পাওয়ার কার)', classCode: 'POWER', seats: 0 },
 ];
 
+/** Approximate ৳ per km, for comparison only. */
 const INDICATIVE_RATES: Record<SeatClassCode, number> = {
   AC_B: 3.9,
   AC_S: 2.7,
@@ -155,6 +156,22 @@ const INDICATIVE_RATES: Record<SeatClassCode, number> = {
   SHOVAN: 1.0,
   SHULOV: 0.72,
 };
+
+/**
+ * Trips between the Dhaka side and the west cross a river bridge and cost more per km than the base rates.
+ * S_CHAIR, SNIGDHA and AC_S come from the official Dhaka–Santahar fares (279 km); the rest scale like S_CHAIR.
+ */
+const BRIDGE_FACTOR: Record<SeatClassCode, number> = {
+  AC_B: 1.4,
+  AC_S: 1087 / 279 / 2.7,
+  SNIGDHA: 909 / 279 / 2.35,
+  F_BERTH: 1.4,
+  F_SEAT: 1.4,
+  S_CHAIR: 475 / 279 / 1.22,
+  SHOVAN: 1.4,
+  SHULOV: 1.4,
+};
+const DHAKA_SIDE = new Set(['dhaka', 'biman_bandar', 'joydebpur', 'tangail', 'ibrahimabad']);
 
 function parseMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
@@ -432,14 +449,14 @@ const PRIMARY_TRAINS: TrainDefinition[] = [
       { seq: 1, stationId: 'dhaka', arrival: null, departure: '08:30', dayOffset: 0, distanceKm: 0 },
       { seq: 2, stationId: 'biman_bandar', arrival: '08:53', departure: '08:58', dayOffset: 0, distanceKm: 18 },
       { seq: 3, stationId: 'natore', arrival: '12:55', departure: '12:58', dayOffset: 0, distanceKm: 236 },
-      { seq: 4, stationId: 'santahar', arrival: '13:45', departure: '13:50', dayOffset: 0, distanceKm: 279 },
-      { seq: 5, stationId: 'bogura', arrival: '14:38', departure: '14:43', dayOffset: 0, distanceKm: 325 },
-      { seq: 6, stationId: 'bonarpara', arrival: '15:25', departure: '15:28', dayOffset: 0, distanceKm: 358 },
-      { seq: 7, stationId: 'gaibandha', arrival: '15:52', departure: '15:57', dayOffset: 0, distanceKm: 382 },
-      { seq: 8, stationId: 'kaunia', arrival: '16:58', departure: '17:03', dayOffset: 0, distanceKm: 428 },
-      { seq: 9, stationId: 'lalmonirhat', arrival: '17:38', departure: '17:50', dayOffset: 0, distanceKm: 452 },
-      { seq: 10, stationId: 'patgram', arrival: '19:15', departure: '19:20', dayOffset: 0, distanceKm: 525 },
-      { seq: 11, stationId: 'burimari', arrival: '19:45', departure: null, dayOffset: 0, distanceKm: 545 },
+      { seq: 4, stationId: 'santahar', arrival: '14:15', departure: '14:20', dayOffset: 0, distanceKm: 279 },
+      { seq: 5, stationId: 'bogura', arrival: '15:08', departure: '15:13', dayOffset: 0, distanceKm: 325 },
+      { seq: 6, stationId: 'bonarpara', arrival: '15:55', departure: '15:58', dayOffset: 0, distanceKm: 358 },
+      { seq: 7, stationId: 'gaibandha', arrival: '16:22', departure: '16:27', dayOffset: 0, distanceKm: 382 },
+      { seq: 8, stationId: 'kaunia', arrival: '17:28', departure: '17:33', dayOffset: 0, distanceKm: 428 },
+      { seq: 9, stationId: 'lalmonirhat', arrival: '18:08', departure: '18:20', dayOffset: 0, distanceKm: 452 },
+      { seq: 10, stationId: 'patgram', arrival: '19:45', departure: '19:50', dayOffset: 0, distanceKm: 525 },
+      { seq: 11, stationId: 'burimari', arrival: '20:15', departure: null, dayOffset: 0, distanceKm: 545 },
     ],
   },
   {
@@ -459,13 +476,13 @@ const PRIMARY_TRAINS: TrainDefinition[] = [
       { seq: 3, stationId: 'joydebpur', arrival: '07:36', departure: '07:40', dayOffset: 0, distanceKm: 34 },
       { seq: 4, stationId: 'tangail', arrival: '08:30', departure: '08:33', dayOffset: 0, distanceKm: 98 },
       { seq: 5, stationId: 'natore', arrival: '10:42', departure: '10:45', dayOffset: 0, distanceKm: 236 },
-      { seq: 6, stationId: 'santahar', arrival: '11:30', departure: '11:35', dayOffset: 0, distanceKm: 279 },
-      { seq: 7, stationId: 'joypurhat', arrival: '12:12', departure: '12:15', dayOffset: 0, distanceKm: 318 },
-      { seq: 8, stationId: 'parbatipur', arrival: '13:15', departure: '13:25', dayOffset: 0, distanceKm: 378 },
-      { seq: 9, stationId: 'saidpur', arrival: '13:50', departure: '13:55', dayOffset: 0, distanceKm: 400 },
-      { seq: 10, stationId: 'nilphamari', arrival: '14:22', departure: '14:25', dayOffset: 0, distanceKm: 422 },
-      { seq: 11, stationId: 'domar', arrival: '14:46', departure: '14:49', dayOffset: 0, distanceKm: 444 },
-      { seq: 12, stationId: 'chilahati', arrival: '15:10', departure: null, dayOffset: 0, distanceKm: 465 },
+      { seq: 6, stationId: 'santahar', arrival: '11:55', departure: '12:00', dayOffset: 0, distanceKm: 279 },
+      { seq: 7, stationId: 'joypurhat', arrival: '12:37', departure: '12:40', dayOffset: 0, distanceKm: 318 },
+      { seq: 8, stationId: 'parbatipur', arrival: '13:40', departure: '13:50', dayOffset: 0, distanceKm: 378 },
+      { seq: 9, stationId: 'saidpur', arrival: '14:15', departure: '14:20', dayOffset: 0, distanceKm: 400 },
+      { seq: 10, stationId: 'nilphamari', arrival: '14:47', departure: '14:50', dayOffset: 0, distanceKm: 422 },
+      { seq: 11, stationId: 'domar', arrival: '15:11', departure: '15:14', dayOffset: 0, distanceKm: 444 },
+      { seq: 12, stationId: 'chilahati', arrival: '15:35', departure: null, dayOffset: 0, distanceKm: 465 },
     ],
   },
   {
@@ -1133,6 +1150,29 @@ export function findTrainsBetween(fromStationId: string, toStationId: string): T
   });
 }
 
+/** Fares read from the official portal. Everything else in the app is an estimate and is shown with "~". */
+const OFFICIAL_FARES: Record<string, Partial<Record<SeatClassCode, number>>> = {
+  'dhaka>santahar': { S_CHAIR: 475, SNIGDHA: 909, AC_S: 1087 },
+};
+
+export function quoteFare(
+  train: TrainDefinition,
+  fromStationId: string,
+  toStationId: string,
+  classCode: SeatClassCode,
+): { amount: number; official: boolean } | null {
+  const official = OFFICIAL_FARES[`${fromStationId}>${toStationId}`]?.[classCode];
+  if (official) return { amount: official, official: true };
+  const from = train.stops.find((s) => s.stationId === fromStationId);
+  const to = train.stops.find((s) => s.stationId === toStationId);
+  if (!from || !to || to.seq <= from.seq) return null;
+  return { amount: estimateIndicativeFare(train, from.seq, to.seq, classCode), official: false };
+}
+
+export function formatFare(fare: { amount: number; official: boolean } | null): string {
+  return fare ? `${fare.official ? '' : '~'}৳${fare.amount}` : '–';
+}
+
 export function estimateIndicativeFare(
   train: TrainDefinition,
   fromSeq: number,
@@ -1143,6 +1183,7 @@ export function estimateIndicativeFare(
   const to = train.stops.find((s) => s.seq === toSeq);
   if (!from || !to || to.distanceKm <= from.distanceKm) return 0;
   const dist = to.distanceKm - from.distanceKm;
-  const rate = train.indicativeBasePerKm[classCode] ?? 1.2;
+  const crossesBridge = train.zone === 'west' && DHAKA_SIDE.has(from.stationId) !== DHAKA_SIDE.has(to.stationId);
+  const rate = (train.indicativeBasePerKm[classCode] ?? 1.2) * (crossesBridge ? BRIDGE_FACTOR[classCode] : 1);
   return Math.max(45, Math.round((dist * rate) / 5) * 5);
 }

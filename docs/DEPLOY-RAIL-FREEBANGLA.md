@@ -87,3 +87,9 @@ Cloudflare automatically issues free SSL for `https://rail.freebangla.com` and s
    - Disabled by default (`BILLING_ENABLED="false"` in `wrangler.jsonc`) so family users never see payment prompts.
    - Whenever you want to enable paid plans for outside users, set `BILLING_ENABLED="true"` and configure `BILLING_BKASH_NUMBER`, `BILLING_NAGAD_NUMBER`, `BILLING_ROCKET_NUMBER` in Cloudflare Workers Variables. Submitted TrxIDs appear in `/admin` for 1-click approval.
 
+## 7. RAR AI and phone notifications (`0003_notifications_ai.sql`)
+
+1. **Apply `migrations/0003_notifications_ai.sql` before deploying** (`npm run migrate:remote`, or paste it into the D1 console). It only adds tables. The new code reads them, so a deploy without the migration breaks alerts.
+2. **RAR AI** uses the Workers AI binding `ai` in `wrangler.jsonc`; no key is needed. The free allocation is shared by every Worker in the account and resets at 00:00 UTC. `AI_DAILY_LIMIT` and `AI_USER_DAILY_LIMIT` cap this app. When a limit is reached or the model fails, the app answers from its own timetable rules.
+3. **Phone notifications** use standard Web Push. The key pair is created by the Worker on first use and kept in D1; nothing has to be configured. On iPhone they work only after "Add to Home Screen" (iOS 16.4 or later).
+4. `npm run dev` runs with `--local`, where the AI binding is not available, so RAR AI gives its rule-based answers there.

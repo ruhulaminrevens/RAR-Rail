@@ -1,430 +1,387 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { addDaysToIsoDate, buildOfficialPortalUrl, getDhakaTodayIso } from '../../../shared/booking-window';
-import { STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
+import { STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shared/br-data';
 import { buildDefaultGroupSlots, isValidTrainRoute } from '../../../shared/planner';
-import type { GroupBookingPlan, PublicUser, SeatClassCode } from '../../../shared/types';
+import type { GroupBookingPlan, GroupBookingSlot, SeatClassCode } from '../../../shared/types';
+import { Inp, Sel } from '../components/fields';
 import { Icon } from '../components/Icon';
-import type { Lang } from '../i18n';
 import { api } from '../lib/api';
+import {
+  classOptions,
+  formatDate,
+  pickCoach,
+  seatCoaches,
+  shareOnWhatsApp,
+  stationName,
+  stopOptions,
+  trainLabel,
+  trainOptions,
+} from '../lib/format';
 import { loadLocalGroupPlans, saveLocalGroupPlans } from '../lib/storage';
+import { useUi } from '../lib/ui';
 
-interface GroupBookingPageProps {
-  lang: Lang;
-  user: PublicUser | null;
-  offlineMode: boolean;
-}
+type SlotStatus = GroupBookingSlot['status'];
 
-const SLOT_STATUS = {
-  ready: { bn: 'প্রস্তুত', en: 'Ready' },
-  searching: { bn: 'খোঁজা হচ্ছে', en: 'Searching' },
-  booked: { bn: 'বুক হয়েছে', en: 'Booked' },
-} as const;
-
-export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPageProps) {
+export function GroupBookingPage() {
+  const { lang, T, user, online, say } = useUi();
   const [plans, setPlans] = useState<GroupBookingPlan[]>(() => loadLocalGroupPlans());
   const [title, setTitle] = useState('');
   const [trainNumber, setTrainNumber] = useState('705');
+  const train = TRAIN_BY_NUMBER[trainNumber];
   const [fromId, setFromId] = useState('dhaka');
   const [toId, setToId] = useState('santahar');
   const [journeyDate, setJourneyDate] = useState(() => addDaysToIsoDate(getDhakaTodayIso(), 7));
   const [classCode, setClassCode] = useState<SeatClassCode>('SNIGDHA');
   const [totalSeats, setTotalSeats] = useState(8);
-  const [targetCoach, setTargetCoach] = useState('CHA');
-  const [statusMsg, setStatusMsg] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
+  const [targetCoach, setTargetCoach] = useState(() => pickCoach(train, 'CHA', 'SNIGDHA'));
+
+  function store(next: GroupBookingPlan[]) {
+    setPlans(next);
+    saveLocalGroupPlans(next);
+  }
 
   useEffect(() => {
-    if (!user || offlineMode) return;
+    if (!online) return;
     api
       .getGroupPlans()
-      .then((res) => {
-        setPlans(res.plans);
-        saveLocalGroupPlans(res.plans);
-      })
+      .then((res) => store(res.plans))
       .catch(() => {});
-  }, [user, offlineMode]);
+  }, [online]);
 
-  async function handleCreatePlan(e: FormEvent) {
+  function changeTrain(number: string) {
+    const next = TRAIN_BY_NUMBER[number];
+    setTrainNumber(number);
+    if (!isValidTrainRoute(next, fromId, toId)) {
+      setFromId(next.stops[0].stationId);
+      setToId(next.stops[next.stops.length - 1].stationId);
+    }
+    const cls = next.classes.includes(classCode) ? classCode : next.classes[0];
+    setClassCode(cls);
+    setTargetCoach(pickCoach(next, targetCoach, cls));
+  }
+
+  async function createPlan(e: FormEvent) {
     e.preventDefault();
-    setStatusMsg(null);
-
-    if (!isValidTrainRoute(TRAIN_BY_NUMBER[trainNumber], fromId, toId)) {
-      setStatusMsg({
-        tone: 'warning',
-        text:
-          lang === 'bn'
-            ? 'এই ট্রেন এই রুটে চলে না। ট্রেন বা স্টেশন বদলে আবার চেষ্টা করুন।'
-            : 'This train does not run on this route. Change the train or stations and try again.',
-      });
+    if (!isValidTrainRoute(train, fromId, toId)) {
+      say(T('এই দিকে ট্রেনটি চলে না। স্টেশন বদলে আবার চেষ্টা করুন।', 'The train does not run this way. Change the stations.'));
       return;
     }
-
-    if (user && !offlineMode) {
-      try {
-        const res = await api.createGroupPlan({
-          title: title || undefined,
-          trainNumber,
-          fromStationId: fromId,
-          toStationId: toId,
-          journeyDate,
-          classCode,
-          totalSeats,
-          targetCoach,
-        });
-        const next = [res.plan, ...plans];
-        setPlans(next);
-        saveLocalGroupPlans(next);
-        setTitle('');
-        setStatusMsg({
-          tone: 'info',
-          text:
-            lang === 'bn' ? 'ফ্যামিলি গ্রুপ প্ল্যান তৈরি ও সিঙ্ক হয়েছে।' : 'Family group plan created and synced.',
-        });
-        return;
-      } catch {
-        // fallback to local
-      }
-    }
-
-    // Offline local creation
-    const planId = crypto.randomUUID();
-    const nowIso = new Date().toISOString();
-    const tr = TRAIN_BY_NUMBER[trainNumber];
-    const generated = buildDefaultGroupSlots(totalSeats, targetCoach);
-    const localPlan: GroupBookingPlan = {
-      id: planId,
-      ownerId: user?.id ?? 'offline',
-      title: title.trim() || `${totalSeats}-Seat Family Plan (${tr?.nameEn ?? trainNumber})`,
+    const wanted = {
       trainNumber,
       fromStationId: fromId,
       toStationId: toId,
       journeyDate,
       classCode,
       totalSeats,
-      notes: '',
-      createdAt: nowIso,
-      slots: generated.map((s) => ({
-        id: crypto.randomUUID(),
-        planId,
-        slotIndex: s.slotIndex,
-        assigneeName: s.assigneeName,
-        seatCount: s.seatCount,
-        targetCoach: s.targetCoach,
-        status: 'ready',
-        bookedCoach: null,
-        bookedSeats: null,
-        updatedAt: nowIso,
-      })),
+      targetCoach,
     };
-    const next = [localPlan, ...plans];
-    setPlans(next);
-    saveLocalGroupPlans(next);
+    const planTitle = title.trim() || T(`ফ্যামিলি ট্রিপ (${totalSeats} জন)`, `Family trip (${totalSeats} people)`);
+    if (online) {
+      try {
+        const res = await api.createGroupPlan({ ...wanted, title: planTitle });
+        store([res.plan, ...plans]);
+        setTitle('');
+        say(T('গ্রুপ প্ল্যান তৈরি আর sync হয়েছে।', 'Group plan created and synced.'));
+        return;
+      } catch {
+        // keep a copy on this phone instead
+      }
+    }
+    const planId = crypto.randomUUID();
+    const nowIso = new Date().toISOString();
+    store([
+      {
+        ...wanted,
+        id: planId,
+        ownerId: user?.id ?? 'offline',
+        title: planTitle,
+        notes: '',
+        createdAt: nowIso,
+        slots: buildDefaultGroupSlots(totalSeats, targetCoach).map((slot) => ({
+          ...slot,
+          id: crypto.randomUUID(),
+          planId,
+          status: 'ready',
+          bookedCoach: null,
+          bookedSeats: null,
+          updatedAt: nowIso,
+        })),
+      },
+      ...plans,
+    ]);
     setTitle('');
-    setStatusMsg({
-      tone: 'info',
-      text: lang === 'bn' ? 'অফলাইন গ্রুপ বুকিং প্ল্যান তৈরি হয়েছে।' : 'Group booking plan saved locally.',
-    });
+    say(T('Server-এ পৌঁছানো যায়নি। প্ল্যান শুধু এই ফোনে সেভ হয়েছে।', 'Server not reached. The plan is saved on this phone only.'));
   }
 
-  async function handleDeletePlan(planId: string) {
-    const next = plans.filter((p) => p.id !== planId);
-    setPlans(next);
-    saveLocalGroupPlans(next);
-    if (user && !offlineMode) {
-      await api.deleteGroupPlan(planId).catch(() => {});
-    }
+  async function deletePlan(planId: string) {
+    store(plans.filter((p) => p.id !== planId));
+    if (online) await api.deleteGroupPlan(planId).catch(() => {});
   }
 
-  async function handleMarkSlot(
-    planId: string,
-    slotId: string,
-    status: 'ready' | 'searching' | 'booked',
-    bookedCoach?: string,
-    bookedSeats?: string,
-  ) {
-    const nextPlans = plans.map((p) => {
-      if (p.id !== planId) return p;
-      return {
-        ...p,
-        slots: p.slots.map((s) =>
-          s.id === slotId
-            ? {
-                ...s,
-                status,
-                bookedCoach: status === 'booked' ? bookedCoach || s.targetCoach : null,
-                bookedSeats: status === 'booked' ? bookedSeats || 'Booked' : null,
-                updatedAt: new Date().toISOString(),
-              }
-            : s,
-        ),
-      };
-    });
-    setPlans(nextPlans);
-    saveLocalGroupPlans(nextPlans);
-
-    if (user && !offlineMode) {
-      await api
-        .updateGroupSlot(planId, slotId, {
-          status,
-          bookedCoach: status === 'booked' ? bookedCoach || null : null,
-          bookedSeats: status === 'booked' ? bookedSeats || null : null,
-        })
-        .catch(() => {});
-    }
+  async function markSlot(planId: string, slot: GroupBookingSlot, status: SlotStatus, seats = '') {
+    const booked = status === 'booked';
+    const patch = { status, bookedCoach: booked ? slot.targetCoach : null, bookedSeats: booked ? seats || null : null };
+    store(
+      plans.map((p) =>
+        p.id !== planId
+          ? p
+          : {
+              ...p,
+              slots: p.slots.map((s) => (s.id === slot.id ? { ...s, ...patch, updatedAt: new Date().toISOString() } : s)),
+            },
+      ),
+    );
+    if (online) await api.updateGroupSlot(planId, slot.id, patch).catch(() => {});
   }
 
   return (
     <>
-      <section className="card">
-        <div className="card-header">
+      <div className="ph">
+        <h1>{T('ফ্যামিলি গ্রুপ বুকিং', 'Family group booking')}</h1>
+        <p className="mu">
+          {T(
+            'এক ID-তে সর্বোচ্চ ৪ সিট। তাই ৫–১৬ জনের পরিবার ২–৪টি ID-তে ভাগ হয়ে একই বগি টার্গেট করে।',
+            'One ID can buy 4 seats at most, so a family of 5–16 splits over 2–4 IDs and aims for the same coach.',
+          )}
+        </p>
+      </div>
+
+      <div className="cols c2">
+        <form className="card" onSubmit={createPlan}>
+          <h2>{T('নতুন প্ল্যান', 'New plan')}</h2>
+          <Inp
+            label={T('ট্রিপের নাম', 'Trip name')}
+            value={title}
+            maxLength={80}
+            onChange={setTitle}
+            placeholder={T('ঈদ ফ্যামিলি ট্রিপ', 'Eid family trip')}
+          />
+          <Sel label={T('ট্রেন', 'Train')} value={trainNumber} options={trainOptions(lang)} onChange={changeTrain} />
+          <label className="f">
+            <span>{T(`মোট সিট: ${totalSeats}`, `Total seats: ${totalSeats}`)}</span>
+            <input type="range" min={1} max={16} value={totalSeats} style={{ padding: 0 }} onChange={(e) => setTotalSeats(Number(e.target.value))} />
+          </label>
+          <div className="g2">
+            <Sel label={T('যাত্রা শুরু', 'From')} value={fromId} options={stopOptions(train, lang)} onChange={setFromId} />
+            <Sel label={T('গন্তব্য', 'To')} value={toId} options={stopOptions(train, lang)} onChange={setToId} />
+            <Inp label={T('তারিখ', 'Date')} type="date" required value={journeyDate} onChange={setJourneyDate} />
+            <Sel
+              label={T('শ্রেণি', 'Class')}
+              value={classCode}
+              options={classOptions(lang, train.classes)}
+              onChange={(c) => {
+                setClassCode(c as SeatClassCode);
+                setTargetCoach(pickCoach(train, '', c));
+              }}
+            />
+          </div>
+          <Sel
+            label={T('টার্গেট বগি (সবাই একসাথে)', 'Target coach (for everyone)')}
+            value={targetCoach}
+            options={seatCoaches(train).map((c) => ({ value: c.code, label: `${c.code} · ${c.classCode}` }))}
+            onChange={setTargetCoach}
+          />
+          <button type="submit" className="b1">
+            <Icon name="plus" /> {T('গ্রুপ প্ল্যান তৈরি করুন', 'Create group plan')}
+          </button>
+        </form>
+
+        <div className="col">
+          {plans.length === 0 && (
+            <div className="card">
+              <p className="mu">{T('এখনো কোনো প্ল্যান নেই।', 'No plans yet.')}</p>
+            </div>
+          )}
+          {plans.map((plan) => (
+            <PlanCard
+              key={plan.id}
+              plan={plan}
+              onDelete={() => void deletePlan(plan.id)}
+              onMark={(slot, status, seats) => void markSlot(plan.id, slot, status, seats)}
+            />
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function PlanCard({
+  plan,
+  onDelete,
+  onMark,
+}: {
+  plan: GroupBookingPlan;
+  onDelete: () => void;
+  onMark: (slot: GroupBookingSlot, status: SlotStatus, seats?: string) => void;
+}) {
+  const { lang, T, go } = useUi();
+  const from = STATION_BY_ID[plan.fromStationId];
+  const to = STATION_BY_ID[plan.toStationId];
+  const portalUrl = from && to ? buildOfficialPortalUrl(from, to, plan.journeyDate, plan.classCode) : '#';
+  const booked = plan.slots.filter((s) => s.status === 'booked');
+  const bookedSeats = booked.reduce((sum, s) => sum + s.seatCount, 0);
+  const slotName = (slot: GroupBookingSlot) => T(`ফ্যামিলি ID ${slot.slotIndex}`, `Family ID ${slot.slotIndex}`);
+  const slotSeats = (slot: GroupBookingSlot) => T(`${slot.seatCount} সিট`, `${slot.seatCount} seats`);
+  const place = (slot: GroupBookingSlot) => `${slot.bookedCoach ?? slot.targetCoach}${slot.bookedSeats ? ` · ${slot.bookedSeats}` : ''}`;
+  const status: Record<SlotStatus, [string, string]> = {
+    ready: ['tag', T('প্রস্তুত', 'Ready')],
+    searching: ['tag a', T('খোঁজা হচ্ছে', 'Searching')],
+    booked: ['tag g', T('বুক হয়েছে', 'Booked')],
+  };
+
+  function share() {
+    shareOnWhatsApp(
+      [
+        plan.title,
+        `${trainLabel(plan.trainNumber, lang)} · ${formatDate(plan.journeyDate, lang)}`,
+        `${stationName(plan.fromStationId, lang)} → ${stationName(plan.toStationId, lang)} · ${plan.classCode}`,
+        ...plan.slots.map((s) => `${slotName(s)}: ${slotSeats(s)}, ${T('বগি', 'coach')} ${place(s)} (${status[s.status][1]})`),
+        portalUrl,
+      ].join('\n'),
+    );
+  }
+
+  return (
+    <section className="card">
+      <div className="row tp">
+        <div className="gr">
+          <h2>{plan.title}</h2>
+          <p className="mu sm">
+            {trainLabel(plan.trainNumber, lang)} · {stationName(plan.fromStationId, lang)} → {stationName(plan.toStationId, lang)} ·{' '}
+            {formatDate(plan.journeyDate)} · {plan.classCode}
+          </p>
+        </div>
+        <button type="button" className="ib" onClick={onDelete} aria-label={T('প্ল্যান মুছুন', 'Delete plan')}>
+          <Icon name="trash" />
+        </button>
+      </div>
+      <div className="row">
+        <b>{T(`${bookedSeats} / ${plan.totalSeats} সিট নিশ্চিত`, `${bookedSeats} / ${plan.totalSeats} seats booked`)}</b>
+        <div className="bar gr">
+          <i style={{ width: `${(bookedSeats / plan.totalSeats) * 100}%` }} />
+        </div>
+      </div>
+      {booked.length > 0 && bookedSeats < plan.totalSeats && (
+        <div className="note g">
+          <Icon name="check" />
           <div>
-            <h1 className="section-title">
-              {lang === 'bn' ? 'ফ্যামিলি গ্রুপ বুকিং' : 'Family Group Booking'}
-            </h1>
-            <p className="muted" style={{ margin: '2px 0 0' }}>
-              {lang === 'bn'
-                ? 'বাংলাদেশ রেলওয়ের প্রতি NID-তে সর্বোচ্চ ৪ সিট নিয়ম মেনে ৮–১৬টি সিট ২–৪ জনের অ্যাকাউন্টে ভাগ করুন। প্রতিটি স্লটের নিজস্ব ১-ট্যাপ পোর্টাল লিংক ও লাইভ কোচ সিঙ্ক থাকবে—কোনো পাসওয়ার্ড বা OTP সার্ভারে যাবে না।'
-                : 'Splits 5–16 family seats into compliant 1–4 seat NID slots with synchronized 1-tap official portal links & live coach claim tracking.'}
-            </p>
+            {booked.map((s) => `${slotName(s)}: ${place(s)}`).join('; ')}
+            {T('। বাকিরা একই বগির পাশের সিট নিন।', '. The others should take seats next to these in the same coach.')}
           </div>
         </div>
+      )}
+      {plan.slots.map((slot) => (
+        <SlotCard
+          key={slot.id}
+          slot={slot}
+          name={slotName(slot)}
+          detail={`${slotSeats(slot)} · ${T('বগি', 'coach')} ${place(slot)}`}
+          status={status[slot.status]}
+          portalUrl={portalUrl}
+          onMark={(next, seats) => onMark(slot, next, seats)}
+          onSeatAssistant={() =>
+            go('seat', {
+              train: plan.trainNumber,
+              from: plan.fromStationId,
+              to: plan.toStationId,
+              date: plan.journeyDate,
+              cls: plan.classCode,
+              seats: slot.seatCount,
+              coach: slot.targetCoach,
+            })
+          }
+        />
+      ))}
+      <button type="button" className="b2" onClick={share}>
+        <Icon name="whatsapp" /> {T('সবার ভাগ WhatsApp-এ পাঠান', "Send everyone's part on WhatsApp")}
+      </button>
+    </section>
+  );
+}
 
-        <form onSubmit={handleCreatePlan} className="grid-3">
-          <div className="field">
-            <label htmlFor="gp-title">{lang === 'bn' ? 'ট্রিপের নাম' : 'Trip Title'}</label>
-            <input
-              id="gp-title"
-              className="input"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={lang === 'bn' ? 'যেমন: ঈদ ফ্যামিলি ট্রিপ (৮ জন)' : 'e.g. Family Trip (8 Seats)'}
-            />
-          </div>
+function SlotCard({
+  slot,
+  name,
+  detail,
+  status,
+  portalUrl,
+  onMark,
+  onSeatAssistant,
+}: {
+  slot: GroupBookingSlot;
+  name: string;
+  detail: string;
+  status: [string, string];
+  portalUrl: string;
+  onMark: (status: SlotStatus, seats?: string) => void;
+  onSeatAssistant: () => void;
+}) {
+  const { T } = useUi();
+  const [editing, setEditing] = useState(false);
+  const [seats, setSeats] = useState('');
+  const booked = slot.status === 'booked';
 
-          <div className="field">
-            <label htmlFor="gp-train">{lang === 'bn' ? 'ট্রেন' : 'Train'}</label>
-            <select id="gp-train" className="select" value={trainNumber} onChange={(e) => setTrainNumber(e.target.value)}>
-              {TRAINS.map((tr) => (
-                <option key={tr.number} value={tr.number}>
-                  {tr.number} — {lang === 'bn' ? tr.nameBn : tr.nameEn}
-                </option>
-              ))}
-            </select>
-          </div>
+  function save(e: FormEvent) {
+    e.preventDefault();
+    onMark('booked', seats.trim());
+    setEditing(false);
+    setSeats('');
+  }
 
-          <div className="field">
-            <label htmlFor="gp-seats">{lang === 'bn' ? 'মোট ফ্যামিলি সিট (৫–১৬)' : 'Total Family Seats (1–16)'}</label>
-            <input
-              id="gp-seats"
-              type="number"
-              min={1}
-              max={16}
-              className="input"
-              value={totalSeats}
-              onChange={(e) => setTotalSeats(Math.max(1, Math.min(16, Number(e.target.value))))}
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="gp-from">{lang === 'bn' ? 'যাত্রা শুরু' : 'From'}</label>
-            <select id="gp-from" className="select" value={fromId} onChange={(e) => setFromId(e.target.value)}>
-              {STATIONS.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nameBn} ({s.code})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor="gp-to">{lang === 'bn' ? 'গন্তব্য' : 'To'}</label>
-            <select id="gp-to" className="select" value={toId} onChange={(e) => setToId(e.target.value)}>
-              {STATIONS.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nameBn} ({s.code})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor="gp-date">{lang === 'bn' ? 'তারিখ' : 'Journey Date'}</label>
-            <input
-              id="gp-date"
-              type="date"
-              className="input"
-              value={journeyDate}
-              onChange={(e) => setJourneyDate(e.target.value)}
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="gp-class">{lang === 'bn' ? 'শ্রেণি' : 'Class'}</label>
-            <select
-              id="gp-class"
-              className="select"
-              value={classCode}
-              onChange={(e) => setClassCode(e.target.value as SeatClassCode)}
-            >
-              <option value="SNIGDHA">SNIGDHA</option>
-              <option value="S_CHAIR">S_CHAIR</option>
-              <option value="AC_S">AC_S</option>
-              <option value="AC_B">AC_B</option>
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor="gp-coach">{lang === 'bn' ? 'টার্গেট কোচ (সবাই একসাথে)' : 'Target Coach'}</label>
-            <input
-              id="gp-coach"
-              className="input"
-              value={targetCoach}
-              onChange={(e) => setTargetCoach(e.target.value.toUpperCase())}
-              placeholder="CHA"
-            />
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'flex-end' }}>
-            <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-              + {lang === 'bn' ? 'গ্রুপ প্ল্যান তৈরি করুন' : 'Create Group Plan'}
+  return (
+    <div className="hub">
+      <div className="row sb wr">
+        <div>
+          <h3>{name}</h3>
+          <div className="mu sm">{detail}</div>
+        </div>
+        <span className={status[0]}>{status[1]}</span>
+      </div>
+      <div className="gs" aria-hidden="true">
+        {Array.from({ length: slot.seatCount }, (_, i) => (
+          <i key={i} className={booked ? 'd' : ''} />
+        ))}
+      </div>
+      {editing ? (
+        <form className="net" onSubmit={save}>
+          <Inp label={T('যে সিট পেয়েছেন', 'Seats you got')} value={seats} onChange={setSeats} placeholder="51, 52, 53, 54" autoFocus maxLength={60} />
+          <div className="g2">
+            <button type="button" className="b2" onClick={() => setEditing(false)}>
+              {T('বাতিল', 'Cancel')}
+            </button>
+            <button type="submit" className="b1">
+              {T('সেভ করুন', 'Save')}
             </button>
           </div>
         </form>
-
-        {statusMsg && (
-          <div className={`notice-banner notice-${statusMsg.tone}`} style={{ marginTop: '12px' }} role="status">
-            <Icon name={statusMsg.tone === 'info' ? 'check' : 'alert'} />
-            <span>{statusMsg.text}</span>
-          </div>
-        )}
-      </section>
-
-      {/* Active Group Plans */}
-      {plans.map((plan) => {
-        const fromSt = STATION_BY_ID[plan.fromStationId];
-        const toSt = STATION_BY_ID[plan.toStationId];
-        const portalUrl =
-          fromSt && toSt ? buildOfficialPortalUrl(fromSt, toSt, plan.journeyDate, plan.classCode) : '#';
-        const bookedSlots = plan.slots.filter((s) => s.status === 'booked');
-        const bookedSeatTotal = bookedSlots.reduce((acc, s) => acc + s.seatCount, 0);
-
-        return (
-          <section key={plan.id} className="card">
-            <div className="card-header">
-              <div>
-                <h2 className="section-title">{plan.title}</h2>
-                <div className="muted">
-                  {fromSt?.nameBn} → {toSt?.nameBn} · {plan.journeyDate} · {plan.classCode} ·{' '}
-                  <strong>
-                    {bookedSeatTotal}/{plan.totalSeats} {lang === 'bn' ? 'সিট নিশ্চিত' : 'Seats Booked'}
-                  </strong>
-                </div>
-              </div>
-              <div className="row-actions">
-                <span className={`badge ${bookedSeatTotal >= plan.totalSeats ? 'badge-brand' : 'badge-warning'}`}>
-                  {plan.slots.length} NID Slots
-                </span>
-                <button
-                  type="button"
-                  className="icon-btn icon-btn-danger"
-                  aria-label={lang === 'bn' ? 'প্ল্যান মুছুন' : 'Delete plan'}
-                  onClick={() => handleDeletePlan(plan.id)}
-                >
-                  <Icon name="trash" size={16} />
-                </button>
-              </div>
-            </div>
-
-            {bookedSlots.length > 0 && bookedSeatTotal < plan.totalSeats && (
-              <div className="notice-banner notice-info" style={{ marginBottom: '12px' }}>
-                <Icon name="external" />
-                <span>
-                  {lang === 'bn'
-                    ? `স্লট আপডেট: ${bookedSlots
-                        .map((s) => `${s.assigneeName} (${s.bookedCoach}: ${s.bookedSeats})`)
-                        .join(', ')} কনফার্ম হয়েছে! বাকি স্লটগুলো একই কোচের পাশের সিট টার্গেট করুন।`
-                    : `Live Sync: ${bookedSlots
-                        .map((s) => `${s.assigneeName} got ${s.bookedCoach} (${s.bookedSeats})`)
-                        .join(', ')}. Remaining slots should target adjacent seats in the same coach!`}
-                </span>
-              </div>
-            )}
-
-            <div className="grid-2">
-              {plan.slots.map((slot) => (
-                <div key={slot.id} className="card-subtle" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div className="row-actions" style={{ justifyContent: 'space-between' }}>
-                    <strong>
-                      Slot #{slot.slotIndex} · {slot.assigneeName}
-                    </strong>
-                    <span
-                      className={`badge ${
-                        slot.status === 'booked'
-                          ? 'badge-brand'
-                          : slot.status === 'searching'
-                            ? 'badge-warning'
-                            : 'badge-neutral'
-                      }`}
-                    >
-                      {slot.seatCount} {lang === 'bn' ? 'সিট' : 'seats'} · {SLOT_STATUS[slot.status][lang]}
-                    </span>
-                  </div>
-
-                  <div className="muted">
-                    {lang === 'bn' ? 'টার্গেট কোচ:' : 'Target Coach:'} <strong className="mono">{slot.targetCoach}</strong>
-                    {slot.bookedCoach && (
-                      <>
-                        {' '}
-                        · <strong className="mono">{slot.bookedCoach} ({slot.bookedSeats})</strong>
-                      </>
-                    )}
-                  </div>
-
-                  <div className="row-actions">
-                    <a
-                      href={portalUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="btn btn-primary btn-sm"
-                      onClick={() => {
-                        if (slot.status === 'ready') handleMarkSlot(plan.id, slot.id, 'searching');
-                      }}
-                    >
-                      <Icon name="external" size={16} /> {lang === 'bn' ? 'অফিশিয়াল পোর্টাল খুলুন' : 'Open Portal'}
-                    </a>
-                    {slot.status !== 'booked' ? (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => {
-                          const seatsInput = window.prompt(
-                            lang === 'bn'
-                              ? 'বুক করা সিট নম্বর লিখুন (যেমন: 12,13,14,15):'
-                              : 'Enter booked seat numbers (e.g. 12,13,14,15):',
-                            '12,13,14,15',
-                          );
-                          if (seatsInput !== null) {
-                            handleMarkSlot(plan.id, slot.id, 'booked', slot.targetCoach, seatsInput || 'Confirmed');
-                          }
-                        }}
-                      >
-                        <Icon name="check" size={16} /> {lang === 'bn' ? 'বুকড মার্ক করুন' : 'Mark Booked'}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => handleMarkSlot(plan.id, slot.id, 'ready')}
-                      >
-                        <Icon name="refresh" size={16} /> Reset
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        );
-      })}
-    </>
+      ) : (
+        <div className="bt">
+          {booked ? (
+            <button type="button" className="b2" onClick={() => onMark('ready')}>
+              <Icon name="refresh" /> {T('আবার খুলুন', 'Reopen')}
+            </button>
+          ) : (
+            <button type="button" className="b1" onClick={() => setEditing(true)}>
+              <Icon name="check" /> {T('বুকড মার্ক করুন', 'Mark as booked')}
+            </button>
+          )}
+          <a
+            className="b2"
+            href={portalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => {
+              if (slot.status === 'ready') onMark('searching');
+            }}
+          >
+            <Icon name="external" /> {T('পোর্টাল', 'Portal')}
+          </a>
+          <button type="button" className="b2" onClick={onSeatAssistant}>
+            <Icon name="seat" /> {T('সিট সহকারী', 'Seats')}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }

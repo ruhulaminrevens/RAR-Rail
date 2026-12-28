@@ -1,6 +1,19 @@
-import { buildTelegramCommandReply } from '../../../shared/telegram-commands';
+import { buildTelegramCommandReply, type TelegramReplyPayload } from '../../../shared/telegram-commands';
 import { isPlanActive, json, mapDbUser } from '../auth';
 import type { Env } from '../env';
+import { escapeHtml } from '../notify';
+import { answerWithRailAi } from '../rail-ai';
+
+/** A member's normal message is a question for RAR AI; anything starting with "/" stays a command. */
+async function answerInChat(userId: string, text: string, env: Env): Promise<TelegramReplyPayload> {
+  const result = await answerWithRailAi(env, userId, [{ role: 'user', content: text.slice(0, 500) }], 'bn');
+  return {
+    text: escapeHtml(result.answer),
+    replyMarkup: result.portalUrl
+      ? { inline_keyboard: [[{ text: 'অফিশিয়াল পোর্টাল খুলুন', url: result.portalUrl }]] }
+      : undefined,
+  };
+}
 
 export async function handleTelegramWebhook(request: Request, env: Env): Promise<Response> {
   if (!env.TELEGRAM_BOT_TOKEN) {
@@ -38,13 +51,18 @@ export async function handleTelegramWebhook(request: Request, env: Env): Promise
     .bind(chatId)
     .first<Parameters<typeof mapDbUser>[0]>();
 
-  const reply = buildTelegramCommandReply(
-    text,
-    chatId,
-    env.APP_ORIGIN ?? 'https://rail.freebangla.com',
-    new Date(),
-    row ? isPlanActive(mapDbUser(row)) : false,
-  );
+  const member = row ? mapDbUser(row) : null;
+  const active = Boolean(member && isPlanActive(member));
+  const reply =
+    member && active && !text.startsWith('/')
+      ? await answerInChat(member.id, text, env)
+      : buildTelegramCommandReply(
+          text,
+          chatId,
+          env.APP_ORIGIN ?? 'https://rail.freebangla.com',
+          new Date(),
+          active,
+        );
 
   await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: 'POST',

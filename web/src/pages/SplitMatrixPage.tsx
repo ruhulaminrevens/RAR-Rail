@@ -1,20 +1,13 @@
 import { useMemo, useState } from 'react';
 import { addDaysToIsoDate, buildOfficialPortalUrl, getDhakaTodayIso } from '../../../shared/booking-window';
-import { STATION_BY_ID, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
-import { calculateTicketNeed, makePairKey, MAX_TICKETS_PER_ID, planSplitJourney, resolveOriginDateForBoarding } from '../../../shared/planner';
+import { formatFare, quoteFare, STATION_BY_ID, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
+import { calculateTicketNeed, MAX_TICKETS_PER_ID, planSplitJourney, resolveOriginDateForBoarding } from '../../../shared/planner';
 import { makeSampleExtensionSnapshot, parseExtensionSnapshot } from '../../../shared/snapshot';
-import type { ObservationState, SeatClassCode, SeatObservation } from '../../../shared/types';
+import type { ObservationState, PlannerResult, SeatClassCode, SeatObservation, TrainStop } from '../../../shared/types';
+import { Area, Inp, Seg, Sel } from '../components/fields';
 import { Icon } from '../components/Icon';
-import type { Lang } from '../i18n';
-
-interface SplitMatrixPageProps {
-  lang: Lang;
-  initialTrain?: string;
-  initialFrom?: string;
-  initialTo?: string;
-  initialDate?: string;
-  initialClass?: SeatClassCode;
-}
+import { classOptions, formatDate, stationName, stopOptions, trainLabel, trainOptions } from '../lib/format';
+import { useUi, type Jump } from '../lib/ui';
 
 interface CellDraft {
   state: ObservationState;
@@ -24,58 +17,64 @@ interface CellDraft {
   source?: 'manual' | 'extension';
 }
 
-export function SplitMatrixPage({
-  lang,
-  initialTrain = '705',
-  initialFrom = 'dhaka',
-  initialTo = 'santahar',
-  initialDate,
-  initialClass = 'SNIGDHA',
-}: SplitMatrixPageProps) {
-  const [trainNumber, setTrainNumber] = useState(initialTrain);
+const pairKey = (from: TrainStop, to: TrainStop) => `${from.seq}->${to.seq}`;
+
+export function SplitMatrixPage({ jump }: { jump: Jump }) {
+  const { lang, T } = useUi();
+  const [trainNumber, setTrainNumber] = useState(jump.train ?? '705');
   const train = TRAIN_BY_NUMBER[trainNumber] ?? TRAINS[0];
+  const [fromId, setFromId] = useState(jump.from ?? (jump.train ? train.stops[0].stationId : 'dhaka'));
+  const [toId, setToId] = useState(jump.to ?? (jump.train ? train.stops[train.stops.length - 1].stationId : 'santahar'));
+  const [boardingDate, setBoardingDate] = useState(() => jump.date ?? addDaysToIsoDate(getDhakaTodayIso(), 7));
+  const [wantedClass, setWantedClass] = useState<SeatClassCode>(jump.cls ?? 'SNIGDHA');
+  const [qty, setQty] = useState(jump.seats ?? 4);
+  const classCode = train.classes.includes(wantedClass) ? wantedClass : train.classes[0];
 
-  const [fromId, setFromId] = useState(initialFrom);
-  const [toId, setToId] = useState(initialTo);
-  const [boardingDate, setBoardingDate] = useState(() => initialDate || addDaysToIsoDate(getDhakaTodayIso(), 5));
-  const [classCode, setClassCode] = useState<SeatClassCode>(initialClass);
-  const [qty, setQty] = useState(4);
-
-  // Store user/extension-entered seat counts keyed by "fromSeq->toSeq"
+  // Seat counts entered by hand or imported, keyed by "fromSeq->toSeq"
   const [drafts, setDrafts] = useState<Record<string, CellDraft>>({});
   const [snapshotJson, setSnapshotJson] = useState('');
-  const [snapshotMsg, setSnapshotMsg] = useState<{ tone: 'info' | 'warning'; text: string } | null>(null);
+  const [importResult, setImportResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   const fromStop = train.stops.find((s) => s.stationId === fromId) ?? train.stops[0];
   const toStop = train.stops.find((s) => s.stationId === toId) ?? train.stops[train.stops.length - 1];
+  const validRoute = fromStop.seq < toStop.seq;
 
-  // Relevant intermediate stops (Priority Hubs first!)
-  const intermediateStops = useMemo(() => {
-    if (!fromStop || !toStop || fromStop.seq >= toStop.seq) return [];
-    const between = train.stops.filter((s) => s.seq > fromStop.seq && s.seq < toStop.seq);
-    return [...between].sort((a, b) => {
-      const ap = train.priorityHubIds.includes(a.stationId) ? 0 : 1;
-      const bp = train.priorityHubIds.includes(b.stationId) ? 0 : 1;
-      return ap - bp || a.seq - b.seq;
-    });
+  // Main hubs first, then the other stops in travel order
+  const middleStops = useMemo(() => {
+    const isHub = (s: TrainStop) => (train.priorityHubIds.includes(s.stationId) ? 0 : 1);
+    return train.stops
+      .filter((s) => s.seq > fromStop.seq && s.seq < toStop.seq)
+      .sort((a, b) => isHub(a) - isHub(b) || a.seq - b.seq);
   }, [train, fromStop, toStop]);
 
-  function handleImportSnapshot() {
-    setSnapshotMsg(null);
+  function changeTrain(number: string) {
+    const next = TRAIN_BY_NUMBER[number];
+    setTrainNumber(number);
+    setDrafts({});
+    const has = (id: string) => next.stops.findIndex((s) => s.stationId === id);
+    if (has(fromId) === -1 || has(toId) <= has(fromId)) {
+      setFromId(next.stops[0].stationId);
+      setToId(next.stops[next.stops.length - 1].stationId);
+    }
+  }
+
+  function importSnapshot() {
     const res = parseExtensionSnapshot(snapshotJson);
     if (!res.ok) {
-      setSnapshotMsg({ tone: 'warning', text: `Snapshot rejected: ${res.error}` });
+      setImportResult({
+        ok: false,
+        text: res.error?.startsWith('SECURITY_REJECTED_FIELD')
+          ? T(
+              'এই JSON-এ ব্যক্তিগত বা login তথ্য আছে, তাই নেওয়া হয়নি। শুধু সিট-সংখ্যা কপি করুন।',
+              'This JSON contains private or login data, so it was refused. Copy only the seat counts.',
+            )
+          : T('JSON ঠিক নেই। আবার কপি করে পেস্ট করুন।', 'This JSON is not valid. Copy and paste it again.'),
+      });
       return;
     }
-    if (res.trainNumber && TRAIN_BY_NUMBER[res.trainNumber]) {
-      setTrainNumber(res.trainNumber);
-    }
-    if (res.boardingDate) setBoardingDate(res.boardingDate);
-    if (res.classCode) setClassCode(res.classCode);
-
-    const nextDrafts: Record<string, CellDraft> = {};
+    const next: Record<string, CellDraft> = {};
     for (const obs of res.observations) {
-      nextDrafts[`${obs.fromSeq}->${obs.toSeq}`] = {
+      next[`${obs.fromSeq}->${obs.toSeq}`] = {
         state: obs.state,
         count: obs.count ?? 0,
         observedAt: obs.observedAt,
@@ -83,62 +82,54 @@ export function SplitMatrixPage({
         source: 'extension',
       };
     }
-    setDrafts(nextDrafts);
-    setSnapshotMsg({
-      tone: 'info',
-      text:
-        lang === 'bn'
-          ? `Extension snapshot থেকে ${res.importedCount}টি পেয়ার লোড হয়েছে।`
-          : `Imported ${res.importedCount} seat pairs from extension snapshot.`,
+    if (res.trainNumber) changeTrain(res.trainNumber);
+    if (res.boardingDate) setBoardingDate(res.boardingDate);
+    if (res.classCode) setWantedClass(res.classCode);
+    setDrafts(next);
+    setImportResult({
+      ok: true,
+      text: T(`${res.importedCount}টি অংশের সিট-সংখ্যা বসেছে।`, `Seat counts loaded for ${res.importedCount} segments.`),
     });
   }
 
-  function loadDemoScenario() {
-    if (!fromStop || !toStop || intermediateStops.length === 0) return;
-    const next: Record<string, CellDraft> = {};
-    // Direct = 1 seat (insufficient for 4)
-    next[`${fromStop.seq}->${toStop.seq}`] = { state: 'KNOWN', count: 1 };
-    intermediateStops.forEach((hub, idx) => {
-      if (idx === 0) {
-        next[`${fromStop.seq}->${hub.seq}`] = { state: 'KNOWN', count: 6 };
-        next[`${hub.seq}->${toStop.seq}`] = { state: 'KNOWN', count: 4 };
-      } else if (idx === 1) {
-        next[`${fromStop.seq}->${hub.seq}`] = { state: 'KNOWN', count: 3 };
-        next[`${hub.seq}->${toStop.seq}`] = { state: 'KNOWN', count: 5 };
-      } else {
-        next[`${fromStop.seq}->${hub.seq}`] = { state: 'UNKNOWN', count: 0 };
-        next[`${hub.seq}->${toStop.seq}`] = { state: 'UNKNOWN', count: 0 };
-      }
+  function loadDemo() {
+    const next: Record<string, CellDraft> = { [pairKey(fromStop, toStop)]: { state: 'KNOWN', count: 1 } };
+    const counts = [
+      [6, 4],
+      [3, 5],
+    ];
+    middleStops.slice(0, 2).forEach((hub, i) => {
+      next[pairKey(fromStop, hub)] = { state: 'KNOWN', count: counts[i][0] };
+      next[pairKey(hub, toStop)] = { state: 'KNOWN', count: counts[i][1] };
     });
     setDrafts(next);
   }
 
   function updateCell(key: string, patch: Partial<CellDraft>) {
-    setDrafts((prev) => ({
-      ...prev,
-      [key]: { state: prev[key]?.state ?? 'UNKNOWN', count: prev[key]?.count ?? 0, ...patch },
-    }));
+    // A count typed by hand is a new observation, so the imported time no longer applies.
+    setDrafts((prev) => ({ ...prev, [key]: { state: prev[key]?.state ?? 'UNKNOWN', count: prev[key]?.count ?? 0, ...patch } }));
   }
 
   const observations: SeatObservation[] = useMemo(() => {
-    const nowIso = new Date().toISOString();
-    const validIso = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-    return Object.entries(drafts).map(([rawKey, val]) => {
-      const [f, t] = rawKey.split('->').map(Number);
+    const observedAt = new Date().toISOString();
+    const validUntil = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+    return Object.entries(drafts).map(([key, cell]) => {
+      const [fromSeq, toSeq] = key.split('->').map(Number);
+      const known = cell.state === 'KNOWN';
       return {
-        fromSeq: f,
-        toSeq: t,
+        fromSeq,
+        toSeq,
         classCode,
-        state: val.state,
-        count: val.state === 'KNOWN' ? val.count : null,
-        observedAt: val.state === 'KNOWN' ? (val.observedAt ?? nowIso) : null,
-        validUntil: val.state === 'KNOWN' ? (val.validUntil ?? validIso) : null,
-        source: val.source ?? 'manual',
+        state: cell.state,
+        count: known ? cell.count : null,
+        observedAt: known ? (cell.observedAt ?? observedAt) : null,
+        validUntil: known ? (cell.validUntil ?? validUntil) : null,
+        source: cell.source ?? 'manual',
       };
     });
   }, [drafts, classCode]);
 
-  const planResult = useMemo(
+  const plan = useMemo(
     () =>
       planSplitJourney({
         train,
@@ -151,381 +142,355 @@ export function SplitMatrixPage({
       }),
     [train, fromStop, toStop, boardingDate, classCode, qty, observations],
   );
+  const best = plan.bestCandidate;
+  const need = calculateTicketNeed(best?.legs.length ?? 0, qty);
+  const origin = resolveOriginDateForBoarding(train, fromStop.stationId, boardingDate);
 
-  const ticketNeed = calculateTicketNeed(planResult.bestCandidate?.legs.length ?? 0, planResult.requiredSeats);
+  const tag: Record<PlannerResult['status'], [string, string]> = {
+    DIRECT_AVAILABLE: ['tag g', T('সরাসরি টিকিট সম্ভব', 'Direct ticket possible')],
+    SPLIT_AVAILABLE: ['tag g', T('সেরা পথ পাওয়া গেছে', 'Best split found')],
+    INCOMPLETE_DATA: ['tag a', T('আরও তথ্য লাগবে', 'More data needed')],
+    NO_PATH: ['tag r', T('পর্যাপ্ত সিট নেই', 'Not enough seats')],
+  };
 
-  const originInfo = resolveOriginDateForBoarding(train, fromStop.stationId, boardingDate);
+  let title: string;
+  if (best?.hubStation) {
+    const hub = stationName(best.hubStation.id, lang);
+    title = T(`${hub} হয়ে দুই টিকিটে যেতে পারবেন`, `Go via ${hub} with two tickets`);
+  } else if (best) title = T('এক টিকিটেই যেতে পারবেন', 'One ticket covers the whole way');
+  else if (!validRoute) title = T('এই দিকে ট্রেনটি চলে না', 'The train does not run in this direction');
+  else if (plan.status === 'NO_PATH') title = T(`এই ট্রেনে ${qty} সিটের পথ নেই`, `No route with ${qty} seats on this train`);
+  else title = T('নিচের টেবিলে সিট সংখ্যা দিন', 'Enter seat counts in the table below');
+
+  const legFares = best?.legs.map((l) => quoteFare(train, l.fromStation.id, l.toStation.id, classCode)) ?? [];
+  const totalFare = formatFare({
+    amount: legFares.reduce((sum, f) => sum + (f?.amount ?? 0), 0),
+    official: legFares.every((f) => f?.official),
+  });
+
+  const rows = validRoute
+    ? [
+        { hub: null, legs: [[fromStop, toStop]] },
+        ...middleStops.map((hub) => ({
+          hub,
+          legs: [
+            [fromStop, hub],
+            [hub, toStop],
+          ],
+        })),
+      ]
+    : [];
 
   return (
     <>
-      <section className="card">
-        <div className="card-header">
-          <div>
-            <h1 className="section-title">
-              {lang === 'bn' ? 'স্মার্ট ব্রেক-জার্নি ও স্প্লিট ম্যাট্রিক্স' : 'Smart Split-Journey Matrix'}
-            </h1>
-            <p className="muted" style={{ margin: '2px 0 0' }}>
-              {lang === 'bn'
-                ? 'সরাসরি সিট না থাকলে কোটা-সমৃদ্ধ প্রধান জংশনগুলো আগে যাচাই করুন (১–৪ জন)। পুরোনো/অজানা তথ্য কখনো ০ ধরা হয় না।'
-                : 'Checks high-quota Priority Junction Hubs first (1–4 seats). STALE/UNKNOWN data is never coerced to 0.'}
-            </p>
-          </div>
-          <button type="button" className="btn btn-primary btn-sm" onClick={loadDemoScenario}>
-            {lang === 'bn' ? 'নমুনা ডেটা লোড করুন' : 'Load 4-Seat Demo'}
-          </button>
-        </div>
-
-        <div className="grid-3">
-          <div className="field">
-            <label htmlFor="sm-train">{lang === 'bn' ? 'ট্রেন নির্বাচন' : 'Train'}</label>
-            <select
-              id="sm-train"
-              className="select"
-              value={train.number}
-              onChange={(e) => {
-                const nextTr = TRAIN_BY_NUMBER[e.target.value];
-                setTrainNumber(e.target.value);
-                if (nextTr) {
-                  setFromId(nextTr.stops[0].stationId);
-                  setToId(nextTr.stops[nextTr.stops.length - 1].stationId);
-                  setDrafts({});
-                }
-              }}
-            >
-              {TRAINS.map((tr) => (
-                <option key={tr.number} value={tr.number}>
-                  {tr.number} — {lang === 'bn' ? tr.nameBn : tr.nameEn}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor="sm-from">{lang === 'bn' ? 'উঠবেন যেখান থেকে' : 'Boarding Stop'}</label>
-            <select id="sm-from" className="select" value={fromStop.stationId} onChange={(e) => setFromId(e.target.value)}>
-              {train.stops.map((s) => (
-                <option key={s.stationId} value={s.stationId}>
-                  {s.seq}. {STATION_BY_ID[s.stationId]?.nameBn} ({s.departure ?? s.arrival})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor="sm-to">{lang === 'bn' ? 'নামবেন যেখানে' : 'Destination Stop'}</label>
-            <select id="sm-to" className="select" value={toStop.stationId} onChange={(e) => setToId(e.target.value)}>
-              {train.stops.map((s) => (
-                <option key={s.stationId} value={s.stationId}>
-                  {s.seq}. {STATION_BY_ID[s.stationId]?.nameBn} ({s.arrival ?? s.departure})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor="sm-date">{lang === 'bn' ? 'বোর্ডিং তারিখ' : 'Boarding Date'}</label>
-            <input
-              id="sm-date"
-              type="date"
-              className="input"
-              value={boardingDate}
-              onChange={(e) => setBoardingDate(e.target.value)}
-            />
-          </div>
-
-          <div className="field">
-            <label htmlFor="sm-class">{lang === 'bn' ? 'শ্রেণি' : 'Class'}</label>
-            <select
-              id="sm-class"
-              className="select"
-              value={classCode}
-              onChange={(e) => setClassCode(e.target.value as SeatClassCode)}
-            >
-              {train.classes.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="field">
-            <label htmlFor="sm-qty">{lang === 'bn' ? 'প্রয়োজনীয় সিট (১–৪)' : 'Required Seats (1–4)'}</label>
-            <select id="sm-qty" className="select" value={qty} onChange={(e) => setQty(Number(e.target.value))}>
-              {[1, 2, 3, 4].map((n) => (
-                <option key={n} value={n}>
-                  {n} {lang === 'bn' ? 'টি সিট' : 'Seats'}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {originInfo.boardingDayOffset > 0 && (
-          <div className="notice-banner notice-info" style={{ marginTop: '12px' }}>
-            <Icon name="moon" />
-            <span>
-              {lang === 'bn'
-                ? `ওভারনাইট ট্রেন: ${boardingDate} তারিখে বোর্ডিং করতে হলে মূল ট্রেনটি ${originInfo.originDateIso} তারিখে যাত্রা শুরু করবে।`
-                : `Overnight Run: Boarding on ${boardingDate} corresponds to origin run date ${originInfo.originDateIso}.`}
-            </span>
-          </div>
-        )}
-
-        <details className="card-subtle" style={{ marginTop: '12px' }}>
-          <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
-            {lang === 'bn'
-              ? 'RAR-Rail-Assist Extension Snapshot ইমপোর্ট (অপশনাল)'
-              : 'RAR-Rail-Assist Extension Snapshot Import (Optional)'}
-          </summary>
-          <p className="muted" style={{ margin: '8px 0' }}>
-            {lang === 'bn'
-              ? 'ডেস্কটপ Chrome Extension থেকে কপি করা স্যানিটাইজড সিট-কাউন্ট JSON এখানে পেস্ট করুন। কোনো টোকেন, কুকি, OTP বা PNR থাকলে স্বয়ংক্রিয়ভাবে ব্লক হবে।'
-              : 'Paste sanitized seat-count JSON copied from desktop RAR-Rail-Assist. Any token, cookie, OTP, or PNR field is automatically rejected.'}
-          </p>
-          <textarea
-            aria-label={lang === 'bn' ? 'Extension Snapshot JSON' : 'Extension Snapshot JSON'}
-            className="input mono"
-            rows={5}
-            style={{ width: '100%', fontSize: '0.82rem' }}
-            placeholder='{"schemaVersion":1,"trainNumber":"705","boardingDate":"2027-01-10","classCode":"SNIGDHA","observedAt":"...","pairs":[...]}'
-            value={snapshotJson}
-            onChange={(e) => setSnapshotJson(e.target.value)}
-          />
-          <div className="row-actions" style={{ marginTop: '8px' }}>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                setSnapshotJson(makeSampleExtensionSnapshot(train.number, boardingDate));
-                setSnapshotMsg(null);
-              }}
-            >
-              <Icon name="file" size={16} /> {lang === 'bn' ? 'নমুনা JSON লোড করুন' : 'Load Sample JSON'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={!snapshotJson.trim()}
-              onClick={handleImportSnapshot}
-            >
-              <Icon name="download" size={16} /> {lang === 'bn' ? 'Snapshot ইমপোর্ট করুন' : 'Import Snapshot'}
-            </button>
-          </div>
-          {snapshotMsg && (
-            <div className={`notice-banner notice-${snapshotMsg.tone}`} style={{ marginTop: '8px' }} role="status">
-              <Icon name={snapshotMsg.tone === 'info' ? 'check' : 'alert'} />
-              <span>{snapshotMsg.text}</span>
-            </div>
+      <div className="ph">
+        <h1>{T('ব্রেক জার্নি ও স্প্লিট ম্যাট্রিক্স', 'Split journey matrix')}</h1>
+        <p className="mu">
+          {T(
+            'সরাসরি সিট না থাকলে মাঝপথের বড় স্টেশন ধরে দুই টিকিটে যাওয়ার পথ। একই ট্রেন, দুটি অংশ।',
+            'When direct seats are gone, travel on two tickets through a big station on the way. Same train, two parts.',
           )}
-        </details>
-      </section>
+        </p>
+      </div>
 
-      {/* Planner Decision Banner */}
-      <section className="card">
-        <div className="card-header">
-          <h2 className="section-title">
-            {planResult.status === 'DIRECT_AVAILABLE' && (lang === 'bn' ? 'সরাসরি টিকিট সম্ভব' : 'Direct Available')}
-            {planResult.status === 'SPLIT_AVAILABLE' && (lang === 'bn' ? 'সেরা ১-ব্রেক পথ পাওয়া গেছে' : 'Recommended Split')}
-            {planResult.status === 'INCOMPLETE_DATA' && (lang === 'bn' ? 'সিদ্ধান্ত স্থগিত — অসম্পূর্ণ বা পুরোনো তথ্য' : 'Incomplete Data')}
-            {planResult.status === 'NO_PATH' && (lang === 'bn' ? 'পর্যাপ্ত সিট নেই' : 'No Valid Path')}
-          </h2>
-        </div>
-
-        {planResult.bestCandidate ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div className="notice-banner notice-info">
-              <Icon name="info" />
-              <span>
-                {lang === 'bn'
-                  ? `সর্বনিম্ন প্রাপ্য সিট: ${planResult.bestCandidate.bottleneckSeats}টি · আনুমানিক মোট ভাড়া: ৳${planResult.bestCandidate.estimatedTotalFareBdt}/জন। আলাদা টিকিটে একই কোচ বা পাশাপাশি বসা নিশ্চিত নয়—পোর্টালে কোচ যাচাই করে কিনুন।`
-                  : `Bottleneck seats: ${planResult.bestCandidate.bottleneckSeats} · Est. combined fare: ৳${planResult.bestCandidate.estimatedTotalFareBdt}/pax. Separate tickets do not guarantee same coach/adjacent seats.`}
-              </span>
+      <div className="cols c2">
+        <div className="col">
+          <section className="card">
+            <h2>{T('যাত্রা ঠিক করুন', 'Your journey')}</h2>
+            <Sel label={T('ট্রেন', 'Train')} value={train.number} options={trainOptions(lang)} onChange={changeTrain} />
+            <div className="g2">
+              <Sel label={T('উঠবেন', 'Board at')} value={fromStop.stationId} options={stopOptions(train, lang, [], true)} onChange={setFromId} />
+              <Sel label={T('নামবেন', 'Get off at')} value={toStop.stationId} options={stopOptions(train, lang, [], true)} onChange={setToId} />
+              <Inp
+                label={T('বোর্ডিং তারিখ', 'Boarding date')}
+                type="date"
+                required
+                value={boardingDate}
+                onChange={(date) => {
+                  if (!date) return;
+                  setBoardingDate(date);
+                  setDrafts({});
+                }}
+              />
+              <Sel
+                label={T('শ্রেণি', 'Class')}
+                value={classCode}
+                options={classOptions(lang, train.classes)}
+                onChange={(c) => {
+                  setWantedClass(c as SeatClassCode);
+                  setDrafts({});
+                }}
+              />
             </div>
-
-            {ticketNeed.exceedsSingleId && (
-              <div className="notice-banner notice-warning" role="status">
-                <Icon name="alert" />
-                <span>
-                  {lang === 'bn'
-                    ? `মোট ${ticketNeed.totalTickets}টি টিকিট লাগবে (${planResult.requiredSeats} জন × ${planResult.bestCandidate.legs.length} Leg)। এক ID দিয়ে এক যাত্রায় সর্বোচ্চ ${MAX_TICKETS_PER_ID}টি টিকিট কাটা যায়, তাই ${ticketNeed.idsNeeded}টি আলাদা Verified ID প্রস্তুত রাখুন।`
-                    : `You need ${ticketNeed.totalTickets} tickets in total (${planResult.requiredSeats} passengers × ${planResult.bestCandidate.legs.length} legs). One ID can buy at most ${MAX_TICKETS_PER_ID} tickets per journey, so keep ${ticketNeed.idsNeeded} separate verified IDs ready.`}
-                </span>
+            <Seg
+              label={T('প্রয়োজনীয় সিট (১–৪)', 'Seats needed (1–4)')}
+              value={qty}
+              options={[
+                [1, '1'],
+                [2, '2'],
+                [3, '3'],
+                [4, '4'],
+              ]}
+              onChange={setQty}
+            />
+            {origin.boardingDayOffset > 0 && (
+              <div className="note">
+                <Icon name="moon" />
+                <div>
+                  {T(
+                    `রাতের ট্রেন: ${formatDate(boardingDate)} তারিখে উঠতে হলে মূল ট্রেন ${formatDate(origin.originDateIso)} তারিখে ছাড়ে।`,
+                    `Overnight train: to board on ${formatDate(boardingDate)}, it leaves its first station on ${formatDate(origin.originDateIso)}.`,
+                  )}
+                </div>
               </div>
             )}
+          </section>
 
-            <div className="grid-2">
-              {planResult.bestCandidate.legs.map((leg, idx) => (
-                <div key={idx} className="card-subtle" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div className="row-actions" style={{ justifyContent: 'space-between' }}>
-                    <strong>
-                      Leg {idx + 1}: {leg.fromStation.nameBn} → {leg.toStation.nameBn}
-                    </strong>
-                    <span className="badge badge-brand">
-                      {lang === 'bn'
-                        ? `খালি: ${leg.availableCount} সিট · কিনবেন: ${planResult.requiredSeats}টি`
-                        : `${leg.availableCount} available · buy ${planResult.requiredSeats}`}
-                    </span>
-                  </div>
-                  <div className="muted">
-                    {leg.fromStop.departure ?? leg.fromStop.arrival} → {leg.toStop.arrival ?? leg.toStop.departure} ·
-                    ~৳{leg.estimatedFareBdt}
-                  </div>
-                  <a href={leg.portalUrl} target="_blank" rel="noopener noreferrer" className="btn btn-primary btn-sm">
-                    <Icon name="external" size={16} /> {lang === 'bn' ? `Leg ${idx + 1} পোর্টালে খুলুন` : `Open Leg ${idx + 1} on Portal`}
-                  </a>
+          <section className="card">
+            <h2>{T('সিটের তথ্য আনুন', 'Bring in seat counts')}</h2>
+            <p className="mu sm">
+              {T(
+                'হাব টেবিলের প্রতিটি অংশে পোর্টালের লিংক আছে। দেখে পাওয়া সংখ্যা সেখানে বসান।',
+                'Every segment in the hub table has a portal link. Enter the number you see there.',
+              )}
+            </p>
+            <button type="button" className="b2" onClick={loadDemo} disabled={!middleStops.length}>
+              {T('নমুনা ডেটা লোড করুন', 'Load sample data')}
+            </button>
+            <details className="fold">
+              <summary>{T('Snapshot JSON ইমপোর্ট', 'Import snapshot JSON')}</summary>
+              <div className="net">
+                <p className="mu sm">
+                  {T(
+                    'সিট-সংখ্যার JSON এখানে পেস্ট করুন। টোকেন, cookie, OTP বা PNR থাকলে নেওয়া হয় না।',
+                    'Paste seat-count JSON here. Anything with a token, cookie, OTP or PNR is refused.',
+                  )}
+                </p>
+                <Area label="Snapshot JSON" value={snapshotJson} onChange={setSnapshotJson} />
+                <div className="g2">
+                  <button
+                    type="button"
+                    className="b2"
+                    onClick={() => {
+                      setSnapshotJson(makeSampleExtensionSnapshot(train.number, boardingDate));
+                      setImportResult(null);
+                    }}
+                  >
+                    {T('নমুনা JSON', 'Sample JSON')}
+                  </button>
+                  <button type="button" className="b1" disabled={!snapshotJson.trim()} onClick={importSnapshot}>
+                    {T('ইমপোর্ট', 'Import')}
+                  </button>
                 </div>
-              ))}
+                {importResult && (
+                  <div className={importResult.ok ? 'note g' : 'note r'} role="status">
+                    <Icon name={importResult.ok ? 'check' : 'alert'} />
+                    <div>{importResult.text}</div>
+                  </div>
+                )}
+              </div>
+            </details>
+          </section>
+        </div>
+
+        <div className="col">
+          <section className="card" aria-live="polite">
+            <div className="row">
+              <span className={tag[plan.status][0]}>{tag[plan.status][1]}</span>
             </div>
-          </div>
-        ) : (
-          <p className="muted" style={{ margin: 0 }}>
-            {lang === 'bn'
-              ? 'নিচের টেবিলে অফিশিয়াল পোর্টালে দেখে পাওয়া সিট সংখ্যা দিন অথবা "নমুনা ডেটা লোড করুন" চাপুন। পোর্টালে দ্রুত চেক করতে প্রতিটি সারির ১-ক্লিক লিংক ব্যবহার করুন।'
-              : 'Check the official portal using the 1-click links below and enter observed seat counts, or click "Load 4-Seat Demo" to test.'}
-          </p>
-        )}
-      </section>
+            <h2>{title}</h2>
+            {best && (
+              <div className="rail">
+                <div className="nd">
+                  <i />
+                  {stationName(fromStop.stationId, lang)}
+                </div>
+                {best.legs.map((leg, i) => (
+                  <RailLeg
+                    key={leg.toStation.id}
+                    seats={T(`${leg.availableCount} সিট`, `${leg.availableCount} seats`)}
+                    name={stationName(leg.toStation.id, lang)}
+                    hub={i < best.legs.length - 1}
+                  />
+                ))}
+              </div>
+            )}
+            <p>
+              {best
+                ? T(
+                    `কমপক্ষে ${best.bottleneckSeats}টি সিট · ভাড়া ${totalFare}/জন।`,
+                    `At least ${best.bottleneckSeats} seats · fare ${totalFare} per person.`,
+                  ) +
+                  (best.legs.length > 1
+                    ? T(
+                        ' দুই টিকিটে একই বগি বা পাশাপাশি সিট নিশ্চিত নয়, পোর্টালে বগি মিলিয়ে কিনুন।',
+                        ' Two tickets do not guarantee the same coach, so match coaches on the portal.',
+                      )
+                    : '')
+                : T(
+                    'পোর্টালে দেখে পাওয়া সংখ্যা বসান। তথ্য অজানা বা পুরোনো হলে app ধরে নেয় না যে সিট নেই।',
+                    'Enter the counts you see on the portal. Unknown or old data is never treated as “no seats”.',
+                  )}
+            </p>
+            {need.exceedsSingleId && (
+              <div className="note a">
+                <Icon name="alert" />
+                <div>
+                  {T(
+                    `মোট ${need.totalTickets}টি টিকিট লাগবে (${qty} জন × ${best?.legs.length} অংশ)। এক ID-তে সর্বোচ্চ ${MAX_TICKETS_PER_ID}টি, তাই ${need.idsNeeded}টি আলাদা ID প্রস্তুত রাখুন।`,
+                    `You need ${need.totalTickets} tickets (${qty} people × ${best?.legs.length} parts). One ID can buy ${MAX_TICKETS_PER_ID}, so keep ${need.idsNeeded} IDs ready.`,
+                  )}
+                </div>
+              </div>
+            )}
+            {best && (
+              <div className="net">
+                {best.legs.map((leg, i) => (
+                  <div key={leg.toStation.id} className="tk">
+                    <div>
+                      <b>
+                        {i + 1}. {stationName(leg.fromStation.id, lang)} → {stationName(leg.toStation.id, lang)}
+                      </b>
+                      <div className="mu sm">
+                        {leg.fromStop.departure ?? leg.fromStop.arrival} – {leg.toStop.arrival ?? leg.toStop.departure} ·{' '}
+                        {formatFare(legFares[i])} · {T(`খালি ${leg.availableCount} · কিনবেন ${qty}`, `${leg.availableCount} free · buy ${qty}`)}
+                      </div>
+                    </div>
+                    <a className="b1" href={leg.portalUrl} target="_blank" rel="noopener noreferrer">
+                      <Icon name="external" /> {T(`টিকিট ${i + 1} খুলুন`, `Open ticket ${i + 1}`)}
+                    </a>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
 
-      {/* Priority Hubs Quick-Check Table (Modern Web Guidance accessible responsive table) */}
-      <section className="card">
-        <div className="card-header">
-          <h2 className="section-title">
-            {lang === 'bn' ? '১-ব্রেক হাব যাচাই টেবিল (মোট ' : '1-Break Hub Matrix ('}
-            {1 + intermediateStops.length * 2} {lang === 'bn' ? 'টি পেয়ার)' : 'pairs)'}
-          </h2>
-          <span className="muted">
-            {lang === 'bn' ? 'প্রধান কোটা হাব সবার ওপরে সাজানো' : 'Priority quota hubs sorted first'}
-          </span>
-        </div>
-
-        <div tabIndex={0} role="region" aria-labelledby="split-table-caption" className="table-wrapper">
-          <table className="data-table">
-            <caption id="split-table-caption">
-              {train.nameBn} ({train.number}) · {classCode} · {boardingDate}
-            </caption>
-            <thead>
-              <tr>
-                <th>{lang === 'bn' ? 'রুট অংশ (Pair)' : 'Segment Pair'}</th>
-                <th>{lang === 'bn' ? 'পোর্টাল লিংক' : 'Portal Check'}</th>
-                <th>{lang === 'bn' ? 'তথ্যের অবস্থা' : 'State'}</th>
-                <th>{lang === 'bn' ? 'সিট সংখ্যা' : 'Count'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {/* Direct Row */}
-              {(() => {
-                const key = `${fromStop.seq}->${toStop.seq}`;
-                const cell = drafts[key] ?? { state: 'UNKNOWN', count: 0 };
-                const url = buildOfficialPortalUrl(
-                  STATION_BY_ID[fromStop.stationId],
-                  STATION_BY_ID[toStop.stationId],
-                  boardingDate,
-                  classCode,
-                );
-                return (
-                  <tr key={key}>
-                    <th>
-                      {lang === 'bn' ? 'সরাসরি:' : 'Direct:'} {STATION_BY_ID[fromStop.stationId]?.nameBn} → {STATION_BY_ID[toStop.stationId]?.nameBn}
-                    </th>
-                    <td>
-                      <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
-                        <Icon name="external" size={16} /> {lang === 'bn' ? 'দেখুন' : 'Check'}
-                      </a>
-                    </td>
-                    <td>
-                      <select
-                        className="select"
-                        style={{ minHeight: '32px', padding: '4px 8px' }}
-                        value={cell.state}
-                        onChange={(e) => updateCell(key, { state: e.target.value as ObservationState })}
-                      >
-                        <option value="UNKNOWN">{lang === 'bn' ? 'অজানা' : 'Unknown'}</option>
-                        <option value="KNOWN">{lang === 'bn' ? 'জানা আছে' : 'Known'}</option>
-                        <option value="STALE">{lang === 'bn' ? 'পুরোনো' : 'Stale'}</option>
-                        <option value="ERROR">{lang === 'bn' ? 'ত্রুটি' : 'Error'}</option>
-                      </select>
-                    </td>
-                    <td>
-                      <input
-                        type="number"
-                        min={0}
-                        max={200}
-                        className="input"
-                        style={{ width: '80px', minHeight: '32px', padding: '4px 8px' }}
-                        disabled={cell.state !== 'KNOWN'}
-                        value={cell.state === 'KNOWN' ? cell.count : ''}
-                        placeholder="—"
-                        onChange={(e) => updateCell(key, { state: 'KNOWN', count: Math.max(0, Number(e.target.value)) })}
-                      />
-                    </td>
-                  </tr>
-                );
-              })()}
-
-              {/* Intermediate Hub Leg Pairs */}
-              {intermediateStops.flatMap((hub) => {
-                const isPriority = train.priorityHubIds.includes(hub.stationId);
-                const pairs = [
-                  { from: fromStop, to: hub, tag: isPriority ? `${lang === 'bn' ? 'প্রধান হাব' : 'Priority'} · Leg 1` : 'Leg 1' },
-                  { from: hub, to: toStop, tag: isPriority ? `${lang === 'bn' ? 'প্রধান হাব' : 'Priority'} · Leg 2` : 'Leg 2' },
-                ];
-                return pairs.map(({ from, to, tag }) => {
-                  const key = `${from.seq}->${to.seq}`;
-                  const cell = drafts[key] ?? { state: 'UNKNOWN', count: 0 };
-                  const url = buildOfficialPortalUrl(
-                    STATION_BY_ID[from.stationId],
-                    STATION_BY_ID[to.stationId],
-                    boardingDate,
-                    classCode,
-                  );
-                  return (
-                    <tr key={makePairKey(from.seq, to.seq, classCode)}>
-                      <th>
-                        <span className={`badge ${isPriority ? 'badge-brand' : 'badge-neutral'}`} style={{ marginRight: '6px' }}>
-                          {tag}
-                        </span>
-                        {STATION_BY_ID[from.stationId]?.nameBn} → {STATION_BY_ID[to.stationId]?.nameBn}
-                      </th>
-                      <td>
-                        <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-sm">
-                          <Icon name="external" size={16} /> {lang === 'bn' ? 'দেখুন' : 'Check'}
-                        </a>
-                      </td>
-                      <td>
-                        <select
-                          className="select"
-                          style={{ minHeight: '32px', padding: '4px 8px' }}
-                          value={cell.state}
-                          onChange={(e) => updateCell(key, { state: e.target.value as ObservationState })}
-                        >
-                          <option value="UNKNOWN">{lang === 'bn' ? 'অজানা' : 'Unknown'}</option>
-                          <option value="KNOWN">{lang === 'bn' ? 'জানা আছে' : 'Known'}</option>
-                          <option value="STALE">{lang === 'bn' ? 'পুরোনো' : 'Stale'}</option>
-                          <option value="ERROR">{lang === 'bn' ? 'ত্রুটি' : 'Error'}</option>
-                        </select>
-                      </td>
-                      <td>
-                        <input
-                          type="number"
-                          min={0}
-                          max={200}
-                          className="input"
-                          style={{ width: '80px', minHeight: '32px', padding: '4px 8px' }}
-                          disabled={cell.state !== 'KNOWN'}
-                          value={cell.state === 'KNOWN' ? cell.count : ''}
-                          placeholder="—"
-                          onChange={(e) => updateCell(key, { state: 'KNOWN', count: Math.max(0, Number(e.target.value)) })}
+          <section className="card">
+            <div className="ph">
+              <h2>{T('হাব যাচাই টেবিল', 'Hub table')}</h2>
+              <p className="mu sm">
+                {trainLabel(train.number, lang)} · {classCode} · {formatDate(boardingDate)} ·{' '}
+                {T(`${1 + middleStops.length * 2}টি অংশ, প্রধান হাব সবার ওপরে`, `${1 + middleStops.length * 2} segments, main hubs first`)}
+              </p>
+            </div>
+            {rows.map(({ hub, legs }) => {
+              const isBest = best ? (best.hubStation?.id ?? null) === (hub?.stationId ?? null) : false;
+              return (
+                <div key={hub?.stationId ?? 'direct'} className={isBest ? 'hub best' : 'hub'}>
+                  <div className="row sb">
+                    <h3>
+                      {hub
+                        ? T(`${stationName(hub.stationId, 'bn')} হয়ে`, `Via ${stationName(hub.stationId, 'en')}`)
+                        : T('সরাসরি', 'Direct')}
+                    </h3>
+                    {hub && train.priorityHubIds.includes(hub.stationId) && (
+                      <span className="tag a">{T('প্রধান হাব', 'Main hub')}</span>
+                    )}
+                  </div>
+                  <div className="legs">
+                    {legs.map(([from, to]) => {
+                      const key = pairKey(from, to);
+                      return (
+                        <SegmentCell
+                          key={key}
+                          name={`${stationName(from.stationId, lang)} → ${stationName(to.stationId, lang)}`}
+                          cell={drafts[key] ?? { state: 'UNKNOWN', count: 0 }}
+                          need={qty}
+                          portalUrl={buildOfficialPortalUrl(
+                            STATION_BY_ID[from.stationId],
+                            STATION_BY_ID[to.stationId],
+                            boardingDate,
+                            classCode,
+                          )}
+                          onChange={(patch) => updateCell(key, patch)}
                         />
-                      </td>
-                    </tr>
-                  );
-                });
-              })}
-            </tbody>
-          </table>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
         </div>
-      </section>
+      </div>
     </>
+  );
+}
+
+function RailLeg({ seats, name, hub }: { seats: string; name: string; hub: boolean }) {
+  return (
+    <>
+      <div className="sgm">
+        <span>{seats}</span>
+      </div>
+      <div className={hub ? 'nd h' : 'nd'}>
+        <i />
+        {name}
+      </div>
+    </>
+  );
+}
+
+function SegmentCell({
+  name,
+  cell,
+  need,
+  portalUrl,
+  onChange,
+}: {
+  name: string;
+  cell: CellDraft;
+  need: number;
+  portalUrl: string;
+  onChange: (patch: Partial<CellDraft>) => void;
+}) {
+  const { T } = useUi();
+  const known = cell.state === 'KNOWN';
+  return (
+    <div>
+      <div className="leg">
+        <span className="sm">{name}</span>
+        <select
+          className="in"
+          aria-label={T(`${name}, তথ্যের অবস্থা`, `${name}, data state`)}
+          value={cell.state}
+          onChange={(e) => onChange({ state: e.target.value as ObservationState })}
+        >
+          <option value="UNKNOWN">{T('অজানা', 'Unknown')}</option>
+          <option value="KNOWN">{T('জানা আছে', 'Known')}</option>
+          <option value="STALE">{T('পুরোনো', 'Old')}</option>
+          <option value="ERROR">{T('ত্রুটি', 'Error')}</option>
+        </select>
+        <input
+          className="in num"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={200}
+          aria-label={T(`${name}, সিট সংখ্যা`, `${name}, seat count`)}
+          placeholder="–"
+          value={known ? cell.count : ''}
+          onChange={(e) =>
+            onChange(
+              e.target.value === ''
+                ? { state: 'UNKNOWN', count: 0 }
+                : {
+                    state: 'KNOWN',
+                    count: Math.max(0, Math.floor(Number(e.target.value))),
+                    observedAt: null,
+                    validUntil: null,
+                    source: 'manual',
+                  },
+            )
+          }
+        />
+        <a className="ib" href={portalUrl} target="_blank" rel="noopener noreferrer" aria-label={T(`${name}, পোর্টালে দেখুন`, `${name}, check on the portal`)}>
+          <Icon name="external" />
+        </a>
+      </div>
+      <div className="bar">
+        <i className={known && cell.count < need ? 'lo' : ''} style={{ width: known ? `${Math.min(100, (cell.count / need) * 100)}%` : 0 }} />
+      </div>
+    </div>
   );
 }

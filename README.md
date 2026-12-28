@@ -210,7 +210,8 @@ flowchart LR
 RAR-Rail/
 ├── migrations/
 │   ├── 0001_init.sql                 # D1 SQLite schema + Jan 1, 2027 notice seed
-│   └── 0002_subscriptions.sql        # bKash/Nagad/Rocket TrxID payment verification queue
+│   ├── 0002_subscriptions.sql        # bKash/Nagad/Rocket TrxID payment verification queue
+│   └── 0003_notifications_ai.sql     # Phone notifications, per-event choices, arrival alarms, RAR AI daily count
 ├── shared/                           # Pure TypeScript domain logic (shared by Web & Worker)
 │   ├── br-data.ts                    # 85 stations, 76 bidirectional intercity trains, priority hubs & coach order
 │   ├── booking-window.ts             # Jan 1 2027 7-day calculator, deep links & 16318 SMS
@@ -223,10 +224,10 @@ RAR-Rail/
 │   ├── index.ts                      # Router, security headers, SPA assets & Cron dispatcher
 │   ├── crypto.ts                     # PBKDF2, HMAC sessions & Telegram initData verification
 │   ├── auth.ts                       # Register, Login, Pending Gate & Admin bootstrap
-│   └── routes/{admin,features,ai-tools,billing,telegram}.ts
+│   └── routes/{admin,features,ai-chat,ai-tools,billing,notify,telegram}.ts
 ├── web/src/                          # React 19 + VitePWA + Noto Sans Bengali UI
 │   ├── pages/                        # HomePage, SplitMatrixPage, StationBoardPage, GroupBookingPage, TicketVaultPage, AdminPage, SettingsPage
-│   └── components/                   # AuthGate, NoticeBanner, RailAssistantBar
+│   └── components/                   # AuthGate, NoticeBanner, RailChat (RAR AI), NotifyCard
 ├── tests/                            # Vitest unit suites (planner, booking-window, PDF, Telegram, NL-query, snapshot)
 └── docs/DEPLOY-RAIL-FREEBANGLA.md    # Step-by-step zero-cost deployment guide
 ```
