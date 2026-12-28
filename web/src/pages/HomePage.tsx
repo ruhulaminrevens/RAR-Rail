@@ -19,6 +19,7 @@ import {
 } from '../../../shared/br-data';
 import { resolveOriginDateForBoarding } from '../../../shared/planner';
 import type { PublicUser, SeatClassCode, TripWatch } from '../../../shared/types';
+import { RailAssistantBar } from '../components/RailAssistantBar';
 import { COPY, type Lang } from '../i18n';
 import { api, ApiError } from '../lib/api';
 
@@ -167,6 +168,13 @@ export function HomePage({ lang, user, offlineMode, onJumpToSplit, onJumpToCoach
           </a>
         </div>
       </section>
+
+      {/* Zero-Cost Bangla/EN Instant Rail Assistant */}
+      <RailAssistantBar
+        lang={lang}
+        onJumpToSplit={(trNo, fId, tId) => onJumpToSplit(trNo, fId, tId, journeyDate, classCode)}
+        onJumpToCoach={onJumpToCoach}
+      />
 
       {/* Route Search Form */}
       <section className="card">

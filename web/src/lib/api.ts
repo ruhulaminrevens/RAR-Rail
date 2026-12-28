@@ -158,4 +158,25 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify({ active }),
     }),
+
+  getBillingConfig: () => request<{ config: import('../../../shared/types').BillingConfig }>('/api/billing/config'),
+  getMyPayments: () => request<{ payments: import('../../../shared/types').PaymentRequest[] }>('/api/billing/my-requests'),
+  submitPayment: (payload: {
+    durationDays: 30 | 90 | 365;
+    method: import('../../../shared/types').PaymentMethod;
+    senderLast4: string;
+    trxId: string;
+    note?: string;
+  }) =>
+    request<{ payment: import('../../../shared/types').PaymentRequest }>('/api/billing/submit', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  adminListPayments: () =>
+    request<{ payments: import('../../../shared/types').PaymentRequest[] }>('/api/admin/payments'),
+  adminReviewPayment: (paymentId: string, action: 'approve' | 'reject', note?: string) =>
+    request<{ ok: boolean; status: string; planExpiresAt?: string }>(`/api/admin/payments/${paymentId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ action, note }),
+    }),
 };

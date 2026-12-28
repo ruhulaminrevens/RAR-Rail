@@ -30,9 +30,9 @@ describe('Telegram Bot Commands & Expanded Bidirectional Dataset', () => {
     expect(res.text).toContain('ঢাকা (কমলাপুর)');
   });
 
-  it('provides bidirectional Up & Down trains across all major Bangladesh Railway corridors', () => {
-    expect(STATIONS.length).toBeGreaterThanOrEqual(45);
-    expect(TRAINS.length).toBeGreaterThanOrEqual(40);
+  it('provides bidirectional Up & Down trains across all major nationwide Bangladesh Railway corridors', () => {
+    expect(STATIONS.length).toBeGreaterThanOrEqual(80);
+    expect(TRAINS.length).toBeGreaterThanOrEqual(70);
 
     const corridors: Array<[string, string]> = [
       ['dhaka', 'santahar'],
@@ -47,6 +47,18 @@ describe('Telegram Bot Commands & Expanded Bidirectional Dataset', () => {
       ['khulna', 'dhaka'],
       ['dhaka', 'coxs_bazar'],
       ['coxs_bazar', 'dhaka'],
+      ['dhaka', 'mymensingh'],
+      ['mymensingh', 'dhaka'],
+      ['dhaka', 'benapole'],
+      ['benapole', 'dhaka'],
+      ['dhaka', 'noakhali'],
+      ['noakhali', 'dhaka'],
+      ['chattogram', 'chandpur'],
+      ['chandpur', 'chattogram'],
+      ['dhaka', 'kurigram'],
+      ['kurigram', 'dhaka'],
+      ['chattogram', 'sylhet'],
+      ['sylhet', 'chattogram'],
     ];
 
     for (const [fromId, toId] of corridors) {

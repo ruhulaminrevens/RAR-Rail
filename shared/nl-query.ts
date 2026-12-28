@@ -1,0 +1,316 @@
+import {
+  addDaysToIsoDate,
+  buildOfficial16318SmsUri,
+  buildOfficialPortalUrl,
+  calculateBookingWindow,
+  getDhakaTodayIso,
+} from './booking-window';
+import {
+  DATASET_REVISION,
+  findTrainsBetween,
+  STATION_BY_ID,
+  STATIONS,
+  TRAIN_BY_NUMBER,
+  TRAINS,
+} from './br-data';
+import { getStationBoardEntries, locateCoachOnPlatform } from './station-board';
+import type { SeatClassCode, Station } from './types';
+
+export type RailIntent = 'COACH_POSITION' | 'DROP_WINDOW' | 'STATION_BOARD' | 'ROUTE_SEARCH' | 'UNKNOWN';
+
+export interface RailAssistantAnswer {
+  intent: RailIntent;
+  answerBn: string;
+  answerEn: string;
+  portalUrl?: string;
+  smsUri?: string;
+  suggestedAction?: {
+    tab: 'home' | 'split' | 'board';
+    trainNumber?: string;
+    fromStationId?: string;
+    toStationId?: string;
+  };
+  asOf: string;
+  datasetRevision: string;
+  sameCoachVerified: false;
+  ticketConfirmed: false;
+}
+
+const BN_DIGITS: Record<string, string> = {
+  '০': '0',
+  '১': '1',
+  '২': '2',
+  '৩': '3',
+  '৪': '4',
+  '৫': '5',
+  '৬': '6',
+  '৭': '7',
+  '৮': '8',
+  '৯': '9',
+};
+
+const BN_COACH_MAP: Array<[RegExp, string]> = [
+  [/\b(?:chha|ছ)\b/i, 'CHHA'],
+  [/\b(?:cha|চ)\b/i, 'CHA'],
+  [/\b(?:gha|ঘ)\b/i, 'GHA'],
+  [/\b(?:kha|খ)\b/i, 'KHA'],
+  [/\b(?:jha|ঝ)\b/i, 'JHA'],
+  [/\b(?:umo|ঙ)\b/i, 'UMO'],
+  [/\b(?:tha|ঠ)\b/i, 'THA'],
+  [/\b(?:ka|ক)\b/i, 'KA'],
+  [/\b(?:ga|গ)\b/i, 'GA'],
+  [/\b(?:ja|জ)\b/i, 'JA'],
+  [/\b(?:ta|ট)\b/i, 'TA'],
+];
+
+export function normalizeBengaliDigits(text: string): string {
+  return text.replace(/[০-৯]/g, (ch) => BN_DIGITS[ch] ?? ch);
+}
+
+function detectDateFromQuery(normalized: string, now: Date): string {
+  const iso = normalized.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+  if (iso) return iso[1];
+
+  const today = getDhakaTodayIso(now);
+  if (/আগামীকাল|কাল|tomorrow/i.test(normalized)) {
+    return addDaysToIsoDate(today, 1);
+  }
+  if (/পরশু|day after/i.test(normalized)) {
+    return addDaysToIsoDate(today, 2);
+  }
+  if (/আজ|today/i.test(normalized)) {
+    return today;
+  }
+
+  // Relative weekday (e.g. "শুক্রবার" / "friday")
+  const weekdays: Array<[RegExp, number]> = [
+    [/রবিবার|রবি|sunday/i, 0],
+    [/সোমবার|সোম|monday/i, 1],
+    [/মঙ্গলবার|মঙ্গল|tuesday/i, 2],
+    [/বুধবার|বুধ|wednesday/i, 3],
+    [/বৃহস্পতিবার|বৃহস্পতি|thursday/i, 4],
+    [/শুক্রবার|শুক্র|friday/i, 5],
+    [/শনিবার|শনি|saturday/i, 6],
+  ];
+  const [y, m, d] = today.split('-').map(Number);
+  const currentDow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  for (const [re, targetDow] of weekdays) {
+    if (re.test(normalized)) {
+      let diff = (targetDow - currentDow + 7) % 7;
+      if (diff === 0) diff = 7;
+      return addDaysToIsoDate(today, diff);
+    }
+  }
+  return addDaysToIsoDate(today, 7);
+}
+
+function extractStationsInOrder(normalized: string): Station[] {
+  const lower = normalized.toLowerCase();
+  const hits: Array<{ idx: number; len: number; station: Station }> = [];
+
+  for (const st of STATIONS) {
+    const terms = [st.nameEn, st.nameBn.replace(/\s*\(.*?\)/g, ''), st.portalName.replace(/_/g, ' '), ...st.aliases]
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => s.length >= 3);
+
+    let bestIdx = -1;
+    let bestLen = 0;
+    for (const term of terms) {
+      const idx = lower.indexOf(term);
+      if (idx !== -1 && (bestIdx === -1 || idx < bestIdx || (idx === bestIdx && term.length > bestLen))) {
+        bestIdx = idx;
+        bestLen = term.length;
+      }
+    }
+    if (bestIdx !== -1) {
+      hits.push({ idx: bestIdx, len: bestLen, station: st });
+    }
+  }
+
+  hits.sort((a, b) => a.idx - b.idx || b.len - a.len);
+  const deduped: Station[] = [];
+  for (const h of hits) {
+    if (!deduped.some((s) => s.id === h.station.id)) {
+      deduped.push(h.station);
+    }
+  }
+  return deduped;
+}
+
+function extractTrainFromQuery(normalized: string) {
+  const numMatch = normalized.match(/\b(\d{3})\b/);
+  if (numMatch && TRAIN_BY_NUMBER[numMatch[1]]) {
+    return TRAIN_BY_NUMBER[numMatch[1]];
+  }
+  const lower = normalized.toLowerCase();
+  for (const tr of TRAINS) {
+    const shortEn = tr.nameEn.toLowerCase().replace(/\s*express\s*/i, '').trim();
+    const shortBn = tr.nameBn.replace(/\s*এক্সপ্রেস\s*/g, '').trim();
+    if ((shortEn.length >= 4 && lower.includes(shortEn)) || (shortBn.length >= 3 && normalized.includes(shortBn))) {
+      return tr;
+    }
+  }
+  return null;
+}
+
+function extractSeatClass(normalized: string): SeatClassCode {
+  if (/ac_b|ac berth|এসি বার্থ/i.test(normalized)) return 'AC_B';
+  if (/ac_s|ac seat|এসি সিট/i.test(normalized)) return 'AC_S';
+  if (/s_chair|shovan chair|শোভন চেয়ার/i.test(normalized)) return 'S_CHAIR';
+  if (/shulov|সুলভ/i.test(normalized)) return 'SHULOV';
+  return 'SNIGDHA';
+}
+
+/**
+ * Deterministic zero-cost Bangla/English Rail Assistant.
+ * Runs 100% offline in browser AND backs POST /api/v1/ai/ask in Cloudflare Worker.
+ */
+export function answerRailQuery(rawQuery: string, now: Date = new Date()): RailAssistantAnswer {
+  const asOf = now.toISOString();
+  const normalized = normalizeBengaliDigits(rawQuery.trim());
+  const train = extractTrainFromQuery(normalized);
+  const stations = extractStationsInOrder(normalized);
+  const dateIso = detectDateFromQuery(normalized, now);
+  const seatClass = extractSeatClass(normalized);
+
+  // 1. Coach position intent ("৭০৫ এর CHA বগি কোথায়?" / "coach position")
+  if (/বগি|কোচ|coach|platform|প্ল্যাটফর্ম/i.test(normalized) && train) {
+    let coachCode = 'CHA';
+    for (const [re, code] of BN_COACH_MAP) {
+      if (re.test(normalized)) {
+        coachCode = code;
+        break;
+      }
+    }
+    const pos = locateCoachOnPlatform(train, coachCode);
+    if (pos) {
+      return {
+        intent: 'COACH_POSITION',
+        answerBn: `🚃 ${train.nameBn} (${train.number})-এর ${pos.coach.code} (${pos.coach.labelBn}) বগি ইঞ্জিন থেকে #${pos.positionFromEngine} নম্বরে (${pos.platformZoneBn}, মোট ${pos.totalCoaches} ইউনিট)। প্ল্যাটফর্মে ইঞ্জিনের দিক দেখে দাঁড়াবেন।`,
+        answerEn: `🚃 On ${train.nameEn} (${train.number}), coach ${pos.coach.code} is #${pos.positionFromEngine} behind Engine (${pos.platformZoneEn}, ${pos.totalCoaches} units total). Verify locomotive direction on platform.`,
+        smsUri: buildOfficial16318SmsUri(train.number),
+        suggestedAction: { tab: 'board', trainNumber: train.number },
+        asOf,
+        datasetRevision: DATASET_REVISION,
+        sameCoachVerified: false,
+        ticketConfirmed: false,
+      };
+    }
+  }
+
+  // 2. Ticket drop window intent ("কখন খুলবে" / "drop" / "advance" / "টিকিট ছাড়বে")
+  if (/কখন|খুলবে|ছাড়বে|drop|window|advance|স্নাইপার|৭ দিন/i.test(normalized) && (train || stations.length >= 2)) {
+    const matchedTrain = train ?? (stations.length >= 2 ? findTrainsBetween(stations[0].id, stations[1].id)[0] : null);
+    const zone = matchedTrain?.zone ?? stations[1]?.zone ?? 'west';
+    const win = calculateBookingWindow(dateIso, zone, now);
+    const fromSt = stations[0] ?? (matchedTrain ? STATION_BY_ID[matchedTrain.stops[0].stationId] : STATION_BY_ID.dhaka);
+    const toSt =
+      stations[1] ??
+      (matchedTrain ? STATION_BY_ID[matchedTrain.stops[matchedTrain.stops.length - 1].stationId] : STATION_BY_ID.santahar);
+    const portalUrl = fromSt && toSt ? buildOfficialPortalUrl(fromSt, toSt, dateIso, seatClass) : undefined;
+
+    return {
+      intent: 'DROP_WINDOW',
+      answerBn: `🎯 ${dateIso} তারিখের যাত্রার (${matchedTrain ? `${matchedTrain.nameBn} ${matchedTrain.number}` : `${fromSt.nameBn} → ${toSt.nameBn}`}) টিকিট খুলবে: ${win.opensAtDhakaLabel} (${win.ruleLabelBn})। অবস্থা: ${win.isOpenNow ? 'এখন খোলা আছে!' : 'অপেক্ষমাণ'}।`,
+      answerEn: `🎯 Tickets for ${dateIso} (${matchedTrain ? `${matchedTrain.nameEn} ${matchedTrain.number}` : `${fromSt.nameEn} → ${toSt.nameEn}`}) open at ${win.opensAtDhakaLabel} (${win.ruleLabelEn}). Status: ${win.isOpenNow ? 'OPEN NOW' : 'Upcoming'}.`,
+      portalUrl,
+      smsUri: matchedTrain ? buildOfficial16318SmsUri(matchedTrain.number) : undefined,
+      suggestedAction: { tab: 'home', trainNumber: matchedTrain?.number, fromStationId: fromSt.id, toStationId: toSt.id },
+      asOf,
+      datasetRevision: DATASET_REVISION,
+      sameCoachVerified: false,
+      ticketConfirmed: false,
+    };
+  }
+
+  // 3. Station board intent ("বোর্ড" / "board" / "কোন ট্রেন") with 1 station
+  if (/বোর্ড|board|স্টেশনে|আগমন|প্রস্থান/i.test(normalized) && stations.length >= 1) {
+    const st = stations[0];
+    const dhaka = new Date(now.getTime() + 6 * 60 * 60 * 1000);
+    const mins = dhaka.getUTCHours() * 60 + dhaka.getUTCMinutes();
+    const dow = dhaka.getUTCDay();
+    const entries = getStationBoardEntries(st.id, mins, dow, 180).slice(0, 5);
+    const summaryBn =
+      entries.length > 0
+        ? entries.map((e) => `${e.trainNameBn} (${e.trainNumber}) ${e.departure ?? e.arrival}`).join(' · ')
+        : 'আগামী ৩ ঘণ্টায় নির্ধারিত আন্তঃনগর ট্রেন নেই';
+    const summaryEn =
+      entries.length > 0
+        ? entries.map((e) => `${e.trainNameEn} (${e.trainNumber}) ${e.departure ?? e.arrival}`).join(' · ')
+        : 'No scheduled intercity trains within ±3h';
+
+    return {
+      intent: 'STATION_BOARD',
+      answerBn: `🚉 ${st.nameBn} স্টেশন বোর্ড (±৩ ঘণ্টা): ${summaryBn}।`,
+      answerEn: `🚉 ${st.nameEn} Station Board (±3h): ${summaryEn}.`,
+      suggestedAction: { tab: 'board' },
+      asOf,
+      datasetRevision: DATASET_REVISION,
+      sameCoachVerified: false,
+      ticketConfirmed: false,
+    };
+  }
+
+  // 4. Route search intent (2 stations detected!)
+  if (stations.length >= 2) {
+    const [fromSt, toSt] = stations;
+    const trains = findTrainsBetween(fromSt.id, toSt.id);
+    const portalUrl = buildOfficialPortalUrl(fromSt, toSt, dateIso, seatClass);
+    if (trains.length > 0) {
+      const topListBn = trains
+        .slice(0, 4)
+        .map((tr) => {
+          const dep = tr.stops.find((s) => s.stationId === fromSt.id)?.departure ?? '';
+          return `${tr.nameBn} (${tr.number}) ${dep}`;
+        })
+        .join(', ');
+      const topListEn = trains
+        .slice(0, 4)
+        .map((tr) => {
+          const dep = tr.stops.find((s) => s.stationId === fromSt.id)?.departure ?? '';
+          return `${tr.nameEn} (${tr.number}) ${dep}`;
+        })
+        .join(', ');
+      const hubs = trains[0].priorityHubIds
+        .slice(0, 3)
+        .map((id) => STATION_BY_ID[id]?.nameBn ?? id)
+        .join(', ');
+
+      return {
+        intent: 'ROUTE_SEARCH',
+        answerBn: `🚆 ${fromSt.nameBn} → ${toSt.nameBn} রুটে ${trains.length}টি আন্তঃনগর ট্রেন আছে: ${topListBn}। সরাসরি সিট না পেলে প্রধান স্প্লিট হাব (${hubs}) যাচাই করুন। (একসঙ্গে বসা পোর্টালে যাচাই করতে হবে।)`,
+        answerEn: `🚆 Found ${trains.length} intercity trains for ${fromSt.nameEn} → ${toSt.nameEn}: ${topListEn}. Check priority split hubs (${hubs}) if direct seats are full. Verify coach/seat availability on the official portal.`,
+        portalUrl,
+        smsUri: buildOfficial16318SmsUri(trains[0].number),
+        suggestedAction: { tab: 'split', trainNumber: trains[0].number, fromStationId: fromSt.id, toStationId: toSt.id },
+        asOf,
+        datasetRevision: DATASET_REVISION,
+        sameCoachVerified: false,
+        ticketConfirmed: false,
+      };
+    }
+
+    return {
+      intent: 'ROUTE_SEARCH',
+      answerBn: `ℹ️ ${fromSt.nameBn} → ${toSt.nameBn} রুটে সরাসরি আন্তঃনগর ট্রেন পাওয়া যায়নি। কাছাকাছি বড় জংশন দিয়ে খুঁজে দেখুন বা অফিশিয়াল পোর্টালে যাচাই করুন।`,
+      answerEn: `ℹ️ No direct intercity train found in offline schedule for ${fromSt.nameEn} → ${toSt.nameEn}. Try a nearby major junction or verify on the official portal.`,
+      portalUrl,
+      asOf,
+      datasetRevision: DATASET_REVISION,
+      sameCoachVerified: false,
+      ticketConfirmed: false,
+    };
+  }
+
+  return {
+    intent: 'UNKNOWN',
+    answerBn:
+      '💡 উদাহরণ হিসেবে জিজ্ঞাসা করুন: "ঢাকা থেকে সান্তাহার ট্রেন", "৭০৫ এর CHA বগি কোথায়?", "৭৫৩ টিকিট কখন খুলবে?", অথবা "ঢাকা স্টেশন বোর্ড"।',
+    answerEn:
+      '💡 Try asking: "Dhaka to Santahar trains", "Where is coach CHA on 705?", "When do tickets open for 753?", or "Dhaka station board".',
+    asOf,
+    datasetRevision: DATASET_REVISION,
+    sameCoachVerified: false,
+    ticketConfirmed: false,
+  };
+}

@@ -219,3 +219,32 @@ export interface LocalVaultTicket {
   notes: string;
   createdAt: string;
 }
+
+export type PaymentMethod = 'bkash' | 'nagad' | 'rocket';
+export type PaymentStatus = 'pending' | 'approved' | 'rejected';
+
+export interface PaymentRequest {
+  id: string;
+  userId: string;
+  userName?: string;
+  userEmail?: string;
+  planTier: 'pro';
+  durationDays: 30 | 90 | 365;
+  amountBdt: number;
+  method: PaymentMethod;
+  senderLast4: string;
+  trxId: string;
+  status: PaymentStatus;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  note: string;
+  createdAt: string;
+}
+
+export interface BillingConfig {
+  billingEnabled: boolean;
+  bkashNumber: string | null;
+  nagadNumber: string | null;
+  rocketNumber: string | null;
+  plans: Array<{ durationDays: 30 | 90 | 365; amountBdt: number; labelBn: string; labelEn: string }>;
+}

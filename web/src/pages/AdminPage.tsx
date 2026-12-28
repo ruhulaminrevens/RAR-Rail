@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import type { PlanTier, PublicUser, RouteNotice, UserRole, UserStatus } from '../../../shared/types';
+import type { PaymentRequest, PlanTier, PublicUser, RouteNotice, UserRole, UserStatus } from '../../../shared/types';
 import type { Lang } from '../i18n';
 import { api } from '../lib/api';
 
 export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: PublicUser }) {
   const [users, setUsers] = useState<PublicUser[]>([]);
   const [notices, setNotices] = useState<RouteNotice[]>([]);
+  const [payments, setPayments] = useState<PaymentRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
 
@@ -19,9 +20,14 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
   async function refreshAll() {
     setLoading(true);
     try {
-      const [uRes, nRes] = await Promise.all([api.adminListUsers(), api.adminListNotices()]);
+      const [uRes, nRes, pRes] = await Promise.all([
+        api.adminListUsers(),
+        api.adminListNotices(),
+        api.adminListPayments().catch(() => ({ payments: [] })),
+      ]);
       setUsers(uRes.users);
       setNotices(nRes.notices);
+      setPayments(pRes.payments);
     } catch {
       setFeedback('Could not load admin data.');
     } finally {
@@ -41,22 +47,43 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
     try {
       const res = await api.adminUpdateUser(userId, patch);
       setUsers((prev) => prev.map((u) => (u.id === userId ? res.user : u)));
-      setFeedback('✅ User updated successfully.');
+      setFeedback('User updated successfully.');
     } catch (err) {
       setFeedback(err instanceof Error ? err.message : 'Update failed.');
+    }
+  }
+
+  async function handleReviewPayment(paymentId: string, action: 'approve' | 'reject') {
+    setFeedback(null);
+    try {
+      const res = await api.adminReviewPayment(paymentId, action);
+      setFeedback(
+        action === 'approve'
+          ? `Payment approved — Pro upgraded until ${res.planExpiresAt?.slice(0, 10) ?? 'active'}.`
+          : 'Payment request rejected.',
+      );
+      await refreshAll();
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Payment review failed.');
     }
   }
 
   async function handleAddNotice(e: FormEvent) {
     e.preventDefault();
     try {
-      const res = await api.adminCreateNotice({ titleBn, titleEn: titleEn || titleBn, bodyBn, bodyEn: bodyEn || bodyBn, severity });
+      const res = await api.adminCreateNotice({
+        titleBn,
+        titleEn: titleEn || titleBn,
+        bodyBn,
+        bodyEn: bodyEn || bodyBn,
+        severity,
+      });
       setNotices((prev) => [res.notice, ...prev]);
       setTitleBn('');
       setTitleEn('');
       setBodyBn('');
       setBodyEn('');
-      setFeedback('✅ Route notice published.');
+      setFeedback('Route notice published.');
     } catch {
       setFeedback('Failed to publish notice.');
     }
@@ -68,6 +95,7 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
   }
 
   const pendingUsers = users.filter((u) => u.status === 'pending');
+  const pendingPayments = payments.filter((p) => p.status === 'pending');
 
   return (
     <>
@@ -75,12 +103,12 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
         <div className="card-header">
           <div>
             <h1 className="section-title">
-              🛡️ {lang === 'bn' ? 'সুপার অ্যাডমিন প্যানেল — ইউজার অনুমোদন ও প্ল্যান' : 'Super Admin — User Approval & Subscription Control'}
+              🛡️ {lang === 'bn' ? 'সুপার অ্যাডমিন প্যানেল — ইউজার অনুমোদন ও পেমেন্ট' : 'Super Admin — Approval & Subscriptions'}
             </h1>
             <p className="muted" style={{ margin: '2px 0 0' }}>
               {lang === 'bn'
-                ? 'নতুন রেজিস্ট্রেশন অনুমোদন করুন, ফ্যামিলি ফ্রি বা পেইড প্রো মেয়াদ সেট করুন, এবং রেলওয়ে নোটিশ প্রকাশ করুন।'
-                : 'Approve pending registrations, assign Family Free or Paid Pro tiers with expiry dates, and manage BR route notices.'}
+                ? 'নতুন রেজিস্ট্রেশন অনুমোদন করুন, bKash/Nagad পেমেন্ট ভেরিফাই করে Pro চালু করুন এবং রেলওয়ে নোটিশ প্রকাশ করুন।'
+                : 'Approve pending registrations, verify bKash/Nagad/Rocket TrxIDs for Pro upgrades, and publish BR route notices.'}
             </p>
           </div>
           <button type="button" className="btn btn-sm" onClick={refreshAll}>
@@ -94,15 +122,15 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
             <div className="mono" style={{ fontSize: '1.35rem', fontWeight: 800 }}>{users.length}</div>
           </div>
           <div className="card-subtle">
-            <div className="muted">{lang === 'bn' ? 'অনুমোদনের অপেক্ষায়' : 'Pending Approval'}</div>
+            <div className="muted">{lang === 'bn' ? 'অনুমোদনের অপেক্ষায় ইউজার' : 'Pending Approvals'}</div>
             <div className="mono" style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--warning)' }}>
               {pendingUsers.length}
             </div>
           </div>
           <div className="card-subtle">
-            <div className="muted">{lang === 'bn' ? 'সক্রিয় নোটিশ' : 'Active Notices'}</div>
-            <div className="mono" style={{ fontSize: '1.35rem', fontWeight: 800 }}>
-              {notices.filter((n) => n.active).length}
+            <div className="muted">{lang === 'bn' ? 'পেন্ডিং পেমেন্ট (TrxID)' : 'Pending Payments'}</div>
+            <div className="mono" style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--brand)' }}>
+              {pendingPayments.length}
             </div>
           </div>
         </div>
@@ -208,6 +236,85 @@ export function AdminPage({ lang, currentUser }: { lang: Lang; currentUser: Publ
                     </tr>
                   );
                 })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Manual bKash / Nagad / Rocket Payment Verification Queue */}
+      <section className="card">
+        <div className="card-header">
+          <div>
+            <h2 className="section-title">
+              💳 {lang === 'bn' ? 'পেমেন্ট ভেরিফিকেশন কিউ (bKash / Nagad / Rocket)' : 'Subscription Payment Verification Queue'}
+            </h2>
+            <p className="muted" style={{ margin: '2px 0 0' }}>
+              {lang === 'bn'
+                ? 'TrxID মিলিয়ে ১ ক্লিকে Approve করলে ইউজারের Pro প্ল্যান ও মেয়াদ অটোমেটিক আপডেট হবে।'
+                : 'Verify TrxID & click Approve to atomically upgrade user to Pro and extend plan expiry.'}
+            </p>
+          </div>
+          <span className="badge badge-info">{payments.length} Total</span>
+        </div>
+
+        {payments.length === 0 ? (
+          <p className="muted" style={{ margin: 0 }}>
+            {lang === 'bn' ? 'কোনো পেমেন্ট রিকোয়েস্ট এখনো জমা পড়েনি।' : 'No payment requests submitted yet.'}
+          </p>
+        ) : (
+          <div tabIndex={0} role="region" aria-label="Payment requests table" className="table-wrapper">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>{lang === 'bn' ? 'ইউজার' : 'User'}</th>
+                  <th>{lang === 'bn' ? 'মাধ্যম ও TrxID' : 'Method & TrxID'}</th>
+                  <th>{lang === 'bn' ? 'প্ল্যান ও টাকা' : 'Plan & Amount'}</th>
+                  <th>{lang === 'bn' ? 'স্ট্যাটাস / অ্যাকশন' : 'Status / Action'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {payments.map((p) => (
+                  <tr key={p.id}>
+                    <th>
+                      <div>{p.userName ?? p.userId}</div>
+                      <div className="muted mono" style={{ fontWeight: 400 }}>{p.userEmail ?? ''}</div>
+                    </th>
+                    <td className="mono">
+                      <div>
+                        <strong>{p.method.toUpperCase()}</strong> · ****{p.senderLast4}
+                      </div>
+                      <div>TrxID: {p.trxId}</div>
+                    </td>
+                    <td className="mono">
+                      ৳{p.amountBdt} · {p.durationDays}d Pro
+                    </td>
+                    <td>
+                      {p.status === 'pending' ? (
+                        <div className="row-actions">
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => handleReviewPayment(p.id, 'approve')}
+                          >
+                            ✅ Approve Pro
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={() => handleReviewPayment(p.id, 'reject')}
+                          >
+                            ✕ Reject
+                          </button>
+                        </div>
+                      ) : (
+                        <span className={`badge ${p.status === 'approved' ? 'badge-brand' : 'badge-danger'}`}>
+                          {p.status}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
