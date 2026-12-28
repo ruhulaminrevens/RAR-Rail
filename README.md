@@ -233,11 +233,11 @@ RAR-Rail/
 ## 🗺️ Roadmap
 
 - [x] **Phase 1 — Core Family Hub & SaaS Auth Foundation (`main`)**
-  - Offline East/West timetable, Jan 1 2027 7-Day Drop Sniper, Smart Split Matrix, Station Board (±1h/24h), Platform Coach Position Guide, 8-Seat Group Booking War-Room, Offline Ticket Vault, Registration + Admin Approval (`/admin`), Cloudflare Worker + D1 + 1x Cron, CI & 15 unit tests.
-- [ ] **Phase 2 — Full Bangladesh Railway Dataset & Client-Side PDF e-Ticket Parser**
-  - Expand to 130+ intercity/commuter trains & 250+ stations; client-side `pdfjs-dist` parser to auto-extract Train, Coach, Seat, PNR, Fare & QR from official BR e-ticket PDFs strictly on-device.
-- [ ] **Phase 3 — Interactive Telegram Bot Commands & `RAR-AI` Read-Only Tools**
-  - Webhook commands (`/start`, `/drop`, `/board`, `/coach`), family group booking notifications, and read-only `RAR-AI` Bangla natural-language route queries.
+  - Offline East/West timetable, Jan 1 2027 7-Day Drop Sniper, Smart Split Matrix, Station Board (±1h/24h), Platform Coach Position Guide, 8-Seat Group Booking War-Room, Offline Ticket Vault, Registration + Admin Approval (`/admin`), Cloudflare Worker + D1 + 1x Cron, CI & unit tests.
+- [x] **Phase 2 — Bidirectional BR Dataset, Client-Side PDF e-Ticket Parser & Telegram Bot Commands**
+  - Expanded to **47 stations & 40 bidirectional East/West intercity trains** (Up & Down pairs across North Bengal, Rajshahi, Khulna, Chattogram, Cox's Bazar & Sylhet), **100% offline client-side `pdfjs-dist` BR e-Ticket PDF parser** (Zero Cloud PII), `DELETE /api/group-plans/:id`, and **Telegram Bot webhook commands** (`/start`, `/id`, `/drop`, `/coach`, `/board`, `/help`).
+- [ ] **Phase 3 — `RAR-AI` Read-Only Tools & Desktop Extension Snapshot Bridge**
+  - Read-only `RAR-AI` Bangla natural-language route queries (`rail.searchTrains`, `rail.nextDropWindow`) and optional sanitized copy/paste snapshot import from `RAR-Rail-Assist`.
 - [ ] **Phase 4 — Subscription / Manual bKash Verification & Optional Approved Live Feed Adapter**
   - Self-serve Pro plan renewal workflow in `/admin` and clean plug-in interface if an officially authorized availability feed becomes available (`LIVE_FEED_PROVIDER=disabled` by default).
 

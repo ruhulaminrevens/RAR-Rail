@@ -91,6 +91,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  deleteGroupPlan: (planId: string) =>
+    request<{ ok: boolean }>(`/api/group-plans/${planId}`, { method: 'DELETE' }),
   updateGroupSlot: (
     planId: string,
     slotId: string,

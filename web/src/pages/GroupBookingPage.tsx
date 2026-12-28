@@ -58,8 +58,8 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
         setTitle('');
         setStatusMsg(
           lang === 'bn'
-            ? '✅ ফ্যামিলি গ্রুপ বুকিং প্ল্যান তৈরি ও সিঙ্ক হয়েছে!'
-            : '✅ Family Group Booking War-Room plan created & synced!',
+            ? 'ফ্যামিলি গ্রুপ বুকিং প্ল্যান তৈরি ও সিঙ্ক হয়েছে!'
+            : 'Family Group Booking War-Room plan created & synced!',
         );
         return;
       } catch {
@@ -103,9 +103,18 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
     setTitle('');
     setStatusMsg(
       lang === 'bn'
-        ? '✅ অফলাইন গ্রুপ বুকিং প্ল্যান তৈরি হয়েছে।'
-        : '✅ Group booking plan saved locally.',
+        ? 'অফলাইন গ্রুপ বুকিং প্ল্যান তৈরি হয়েছে।'
+        : 'Group booking plan saved locally.',
     );
+  }
+
+  async function handleDeletePlan(planId: string) {
+    const next = plans.filter((p) => p.id !== planId);
+    setPlans(next);
+    saveLocalGroupPlans(next);
+    if (user && !offlineMode) {
+      await api.deleteGroupPlan(planId).catch(() => {});
+    }
   }
 
   async function handleMarkSlot(
@@ -294,9 +303,19 @@ export function GroupBookingPage({ lang, user, offlineMode }: GroupBookingPagePr
                   </strong>
                 </div>
               </div>
-              <span className={`badge ${bookedSeatTotal >= plan.totalSeats ? 'badge-brand' : 'badge-warning'}`}>
-                {plan.slots.length} NID Slots
-              </span>
+              <div className="row-actions">
+                <span className={`badge ${bookedSeatTotal >= plan.totalSeats ? 'badge-brand' : 'badge-warning'}`}>
+                  {plan.slots.length} NID Slots
+                </span>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  aria-label="Delete plan"
+                  onClick={() => handleDeletePlan(plan.id)}
+                >
+                  🗑
+                </button>
+              </div>
             </div>
 
             {bookedSlots.length > 0 && bookedSeatTotal < plan.totalSeats && (

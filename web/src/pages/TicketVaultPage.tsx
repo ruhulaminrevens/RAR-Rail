@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { getDhakaTodayIso } from '../../../shared/booking-window';
 import { STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
 import type { LocalVaultTicket, SeatClassCode } from '../../../shared/types';
@@ -19,8 +19,50 @@ export function TicketVaultPage({ lang }: { lang: Lang }) {
   const [passengerCount, setPassengerCount] = useState(4);
   const [wakeUpMinutesBefore, setWakeUpMinutesBefore] = useState(15);
 
+  const [pdfImporting, setPdfImporting] = useState(false);
+  const [pdfFeedback, setPdfFeedback] = useState<string | null>(null);
+
   const totalSpend = useMemo(() => tickets.reduce((sum, tk) => sum + tk.fareBdt, 0), [tickets]);
   const totalPassengers = useMemo(() => tickets.reduce((sum, tk) => sum + tk.passengerCount, 0), [tickets]);
+
+  async function handlePdfUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setPdfImporting(true);
+    setPdfFeedback(null);
+    try {
+      const { parseBrTicketPdfFile } = await import('../lib/pdf-reader');
+      const parsed = await parseBrTicketPdfFile(file);
+      if (parsed.trainNumber && TRAIN_BY_NUMBER[parsed.trainNumber]) {
+        setTrainNumber(parsed.trainNumber);
+      }
+      if (parsed.fromStationId) setFromId(parsed.fromStationId);
+      if (parsed.toStationId) setToId(parsed.toStationId);
+      if (parsed.journeyDate) setJourneyDate(parsed.journeyDate);
+      if (parsed.classCode) setClassCode(parsed.classCode);
+      if (parsed.coach) setCoach(parsed.coach);
+      if (parsed.seats) setSeats(parsed.seats);
+      if (parsed.pnr) setPnr(parsed.pnr);
+      if (parsed.fareBdt !== null) setFareBdt(parsed.fareBdt);
+      setPassengerCount(parsed.passengerCount);
+
+      const warnSuffix = parsed.warnings.length > 0 ? ` (${parsed.warnings[0]})` : '';
+      setPdfFeedback(
+        lang === 'bn'
+          ? `PDF লোকালি পড়া হয়েছে (Confidence: ${parsed.confidence.toUpperCase()})! নিচের তথ্য মিলিয়ে "ভল্টে সেভ করুন" চাপুন।${warnSuffix}`
+          : `PDF parsed 100% locally (Confidence: ${parsed.confidence.toUpperCase()})! Review the auto-filled form below and save.${warnSuffix}`,
+      );
+    } catch {
+      setPdfFeedback(
+        lang === 'bn'
+          ? 'PDF পড়া যায়নি (পাসওয়ার্ড-সুরক্ষিত বা স্ক্যান ইমেজ হতে পারে)। তথ্যগুলো নিচে হাতে বসিয়ে সেভ করুন।'
+          : 'Could not read PDF text (file may be password-protected or scanned image). You can enter details manually below.',
+      );
+    } finally {
+      setPdfImporting(false);
+      e.target.value = '';
+    }
+  }
 
   function handleAddTicket(e: FormEvent) {
     e.preventDefault();
@@ -48,6 +90,7 @@ export function TicketVaultPage({ lang }: { lang: Lang }) {
     setTickets(next);
     saveVaultTickets(next);
     setPnr('');
+    setPdfFeedback(null);
   }
 
   function handleDelete(id: string) {
@@ -73,8 +116,8 @@ export function TicketVaultPage({ lang }: { lang: Lang }) {
             </h1>
             <p className="muted" style={{ margin: '2px 0 0' }}>
               {lang === 'bn'
-                ? 'আপনার PNR, কোচ ও সিট নম্বর শুধু আপনার ফোনের/ব্রাউজারের লোকাল স্টোরেজে থাকে—সার্ভারে কখনো আপলোড হয় না। ট্রেনের ভেতর নেটওয়ার্ক ছাড়াও দেখতে পারবেন।'
-                : 'Stored strictly on your device — PNR & personal tickets never touch the cloud. Accessible offline on the train.'}
+                ? 'অফিশিয়াল বাংলাদেশ রেলওয়ে e-Ticket PDF আপনার ফোনের ব্রাউজারেই parse হবে—কোনো PDF বা PNR কখনো সার্ভারে আপলোড হয় না।'
+                : 'Official Bangladesh Railway e-Ticket PDFs are parsed 100% locally in your browser — zero PDF or PNR bytes touch the cloud.'}
             </p>
           </div>
           <a
@@ -86,6 +129,41 @@ export function TicketVaultPage({ lang }: { lang: Lang }) {
             ↗ {lang === 'bn' ? 'অফিশিয়াল Purchase History' : 'Official Purchase History'}
           </a>
         </div>
+
+        {/* Client-Side BR PDF Ticket Importer */}
+        <div className="card-subtle" style={{ marginBottom: '16px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+          <div>
+            <strong>📄 {lang === 'bn' ? 'BR e-Ticket PDF ইমপোর্ট করুন (১০০% অফলাইন)' : 'Import Official BR e-Ticket PDF (100% Offline)'}</strong>
+            <div className="muted">
+              {lang === 'bn'
+                ? 'ট্রেন, তারিখ, কোচ, সিট, PNR ও ভাড়া অটোমেটিক ফর্মে বসে যাবে।'
+                : 'Auto-extracts Train, Date, Coach, Seats, PNR & Fare strictly on your device.'}
+            </div>
+          </div>
+          <label className="btn btn-primary btn-sm" style={{ cursor: 'pointer' }}>
+            {pdfImporting
+              ? lang === 'bn'
+                ? 'পড়া হচ্ছে...'
+                : 'Parsing PDF...'
+              : lang === 'bn'
+                ? '📂 PDF বাছাই করুন'
+                : '📂 Choose BR PDF'}
+            <input
+              type="file"
+              accept="application/pdf,.pdf"
+              style={{ display: 'none' }}
+              disabled={pdfImporting}
+              onChange={handlePdfUpload}
+            />
+          </label>
+        </div>
+
+        {pdfFeedback && (
+          <div className="notice-banner notice-info" style={{ marginBottom: '14px' }} role="status">
+            <span>📄</span>
+            <span>{pdfFeedback}</span>
+          </div>
+        )}
 
         <div className="grid-3" style={{ marginBottom: '16px' }}>
           <div className="card-subtle">
@@ -146,6 +224,10 @@ export function TicketVaultPage({ lang }: { lang: Lang }) {
               <option value="S_CHAIR">S_CHAIR</option>
               <option value="AC_S">AC_S</option>
               <option value="AC_B">AC_B</option>
+              <option value="F_BERTH">F_BERTH</option>
+              <option value="F_SEAT">F_SEAT</option>
+              <option value="SHOVAN">SHOVAN</option>
+              <option value="SHULOV">SHULOV</option>
             </select>
           </div>
           <div className="field">

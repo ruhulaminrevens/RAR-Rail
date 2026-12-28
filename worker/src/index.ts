@@ -21,6 +21,7 @@ import {
   handleCreateCheckin,
   handleCreateGroupPlan,
   handleCreateWatch,
+  handleDeleteGroupPlan,
   handleDeleteWatch,
   handleLinkTelegram,
   handleListCheckins,
@@ -29,6 +30,7 @@ import {
   handleListWatches,
   handleUpdateGroupSlot,
 } from './routes/features';
+import { handleTelegramWebhook } from './routes/telegram';
 
 function applySecurityHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
@@ -159,6 +161,11 @@ export default {
           return applySecurityHeaders(await handleListNotices(env, false));
         }
 
+        // Incoming Telegram Bot Webhook (verified via X-Telegram-Bot-Api-Secret-Token)
+        if (path === '/api/telegram/webhook' && method === 'POST') {
+          return applySecurityHeaders(await handleTelegramWebhook(request, env));
+        }
+
         // Auth endpoints
         if (path === '/api/auth/register' && method === 'POST') {
           return applySecurityHeaders(await handleRegister(request, env));
@@ -246,6 +253,10 @@ export default {
         }
         if (path === '/api/group-plans' && method === 'POST') {
           return applySecurityHeaders(await handleCreateGroupPlan(user, request, env));
+        }
+        const planDeleteMatch = path.match(/^\/api\/group-plans\/([^/]+)$/);
+        if (planDeleteMatch && method === 'DELETE') {
+          return applySecurityHeaders(await handleDeleteGroupPlan(user, planDeleteMatch[1], env));
         }
         const slotMatch = path.match(/^\/api\/group-plans\/([^/]+)\/slots\/([^/]+)$/);
         if (slotMatch && method === 'PATCH') {
