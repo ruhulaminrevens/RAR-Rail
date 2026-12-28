@@ -352,7 +352,7 @@ function PlanCard({
           <Icon name="check" />
           <div>
             {booked.map((s) => `${slotName(s)}: ${place(s)}`).join('; ')}
-            {T('। বাকিরা একই বগির পাশের সিট নিন।', '. The others should take seats next to these in the same coach.')}
+            {T('। বাকিরা আগে এই বগিতে দেখুন, না পেলে কাছের যেকোনো বগি নিন।', '. The others look in this coach first, then take any coach nearby.')}
           </div>
         </div>
       )}
