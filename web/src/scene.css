@@ -1,0 +1,594 @@
+/* The railway scene, the loading screen and the sign-in pages. The markup of .rs is in lib/scene.ts.
+   --u is one unit of the drawings in scene/, --rail the height of the track, --go the length of a second. */
+.rs {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  background: #6b833f;
+}
+.rs > * {
+  --u: min(100cqh / 640, 100cqw / 900);
+  --rail: 24cqh;
+  position: absolute;
+}
+.rs-sky {
+  inset: 0;
+  background: linear-gradient(#8fd0d3, #cfe5cf 34%, #fdeec6 56%, #fbcf9d 74%);
+}
+.rs-sun {
+  right: 16%;
+  bottom: calc(var(--rail) + 150 * var(--u));
+  width: calc(110 * var(--u));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff3cf;
+  box-shadow: 0 0 calc(90 * var(--u)) calc(30 * var(--u)) #fff0c099;
+}
+.rs-stars {
+  inset: 0 0 45%;
+  opacity: 0;
+  background:
+    radial-gradient(circle at 20% 30%, #fff 1px, #0000 1.6px) 0 0 / 170px 130px,
+    radial-gradient(circle at 70% 60%, #cfe6ff 1px, #0000 1.5px) 40px 20px / 230px 190px,
+    radial-gradient(circle at 45% 80%, #fff 1.3px, #0000 2px) 90px 60px / 310px 240px;
+}
+/* A strip of repeating tiles that moves left by exactly one tile */
+.rs-l {
+  --tw: calc(var(--w) * var(--u));
+  left: 0;
+  width: calc(100% + var(--tw));
+  height: calc(var(--h) * var(--u));
+  bottom: calc(var(--rail) + var(--y, 0) * var(--u));
+  background-repeat: repeat-x;
+  background-size: var(--tw) 100%;
+  will-change: transform;
+  animation: rs-run calc(var(--t) * var(--go, 1s)) linear infinite;
+}
+@keyframes rs-run {
+  to {
+    transform: translate3d(calc(-1 * var(--tw)), 0, 0);
+  }
+}
+.rs-clouds {
+  --w: 1500;
+  --h: 170;
+  --y: 300;
+  --t: 190;
+  opacity: 0.75;
+  background-image: url(./scene/clouds.svg);
+}
+.rs-hills {
+  --w: 1600;
+  --h: 190;
+  --y: 60;
+  --t: 110;
+  background-image: url(./scene/hills.svg);
+}
+.rs-trees {
+  --w: 1600;
+  --h: 190;
+  --y: 4;
+  --t: 42;
+  background-image: url(./scene/trees.svg);
+}
+.rs-station {
+  --w: 3200;
+  --h: 218;
+  --y: 0;
+  --t: 40;
+  background-image: url(./scene/station.svg);
+}
+.rs-poles {
+  --w: 520;
+  --h: 240;
+  --y: 8;
+  --t: 5.2;
+  background-image: url(./scene/poles.svg);
+}
+.rs-track {
+  --w: 160;
+  --h: 50;
+  --y: -46;
+  --t: 1.4;
+  background-image: url(./scene/track.svg);
+}
+.rs-field {
+  --w: 900;
+  --h: 320;
+  --t: 7;
+  height: max(var(--h) * var(--u), var(--rail) - 38 * var(--u));
+  bottom: auto;
+  top: calc(100% - var(--rail) + 38 * var(--u));
+  background-image: url(./scene/field.svg);
+}
+.rs-train {
+  left: 0;
+  bottom: var(--rail);
+  transform: translate3d(calc(var(--nose, 86cqw) - 100%), 0, 0);
+  transition: transform 1.1s cubic-bezier(0.65, 0, 0.2, 1);
+  will-change: transform;
+}
+.rs-cars {
+  display: flex;
+  animation: rs-bob 0.9s ease-in-out infinite alternate;
+}
+@keyframes rs-bob {
+  to {
+    transform: translate3d(0, calc(-1.2 * var(--u)), 0);
+  }
+}
+.rs-coach,
+.rs-engine {
+  position: relative;
+  flex: none;
+  width: calc(430 * var(--u));
+  height: calc(130 * var(--u));
+  background: url(./scene/coach.svg) 0 0 / 100% 100%;
+}
+.rs-engine {
+  width: calc(376 * var(--u));
+  background-image: url(./scene/engine.svg);
+}
+/* The windows, lit at night */
+.rs-train b {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(#ffe6a6, #ffc55c);
+  mask: url(./scene/coach-glass.svg) 0 0 / 100% 100%;
+}
+.rs-engine b {
+  mask-image: url(./scene/engine-glass.svg);
+}
+.rs-w {
+  position: absolute;
+  left: calc((var(--x) - 13) * var(--u));
+  bottom: 0;
+  width: calc(26 * var(--u));
+  aspect-ratio: 1;
+  background: url(./scene/wheel.svg) 0 0 / 100% 100%;
+  animation: rs-spin calc(0.75 * var(--go, 1s)) linear infinite;
+}
+@keyframes rs-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.rs-beam {
+  position: absolute;
+  left: calc(354 * var(--u));
+  bottom: calc(-24 * var(--u));
+  width: calc(420 * var(--u));
+  height: calc(140 * var(--u));
+  opacity: 0;
+  background: linear-gradient(90deg, #ffe9a8cc, #ffe9a800);
+  clip-path: polygon(0 47%, 100% 0, 100% 100%, 0 55%);
+}
+[data-night] .rs {
+  background: #16241f;
+}
+[data-night] .rs-sky {
+  background: linear-gradient(#071a30, #123756 36%, #35577a 58%, #8a6f86 76%);
+}
+[data-night] .rs-stars {
+  opacity: 0.8;
+}
+[data-night] .rs-sun {
+  width: calc(64 * var(--u));
+  bottom: calc(var(--rail) + 270 * var(--u));
+  background: #f3f1e2;
+  box-shadow: 0 0 calc(60 * var(--u)) calc(14 * var(--u)) #dfe9ff44;
+}
+[data-night] .rs-clouds {
+  opacity: 0.12;
+}
+[data-night] :is(.rs-hills, .rs-trees, .rs-station, .rs-poles, .rs-track, .rs-field) {
+  filter: brightness(0.4) saturate(0.65);
+}
+[data-night] :is(.rs-trees, .rs-field) {
+  filter: brightness(0.4) saturate(0.7) hue-rotate(62deg);
+}
+[data-night] .rs-hills {
+  filter: brightness(0.42) saturate(0.6) hue-rotate(195deg);
+}
+[data-night] .rs-train b,
+[data-night] .rs-beam {
+  opacity: 1;
+}
+
+/* Loading screen */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  color: #0b2f45;
+  font: 400 16px/1.45 'Anek Bangla Variable', system-ui, sans-serif;
+  --go: 0.6s;
+}
+[data-night] .splash {
+  color: #f2faff;
+}
+.splash .rs-train {
+  --nose: 90cqw;
+  animation: splash-in 1.3s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+@keyframes splash-in {
+  from {
+    transform: translate3d(calc(-100% - 440 * var(--u)), 0, 0);
+  }
+}
+.splash-top {
+  position: absolute;
+  inset: max(13dvh, 40px) 16px auto;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  animation: gate-up 0.7s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.splash-top b {
+  margin-top: 12px;
+  font-size: 30px;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.splash-top p {
+  margin: 0;
+}
+.splash-mark {
+  width: 72px;
+  padding: 15px;
+  box-sizing: border-box;
+  border-radius: 20px;
+  background: linear-gradient(135deg, #17a2c9, #0369a1);
+  box-shadow: 0 12px 30px #0a3d5e40;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.splash-line {
+  width: 168px;
+  height: 4px;
+  margin: 16px 0 10px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+.splash-line::before {
+  content: '';
+  display: block;
+  width: 45%;
+  height: 100%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #ffb52e00, #f39a12);
+  animation: splash-line 1.4s cubic-bezier(0.5, 0, 0.4, 1) infinite;
+}
+@keyframes splash-line {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(230%);
+  }
+}
+html[lang='en'] .splash [lang='bn'],
+html:not([lang='en']) .splash [lang='en'] {
+  display: none;
+}
+.splash-slow {
+  animation: splash-show 0.5s 8s backwards;
+}
+@keyframes splash-show {
+  from {
+    opacity: 0;
+  }
+}
+.splash.go {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.45s 0.3s;
+}
+.splash.go .rs-train {
+  --nose: 250cqw;
+  transition: transform 0.75s cubic-bezier(0.6, 0, 0.9, 0.6);
+}
+
+/* Sign-in pages. On phones the scene is the header, on wide screens it is half of the card. */
+.rr.gate {
+  box-sizing: border-box;
+  position: relative;
+  overflow-x: clip;
+}
+.gate-card {
+  flex: 1;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
+}
+.gate-scene {
+  position: relative;
+  /* What the form leaves free on the screen */
+  height: clamp(200px, 100dvh - 410px, 430px);
+  transition: height 0.6s cubic-bezier(0.65, 0, 0.25, 1);
+  overflow: hidden;
+  color: #0b2f45;
+}
+[data-side='right'] .gate-scene {
+  height: clamp(190px, 100dvh - 590px, 430px);
+}
+[data-night] .gate-scene {
+  color: #f2faff;
+}
+.gate-rs {
+  position: absolute;
+  inset: 0;
+}
+.gate .rs-train {
+  --nose: 88cqw;
+}
+.gate-copy {
+  position: absolute;
+  inset: max(14px, env(safe-area-inset-top)) 16px auto;
+}
+.gate-copy > :not(.brand),
+.gate-copy.r {
+  display: none;
+}
+.gate-corner {
+  position: absolute;
+  top: max(10px, env(safe-area-inset-top));
+  right: 12px;
+}
+.gate-form {
+  position: relative;
+  margin-top: -24px;
+  padding: 22px 16px max(20px, env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--sf);
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  justify-items: center;
+}
+.gate-form > * {
+  width: 100%;
+  max-width: 400px;
+}
+.gate-box,
+.gate-box form {
+  display: grid;
+  gap: 12px;
+}
+.rr .gate-box h1 {
+  font-size: 26px;
+}
+.gate-box .b1 {
+  min-height: 50px;
+  margin-top: 4px;
+}
+.gate-box .b1:disabled {
+  opacity: 0.75;
+}
+.gf {
+  position: relative;
+}
+.gf .f {
+  gap: 4px;
+}
+.gf-in {
+  position: relative;
+  display: block;
+}
+.gf-in .i {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--mu);
+  transition: color 0.2s;
+}
+.gf-in:focus-within .i {
+  color: var(--br);
+}
+.gf .gf-in input {
+  height: 50px;
+  padding: 0 46px 0 43px;
+  border-radius: 13px;
+  border-color: var(--ln);
+  background: var(--s2);
+  font-size: 16px;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.rr .gf-in input:focus-visible {
+  outline: 0;
+  border-color: var(--br);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--br) 20%, transparent);
+}
+.gf-in input:autofill {
+  -webkit-text-fill-color: var(--tx);
+  box-shadow: inset 0 0 0 60px var(--s2);
+}
+.gf-in input:autofill:focus-visible {
+  box-shadow:
+    inset 0 0 0 60px var(--s2),
+    0 0 0 4px color-mix(in srgb, var(--br) 20%, transparent);
+}
+.gf-eye {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+  color: var(--mu) !important;
+}
+.spin {
+  width: 17px;
+  height: 17px;
+  border: 2.5px solid;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: rs-spin 0.8s linear infinite;
+}
+
+@media (min-width: 900px) {
+  .rr.gate {
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .gate-card {
+    flex: none;
+    position: relative;
+    width: min(1080px, 100%);
+    height: min(660px, 100dvh - 48px);
+    min-height: 550px;
+    grid-template: 1fr / 1fr 1fr;
+    border-radius: 32px;
+    overflow: hidden;
+    background: var(--sf);
+    box-shadow:
+      0 0 0 1px var(--ln),
+      0 30px 80px light-dark(#0a3d5e2e, #0009);
+  }
+  /* The scene fills the card and shows through a window, which sweeps across when the form changes */
+  .gate-scene {
+    position: absolute;
+    inset: 0;
+    height: 100% !important;
+    z-index: 1;
+    clip-path: inset(0 50% 0 0 round 0 130px 130px 0);
+  }
+  [data-side='right'] .gate-scene {
+    clip-path: inset(0 0 0 50% round 130px 0 0 130px);
+  }
+  [data-moved][data-side='right'] .gate-scene {
+    animation: gate-right 1s cubic-bezier(0.65, 0, 0.25, 1);
+  }
+  [data-moved][data-side='left'] .gate-scene {
+    animation: gate-left 1s cubic-bezier(0.65, 0, 0.25, 1);
+  }
+  @keyframes gate-right {
+    from {
+      clip-path: inset(0 50% 0 0 round 0 130px 130px 0);
+    }
+    50% {
+      clip-path: inset(0 0 0 0 round 0 0 0 0);
+    }
+  }
+  @keyframes gate-left {
+    from {
+      clip-path: inset(0 0 0 50% round 130px 0 0 130px);
+    }
+    50% {
+      clip-path: inset(0 0 0 0 round 0 0 0 0);
+    }
+  }
+  .gate .rs-train {
+    --nose: 46cqw;
+  }
+  .gate[data-side='right'] .rs-train {
+    --nose: 97cqw;
+  }
+  .gate-copy,
+  .gate-copy.r {
+    display: grid;
+    justify-items: start;
+    gap: 6px;
+    inset: 36px auto auto 40px;
+    width: 390px;
+    transition:
+      opacity 0.35s 0.55s,
+      translate 0.6s 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .gate-copy.r {
+    left: calc(50% + 72px);
+  }
+  .gate-copy[inert] {
+    opacity: 0;
+    translate: 0 14px;
+    transition-delay: 0s;
+    transition-duration: 0.2s;
+  }
+  .gate-copy > :not(.brand) {
+    display: block;
+  }
+  .rr .gate-copy h2 {
+    margin-top: 16px;
+    font-size: 30px;
+    line-height: 1.2;
+  }
+  .gate-copy p {
+    font-size: 16px;
+  }
+  .gate-go {
+    min-height: 46px;
+    margin-top: 10px;
+    padding: 4px 22px;
+    border: 1.5px solid;
+    border-radius: 23px;
+    background: light-dark(#ffffff59, #ffffff1a);
+    font-weight: 650 !important;
+    transition: background 0.2s;
+  }
+  .gate-go:hover {
+    background: light-dark(#ffffffa6, #ffffff38);
+  }
+  .gate-form {
+    grid-area: 1 / 2;
+    margin: 0;
+    padding: 28px 56px;
+    border-radius: 0;
+    align-content: safe center;
+    overflow-y: auto;
+  }
+  .gate-form:has(.gate-box.at-left) {
+    grid-area: 1 / 1;
+  }
+  .gate-seg {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gate-box > *,
+  .gate-box form > * {
+    animation: gate-up 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .gate-box > :nth-child(2),
+  .gate-box form > :nth-child(2) {
+    animation-delay: 0.05s;
+  }
+  .gate-box form > :nth-child(3) {
+    animation-delay: 0.1s;
+  }
+  .gate-box form > :nth-child(4) {
+    animation-delay: 0.15s;
+  }
+  .gate-box form > :nth-child(5) {
+    animation-delay: 0.2s;
+  }
+}
+@keyframes gate-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rs *,
+  .splash-top,
+  .splash-line::before,
+  .gate .gate-scene {
+    animation: none !important;
+    transition: none !important;
+  }
+}
