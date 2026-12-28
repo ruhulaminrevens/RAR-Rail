@@ -20,7 +20,7 @@ import {
   trainOptions,
 } from '../lib/format';
 import { loadVaultTickets, saveVaultTickets } from '../lib/storage';
-import { useUi } from '../lib/ui';
+import { useUi, type Jump } from '../lib/ui';
 
 const PURCHASE_HISTORY_URL = 'https://eticket.railway.gov.bd/purchase-history';
 
@@ -34,10 +34,20 @@ const EMPTY_FORM = {
   alarm: '20',
 };
 
-export function TicketVaultPage() {
+export function TicketVaultPage({ jump }: { jump: Jump }) {
   const { lang, T, online, say, trip } = useUi();
   const [tickets, setTickets] = useState<LocalVaultTicket[]>(() => loadVaultTickets());
-  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, fromId: trip.from, toId: trip.to, classCode: trip.cls, journeyDate: getDhakaTodayIso() }));
+  const [form, setForm] = useState(() => ({
+    ...EMPTY_FORM,
+    trainNumber: jump.train ?? '',
+    fromId: jump.from ?? trip.from,
+    toId: jump.to ?? trip.to,
+    classCode: jump.cls ?? trip.cls,
+    journeyDate: jump.date ?? getDhakaTodayIso(),
+    coach: jump.coach ?? '',
+    seats: jump.heldSeats ?? '',
+    passengers: String(jump.seats ?? 1),
+  }));
   const [importing, setImporting] = useState(false);
   const [importNote, setImportNote] = useState<{ ok: boolean; text: string } | null>(null);
   const set = (patch: Partial<typeof form>) => setForm((prev) => ({ ...prev, ...patch }));
@@ -215,6 +225,17 @@ export function TicketVaultPage() {
 
           <form className="card" onSubmit={addTicket}>
             <h2>{T('টিকিটের তথ্য', 'Ticket details')}</h2>
+            {jump.heldSeats && (
+              <div className="note g">
+                <Icon name="check" />
+                <div>
+                  {T(
+                    'Extension থেকে ধরা সিটের তথ্য এসেছে। Payment শেষ হলে PNR আর ভাড়া লিখে সেভ করুন। তার আগে টিকিট নিশ্চিত নয়।',
+                    'The held seats came from the extension. After payment, add the PNR and fare and save. Until then it is not a ticket.',
+                  )}
+                </div>
+              </div>
+            )}
             <Pick
               label={T('ট্রেন', 'Train')}
               placeholder={T('ট্রেন বাছুন', 'Choose a train')}

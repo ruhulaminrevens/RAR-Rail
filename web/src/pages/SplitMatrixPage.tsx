@@ -3,6 +3,7 @@ import { addDaysToIsoDate, buildOfficialPortalUrl, getDhakaTodayIso } from '../.
 import { findTrainsBetween, formatFare, quoteFare, STATION_BY_ID, TRAIN_BY_NUMBER } from '../../../shared/br-data';
 import { formatClock } from '../../../shared/clock';
 import { calculateTicketNeed, isValidTrainRoute, MAX_TICKETS_PER_ID, planSplitJourney, resolveOriginDateForBoarding } from '../../../shared/planner';
+import { SEAT_COUNT_TTL_MS, type SeatCounts } from '../../../shared/extension-link';
 import { getLegTimes } from '../../../shared/rail-facts';
 import { makeSampleExtensionSnapshot, parseExtensionSnapshot } from '../../../shared/snapshot';
 import type { ObservationState, PlannerResult, SeatClassCode, SeatObservation, TrainDefinition, TrainStop } from '../../../shared/types';
@@ -10,7 +11,7 @@ import { Area, Inp, Seg, Sel } from '../components/fields';
 import { Icon } from '../components/Icon';
 import { Pick } from '../components/Pick';
 import { classOptions, formatDate, formatDuration, stationName, stopOptions, trainLabel, trainName, trainOptions } from '../lib/format';
-import { loadLastTrain, saveLastTrain } from '../lib/storage';
+import { loadLastTrain, loadSeatCounts, saveLastTrain } from '../lib/storage';
 import { useUi, type Jump } from '../lib/ui';
 
 interface CellDraft {
@@ -22,6 +23,29 @@ interface CellDraft {
 }
 
 const pairKey = (from: TrainStop, to: TrainStop) => `${from.seq}->${to.seq}`;
+
+/** Counts sent by an extension for this train, date and class, one entry per part of the journey. */
+function receivedDrafts(received: SeatCounts[], train: TrainDefinition, date: string, classCode: SeatClassCode): Record<string, CellDraft> {
+  const drafts: Record<string, CellDraft> = {};
+  for (const counts of received) {
+    const row = counts.rows.find((r) => r.train === train.number && r.classCode === classCode);
+    const from = train.stops.find((s) => s.stationId === counts.fromId);
+    const to = train.stops.find((s) => s.stationId === counts.toId);
+    if (counts.date !== date || !row || !from || !to) continue;
+    drafts[pairKey(from, to)] = {
+      state: 'KNOWN',
+      count: row.count,
+      observedAt: new Date(counts.at).toISOString(),
+      validUntil: new Date(counts.at + SEAT_COUNT_TTL_MS).toISOString(),
+      source: 'extension',
+    };
+  }
+  return drafts;
+}
+
+const dhakaClock = (at: number) => new Date(at + 6 * 60 * 60 * 1000).toISOString().slice(11, 16);
+
+const classOn = (train: TrainDefinition, wanted: SeatClassCode) => (train.classes.includes(wanted) ? wanted : train.classes[0]);
 
 /** The matrix needs a train, so it is asked for first when none was passed on or looked at before. */
 export function SplitMatrixPage({ jump }: { jump: Jump }) {
@@ -83,10 +107,11 @@ function SplitMatrix({ start, jump }: { start: TrainDefinition; jump: Jump }) {
   const [boardingDate, setBoardingDate] = useState(() => jump.date ?? addDaysToIsoDate(getDhakaTodayIso(), 7));
   const [wantedClass, setWantedClass] = useState<SeatClassCode>(jump.cls ?? 'SNIGDHA');
   const [qty, setQty] = useState(jump.seats ?? 4);
-  const classCode = train.classes.includes(wantedClass) ? wantedClass : train.classes[0];
+  const classCode = classOn(train, wantedClass);
 
   // Seat counts entered by hand or imported, keyed by "fromSeq->toSeq"
-  const [drafts, setDrafts] = useState<Record<string, CellDraft>>({});
+  const [received] = useState(loadSeatCounts);
+  const [drafts, setDrafts] = useState(() => receivedDrafts(received, train, boardingDate, classCode));
   const [sample, setSample] = useState(false);
   const [snapshotJson, setSnapshotJson] = useState('');
   const [importResult, setImportResult] = useState<{ ok: boolean; text: string } | null>(null);
@@ -94,6 +119,8 @@ function SplitMatrix({ start, jump }: { start: TrainDefinition; jump: Jump }) {
   const fromStop = train.stops.find((s) => s.stationId === fromId) ?? train.stops[0];
   const toStop = train.stops.find((s) => s.stationId === toId) ?? train.stops[train.stops.length - 1];
   const validRoute = fromStop.seq < toStop.seq;
+
+  const onRoute = received.find((c) => c.fromId === fromStop.stationId && c.toId === toStop.stationId && c.date === boardingDate);
 
   // Main hubs first, then the other stops in travel order
   const middleStops = useMemo(() => {
@@ -103,17 +130,18 @@ function SplitMatrix({ start, jump }: { start: TrainDefinition; jump: Jump }) {
       .sort((a, b) => isHub(a) - isHub(b) || a.seq - b.seq);
   }, [train, fromStop, toStop]);
 
-  function clearSeats() {
-    setDrafts({});
+  function clearSeats(nextTrain = train, date = boardingDate, wanted = wantedClass) {
+    setDrafts(receivedDrafts(received, nextTrain, date, classOn(nextTrain, wanted)));
     setSample(false);
   }
 
-  function changeTrain(number: string) {
+  function changeTrain(number: string, wanted = wantedClass) {
     const next = TRAIN_BY_NUMBER[number];
     if (!next) return;
     saveLastTrain(number);
     setTrainNumber(number);
-    clearSeats();
+    setWantedClass(wanted);
+    clearSeats(next, boardingDate, wanted);
     const has = (id: string) => next.stops.findIndex((s) => s.stationId === id);
     if (has(fromId) === -1 || has(toId) <= has(fromId)) {
       setFromId(next.stops[0].stationId);
@@ -261,7 +289,7 @@ function SplitMatrix({ start, jump }: { start: TrainDefinition; jump: Jump }) {
               placeholder={T('ট্রেন বাছুন', 'Choose a train')}
               value={train.number}
               options={trainOptions(lang, fromStop.stationId, toStop.stationId)}
-              onChange={changeTrain}
+              onChange={(number) => changeTrain(number)}
             />
             <div className="g2">
               <Sel wide label={T('উঠবেন', 'Board at')} value={fromStop.stationId} options={stopOptions(train, lang, [], true)} onChange={setFromId} />
@@ -275,7 +303,7 @@ function SplitMatrix({ start, jump }: { start: TrainDefinition; jump: Jump }) {
                 onChange={(date) => {
                   if (!date) return;
                   setBoardingDate(date);
-                  clearSeats();
+                  clearSeats(train, date);
                 }}
               />
               <Sel
@@ -285,7 +313,7 @@ function SplitMatrix({ start, jump }: { start: TrainDefinition; jump: Jump }) {
                 options={classOptions(lang, train.classes)}
                 onChange={(c) => {
                   setWantedClass(c as SeatClassCode);
-                  clearSeats();
+                  clearSeats(train, boardingDate, c as SeatClassCode);
                 }}
               />
             </div>
@@ -317,10 +345,33 @@ function SplitMatrix({ start, jump }: { start: TrainDefinition; jump: Jump }) {
             <h2>{T('সিটের তথ্য আনুন', 'Bring in seat counts')}</h2>
             <p className="mu sm">
               {T(
-                'হাব টেবিলের প্রতিটি অংশে পোর্টালের লিংক আছে। দেখে পাওয়া সংখ্যা সেখানে বসান।',
-                'Every segment in the hub table has a portal link. Enter the number you see there.',
+                'হাব টেবিলের প্রতিটি অংশে পোর্টালের লিংক আছে। দেখে পাওয়া সংখ্যা সেখানে বসান। Extension থাকলে পোর্টালে Search করে "সিট-সংখ্যা RAR Rail app-এ নিন" চাপুন, সংখ্যা নিজে বসবে।',
+                'Every segment in the hub table has a portal link. Enter the number you see there. With the extension, search on the portal and press its "সিট-সংখ্যা RAR Rail app-এ নিন" button to fill the numbers in.',
               )}
             </p>
+            {onRoute && (
+              <div className="net">
+                <b className="sm">
+                  {T('Extension থেকে আসা online সিট', 'Online seats from the extension')} · {formatClock(dhakaClock(onRoute.at))}
+                </b>
+                <div className="chips wrap">
+                  {onRoute.rows.map((r) => (
+                    <button
+                      key={`${r.train} ${r.classCode}`}
+                      type="button"
+                      className={r.train === train.number && r.classCode === classCode ? 'chip on' : 'chip'}
+                      aria-pressed={r.train === train.number && r.classCode === classCode}
+                      onClick={() => changeTrain(r.train, r.classCode)}
+                    >
+                      <b>{r.count}</b> {r.train} {r.classCode}
+                    </button>
+                  ))}
+                </div>
+                <p className="mu sm">
+                  {T('15 মিনিট পরে সংখ্যাগুলো আর ধরা হয় না, তখন আবার আনুন।', 'After 15 minutes these numbers are no longer used; bring them in again.')}
+                </p>
+              </div>
+            )}
             <button type="button" className="b2" onClick={loadDemo} disabled={!middleStops.length}>
               {T('নমুনা ডেটা লোড করুন', 'Load sample data')}
             </button>
@@ -374,7 +425,7 @@ function SplitMatrix({ start, jump }: { start: TrainDefinition; jump: Jump }) {
               <div className="note a">
                 <Icon name="info" />
                 <div className="gr">{T('এগুলো নমুনা সংখ্যা, আসল সিট নয়।', 'These are sample numbers, not real seats.')}</div>
-                <button type="button" className="b3" onClick={clearSeats}>
+                <button type="button" className="b3" onClick={() => clearSeats()}>
                   {T('মুছুন', 'Clear')}
                 </button>
               </div>

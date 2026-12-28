@@ -25,6 +25,8 @@ export interface Jump {
   cls?: SeatClassCode;
   seats?: number;
   coach?: string;
+  /** Seat numbers that an extension has just held, for the ticket form. */
+  heldSeats?: string;
 }
 
 export interface Ui {
