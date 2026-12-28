@@ -14,8 +14,8 @@ export default defineConfig({
         short_name: 'RAR Rail',
         description:
           'Bangladesh Railway ticket countdown, split journeys, seat assistant, station board, coach position and family ticket vault.',
-        theme_color: '#0a3528',
-        background_color: '#0a3528',
+        theme_color: '#1b2163',
+        background_color: '#1b2163',
         display: 'standalone',
         scope: '/',
         start_url: '/',

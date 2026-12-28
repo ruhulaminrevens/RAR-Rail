@@ -201,7 +201,7 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
           <div className="row wr sm mu">
             <span>{T('হলুদ: বাছা', 'Yellow: chosen')}</span>
             <span>{T('সবুজ: খালি', 'Green: free')}</span>
-            <span>{T('ফাঁকা ঘর: বুকড', 'Outline: booked')}</span>
+            <span>{T('ঝাপসা ঘর: বুকড', 'Dim: booked')}</span>
           </div>
         </div>
         <div className="bt">

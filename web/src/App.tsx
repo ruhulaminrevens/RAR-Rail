@@ -280,7 +280,9 @@ export function App() {
                   aria-current={p.key === current ? 'page' : undefined}
                   onClick={() => go(p.key)}
                 >
-                  <Icon name={p.icon} />
+                  <span className={`ni ${p.key}`}>
+                    <Icon name={p.icon} size={19} />
+                  </span>
                   <span className="gr">{T(p.bn, p.en)}</span>
                 </button>
               ))}
@@ -388,7 +390,10 @@ export function App() {
                 .filter((p) => !p.tab)
                 .map((p) => (
                   <button key={p.key} type="button" className="b2" onClick={() => go(p.key)}>
-                    <Icon name={p.icon} /> {T(p.bn, p.en)}
+                    <span className={`ni ${p.key}`}>
+                      <Icon name={p.icon} size={19} />
+                    </span>
+                    {T(p.bn, p.en)}
                   </button>
                 ))}
             </div>
