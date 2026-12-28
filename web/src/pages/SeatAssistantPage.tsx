@@ -570,7 +570,7 @@ export function SeatAssistantPage({ jump }: { jump: Jump }) {
       </div>
       <div className="bt">
         <button type="button" className="b1" onClick={openWithSettings}>
-          <Icon name="puzzle" /> {T('Settings সহ খুলুন', 'Open with settings')}
+          {T('Settings সহ খুলুন', 'Open with settings')}
         </button>
         <button type="button" className="b2" onClick={copySettings}>
           {T('Settings copy', 'Copy settings')}
