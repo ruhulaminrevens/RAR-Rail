@@ -8,7 +8,8 @@ interface AuthGateProps {
   user: PublicUser | null;
   onAuthenticated: (user: PublicUser) => void;
   onLogout: () => void;
-  onEnterOfflineMode: () => void;
+  /** Only passed on a device last used by an approved member. */
+  onEnterOfflineMode?: () => void;
 }
 
 export function AuthGate({
@@ -75,9 +76,6 @@ export function AuthGate({
             <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
               🔄 {lang === 'bn' ? 'স্ট্যাটাস রিফ্রেশ করুন' : 'Check Approval Status'}
             </button>
-            <button type="button" className="btn" onClick={onEnterOfflineMode}>
-              ✈️ {t.offlineContinue}
-            </button>
             <button type="button" className="btn btn-danger" onClick={onLogout}>
               {t.signOut}
             </button>
@@ -105,8 +103,8 @@ export function AuthGate({
       } else {
         setError(
           lang === 'bn'
-            ? 'সার্ভারে সংযোগ পাওয়া যায়নি। অফলাইন মোডে চালিয়ে দেখতে পারেন।'
-            : 'Could not reach server. You can continue in Offline Planner Mode.',
+            ? 'সার্ভারে সংযোগ পাওয়া যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।'
+            : 'Could not reach server. Check your connection and try again.',
         );
       }
     } finally {
@@ -230,11 +228,13 @@ export function AuthGate({
           </button>
         </form>
 
-        <div style={{ borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
-          <button type="button" className="btn" style={{ width: '100%' }} onClick={onEnterOfflineMode}>
-            ✈️ {t.offlineContinue}
-          </button>
-        </div>
+        {onEnterOfflineMode && (
+          <div style={{ borderTop: '1px solid var(--border)', paddingTop: '12px' }}>
+            <button type="button" className="btn" style={{ width: '100%' }} onClick={onEnterOfflineMode}>
+              ✈️ {t.offlineContinue}
+            </button>
+          </div>
+        )}
       </section>
     </div>
   );

@@ -14,6 +14,7 @@ export interface TelegramReplyPayload {
 
 /**
  * Pure command interpreter for RAR Rail Telegram Bot (/start, /id, /drop, /coach, /board, /help).
+ * Train commands need an approved member; /start, /help and /id stay open so a new member can link.
  * Never stores credentials or scrapes eticket.railway.gov.bd.
  */
 export function buildTelegramCommandReply(
@@ -21,6 +22,7 @@ export function buildTelegramCommandReply(
   chatId: string,
   appOrigin = 'https://rail.freebangla.com',
   now: Date = new Date(),
+  isApprovedMember = false,
 ): TelegramReplyPayload {
   const trimmed = rawText.trim();
   const [cmdRaw, ...args] = trimmed.split(/\s+/);
@@ -46,6 +48,14 @@ export function buildTelegramCommandReply(
   if (cmd === '/id') {
     return {
       text: `🪪 আপনার Telegram Chat ID: <code>${chatId}</code>\nএটি <b>RAR Rail → Settings</b>-এ বসিয়ে সেভ করুন।`,
+    };
+  }
+
+  if (['/drop', '/coach', '/board'].includes(cmd) && !isApprovedMember) {
+    return {
+      text:
+        `🔒 এই সার্ভিস শুধু অনুমোদিত সদস্যদের জন্য।\n` +
+        `অ্যাপে রেজিস্ট্রেশন করুন। অ্যাডমিন অনুমোদন করলে <b>Settings</b>-এ এই Chat ID সেভ করুন: <code>${chatId}</code>`,
     };
   }
 

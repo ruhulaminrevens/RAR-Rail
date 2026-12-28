@@ -4,7 +4,13 @@ import { AuthGate } from './components/AuthGate';
 import { NoticeBanner } from './components/NoticeBanner';
 import { COPY, type Lang } from './i18n';
 import { api } from './lib/api';
-import { clearPrivateClientCache, loadLang, saveLang } from './lib/storage';
+import {
+  canUseOfflinePlanner,
+  clearPrivateClientCache,
+  loadLang,
+  rememberApproval,
+  saveLang,
+} from './lib/storage';
 import {
   applyColorScheme,
   getStoredColorScheme,
@@ -67,11 +73,13 @@ export function App() {
         const tg = (window as TelegramWebAppWindow).Telegram?.WebApp;
         tg?.ready?.();
         const me = await api.getMe();
+        rememberApproval(me.user);
         if (me.user) {
           setUser(me.user);
         } else if (tg?.initData) {
           try {
             const tgRes = await api.loginTelegramMiniApp(tg.initData);
+            rememberApproval(tgRes.user);
             setUser(tgRes.user);
           } catch {
             // user hasn't linked telegram yet
@@ -80,8 +88,8 @@ export function App() {
         const nRes = await api.getNotices().catch(() => ({ notices: [] }));
         setNotices(nRes.notices);
       } catch {
-        // Offline or dev without worker: allow offline planner access cleanly
-        setOfflineMode(true);
+        // Server unreachable: only a device last used by an approved member gets the offline planner
+        setOfflineMode(canUseOfflinePlanner());
       } finally {
         setAuthChecked(true);
       }
@@ -116,7 +124,7 @@ export function App() {
     );
   }
 
-  // Enforce Auth & Admin Approval Gate unless user explicitly chooses Offline Planner Mode
+  // Enforce Auth & Admin Approval Gate unless an approved member is using Offline Planner Mode
   const isApproved = user?.status === 'approved';
   if (!offlineMode && !isApproved) {
     return (
@@ -124,11 +132,12 @@ export function App() {
         lang={lang}
         user={user}
         onAuthenticated={(u) => {
+          rememberApproval(u);
           setUser(u);
           setOfflineMode(false);
         }}
         onLogout={handleLogout}
-        onEnterOfflineMode={() => setOfflineMode(true)}
+        onEnterOfflineMode={canUseOfflinePlanner() ? () => setOfflineMode(true) : undefined}
       />
     );
   }

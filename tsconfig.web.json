@@ -6,5 +6,5 @@
     "types": ["vite/client"]
   },
   "include": ["web/src", "shared", "tests"],
-  "exclude": ["tests/cron.test.ts"]
+  "exclude": ["tests/cron.test.ts", "tests/telegram-webhook.test.ts"]
 }

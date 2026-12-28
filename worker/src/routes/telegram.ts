@@ -1,5 +1,5 @@
 import { buildTelegramCommandReply } from '../../../shared/telegram-commands';
-import { json } from '../auth';
+import { isPlanActive, json, mapDbUser } from '../auth';
 import type { Env } from '../env';
 
 export async function handleTelegramWebhook(request: Request, env: Env): Promise<Response> {
@@ -32,7 +32,19 @@ export async function handleTelegramWebhook(request: Request, env: Env): Promise
     return json({ ok: true, ignored: true });
   }
 
-  const reply = buildTelegramCommandReply(text, chatId, env.APP_ORIGIN ?? 'https://rail.freebangla.com');
+  const row = await env.DB.prepare(
+    `SELECT * FROM users WHERE telegram_chat_id = ? AND status = 'approved' LIMIT 1`,
+  )
+    .bind(chatId)
+    .first<Parameters<typeof mapDbUser>[0]>();
+
+  const reply = buildTelegramCommandReply(
+    text,
+    chatId,
+    env.APP_ORIGIN ?? 'https://rail.freebangla.com',
+    new Date(),
+    row ? isPlanActive(mapDbUser(row)) : false,
+  );
 
   await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
     method: 'POST',
