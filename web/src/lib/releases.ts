@@ -2,8 +2,8 @@
 export const RELEASES: ReadonlyArray<{ version: string; bn: string[]; en: string[] }> = [
   {
     version: '2.1.1',
-    bn: ['বুকিং আজকের তারিখ দিয়ে শুরু হয়, বারের পুরো নাম দেখায়', 'আজ যে ট্রেন ছেড়ে গেছে সেটা চেনা যায় আর বাছা যায় না'],
-    en: ['Booking starts on today and shows the full weekday', 'A train that has already left today is marked and cannot be chosen'],
+    bn: ['বুকিং আজকের তারিখ দিয়ে শুরু হয়, বারের পুরো নাম দেখায়', 'আজ যে ট্রেন ছেড়ে গেছে সেটা চেনা যায় আর বাছা যায় না', 'নিচের bar-এ ভাড়া এখন robot আর button-এর মাঝখানে'],
+    en: ['Booking starts on today and shows the full weekday', 'A train that has already left today is marked and cannot be chosen', 'The fare now sits in the middle of the bottom bar'],
   },
   {
     version: '2.1.0',
