@@ -1,3 +1,4 @@
+import type { BookingRuleMode } from '../../../shared/booking-window';
 import { namesOfStation, namesOfStops, SEAT_CLASS_LABELS, STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
 import { formatClock } from '../../../shared/clock';
 import { getLegTimes } from '../../../shared/rail-facts';
@@ -177,4 +178,13 @@ export function errorText(err: unknown, T: Translate): string {
     return T(ERRORS_BN[err.code] ?? 'কাজটি হয়নি। একটু পর আবার চেষ্টা করুন।', err.message);
   }
   return T('সার্ভারে সংযোগ পাওয়া যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Could not reach the server. Check your connection.');
+}
+
+export function ruleName(rule: BookingRuleMode, T: Translate): string {
+  return {
+    auto_jan2027_7day: 'Auto',
+    force_7day: T('7 দিন আগে, 8 AM', '7 days, 8 AM'),
+    eid_shift: T('ঈদ: পশ্চিম 8 AM, পূর্ব 2 PM', 'Eid: West 8 AM, East 2 PM'),
+    force_10day: T('পুরোনো 10 দিন', 'Old 10 days'),
+  }[rule];
 }

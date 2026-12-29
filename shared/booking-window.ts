@@ -1,6 +1,7 @@
 import type { BookingWindowInfo, RailwayZone, SeatClassCode, Station } from './types';
 
-export type BookingRuleMode = 'auto_jan2027_7day' | 'force_7day' | 'force_10day' | 'eid_shift';
+export const BOOKING_RULES = ['auto_jan2027_7day', 'force_7day', 'eid_shift', 'force_10day'] as const;
+export type BookingRuleMode = (typeof BOOKING_RULES)[number];
 
 const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;
 const JAN_1_2027_DHAKA_START_MS = Date.UTC(2027, 0, 1, 0, 0, 0) - DHAKA_OFFSET_MS;

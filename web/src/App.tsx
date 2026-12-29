@@ -21,7 +21,7 @@ import { useLock } from './lib/lock';
 import { applyLook, loadLook } from './lib/prefs';
 import { useLiveShare } from './lib/live-share';
 import { disablePush, refreshPush } from './lib/push';
-import { addSeatCounts, canUseOfflinePlanner, clearPrivateClientCache, loadLang, loadLastTrain, rememberApproval, saveLang } from './lib/storage';
+import { addSeatCounts, canUseOfflinePlanner, clearPrivateClientCache, loadLang, loadLastTrain, loadOpeningRule, rememberApproval, saveLang, saveOpeningRule } from './lib/storage';
 import { refreshTimetable } from './lib/timetable';
 import { applyColorScheme, getStoredColorScheme, syncColorSchemeAcrossTabs, type ColorSchemePref } from './lib/theme';
 import { PAGE_KEYS, UiContext, type Jump, type PageKey, type Trip, type Ui } from './lib/ui';
@@ -103,7 +103,7 @@ export function App() {
     date: addDaysToIsoDate(getDhakaTodayIso(), 7),
     cls: 'S_CHAIR',
     seats: 4,
-    rule: 'auto_jan2027_7day',
+    rule: loadOpeningRule(),
   }));
 
   const lock = useLock(offlineMode || user?.status === 'approved');
@@ -319,7 +319,10 @@ export function App() {
       online,
       trip,
       share,
-      setTrip: (patch) => setTripState((prev) => ({ ...prev, ...patch })),
+      setTrip: (patch) => {
+        if (patch.rule) saveOpeningRule(patch.rule);
+        setTripState((prev) => ({ ...prev, ...patch }));
+      },
     }),
     [lang, dark, translate, say, go, askChat, user, online, trip, share],
   );

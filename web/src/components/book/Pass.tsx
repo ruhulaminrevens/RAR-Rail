@@ -3,7 +3,7 @@ import { calculateBookingWindow, formatCountdownParts, getDhakaTodayIso } from '
 import { formatClock } from '../../../../shared/clock';
 import type { RailwayZone, SeatClassCode } from '../../../../shared/types';
 import type { TrainOnRoute } from '../../lib/booking';
-import { className, formatDate, stationName, trainName } from '../../lib/format';
+import { className, formatDate, ruleName, stationName, trainName } from '../../lib/format';
 import { useUi } from '../../lib/ui';
 import { Icon } from '../Icon';
 import { Roll } from '../Roll';
@@ -25,7 +25,7 @@ interface Props {
 
 /** The ticket that fills in as choices are made. It stays in view and holds the one next action. */
 export function Pass({ item, zone, cls, hub, shares, total, bought, watched, onWatch, children }: Props) {
-  const { lang, T, trip } = useUi();
+  const { lang, T, trip, go } = useUi();
   const via = hub ? item?.train.stops.find((s) => s.stationId === hub) : undefined;
   // Once the sale is open there is nothing left to be reminded of
   const canWatch = watched || calculateBookingWindow(trip.date, zone, new Date(), trip.rule).msUntilOpen > 0;
@@ -37,6 +37,11 @@ export function Pass({ item, zone, cls, hub, shares, total, bought, watched, onW
         ) : (
           <>
             <Countdown zone={zone} />
+            {trip.rule !== 'auto_jan2027_7day' && (
+              <button type="button" className="b2 ho" onClick={() => go('settings', { spot: 'set-rule' })}>
+                <Icon name="info" size={18} /> {ruleName(trip.rule, T)}
+              </button>
+            )}
             {canWatch && (
               <button type="button" className="b2 ho" aria-pressed={watched} onClick={onWatch}>
                 <Icon name={watched ? 'check' : 'bell'} size={18} /> {watched ? T('খোলার 15 ও 5 মিনিট আগে জানাবে', 'Reminds you 15 and 5 min before') : T('খোলার আগে জানান', 'Remind me before')}

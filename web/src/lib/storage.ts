@@ -1,4 +1,5 @@
 import { SEAT_COUNT_TTL_MS, type SeatCounts } from '../../../shared/extension-link';
+import { BOOKING_RULES, type BookingRuleMode } from '../../../shared/booking-window';
 import type { GroupBookingPlan, LocalVaultTicket, PublicUser } from '../../../shared/types';
 import { clearTrainLists } from './trains';
 
@@ -8,6 +9,7 @@ const LAST_TRAIN_KEY = 'rar-rail-last-train';
 const SEAT_COUNTS_KEY = 'rar-rail-seat-counts-v1';
 const MY_SEAT_KEY = 'rar-rail-my-seat';
 const LANG_KEY = 'rar-rail-lang';
+const OPENING_RULE_KEY = 'rar-rail-opening-rule';
 const APPROVED_DEVICE_KEY = 'rar-rail-approved-device-v1';
 
 export function loadVaultTickets(): LocalVaultTicket[] {
@@ -149,5 +151,23 @@ export function saveLang(lang: 'bn' | 'en'): void {
     localStorage.setItem(LANG_KEY, lang);
   } catch {
     // ignore
+  }
+}
+
+/** How ticket opening days are worked out: by the calendar unless the person chose a rule in Settings. */
+export function loadOpeningRule(): BookingRuleMode {
+  try {
+    const saved = localStorage.getItem(OPENING_RULE_KEY);
+    return BOOKING_RULES.find((rule) => rule === saved) ?? 'auto_jan2027_7day';
+  } catch {
+    return 'auto_jan2027_7day';
+  }
+}
+
+export function saveOpeningRule(rule: BookingRuleMode): void {
+  try {
+    localStorage.setItem(OPENING_RULE_KEY, rule);
+  } catch {
+    // ignore storage quota failure
   }
 }
