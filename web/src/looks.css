@@ -472,6 +472,7 @@
 .jb .pick,
 .jb .f > input,
 .jb .f > select,
+.jb-d,
 .jb-n {
   background: var(--s2);
   color: var(--tx);
@@ -481,7 +482,9 @@
 .jb-n {
   border-radius: var(--r2);
 }
-.jb-n button {
+.jb-n button,
+.jb-d > button,
+.jb-d svg {
   color: var(--br);
 }
 .jb-swap {
@@ -508,6 +511,7 @@
   .jb .pick,
   .jb .f > input,
   .jb .f > select,
+  .jb-d,
   .jb-n {
     background: light-dark(#fff, var(--s2));
   }

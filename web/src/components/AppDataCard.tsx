@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { BOOKING_RULES, type BookingRuleMode } from '../../../shared/booking-window';
 import { checkForUpdate, clearAndReload, sizeText, storedBytes, useUpdateReady } from '../lib/app-update';
-import { formatDate } from '../lib/format';
+import { formatDate, ruleName } from '../lib/format';
 import { useUi } from '../lib/ui';
 import { CardHead } from './CardHead';
 import { Icon } from './Icon';
@@ -10,7 +11,7 @@ const releasedOn = new Date(__APP_RELEASED_AT__).toLocaleDateString('en-CA', { t
 
 /** Which version runs here, a fresh copy of the server's data, and the app files kept on this device. */
 export function AppDataCard({ onSync }: { onSync: () => Promise<boolean> }) {
-  const { T, say } = useUi();
+  const { T, say, trip, setTrip } = useUi();
   const updateReady = useUpdateReady();
   const [busy, setBusy] = useState<'check' | 'sync' | 'clear' | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -71,6 +72,18 @@ export function AppDataCard({ onSync }: { onSync: () => Promise<boolean> }) {
               <Icon name="refresh" /> {busy === 'check' ? T('দেখা হচ্ছে', 'Checking') : T('আপডেট দেখুন', 'Check for update')}
             </button>
           )}
+        </SetRow>
+        <SetRow
+          title={T('টিকিট খোলার নিয়ম', 'Ticket opening rule')}
+          hint={T('Auto তারিখ দেখে নিজে হিসাব করে। শুধু রেলওয়ে আলাদা নিয়ম দিলে বদলান।', 'Auto works it out from the date. Change it only when the railway announces another rule.')}
+        >
+          <select id="set-rule" className="in" aria-label={T('টিকিট খোলার নিয়ম', 'Ticket opening rule')} value={trip.rule} onChange={(e) => setTrip({ rule: e.target.value as BookingRuleMode })}>
+            {BOOKING_RULES.map((rule) => (
+              <option key={rule} value={rule}>
+                {ruleName(rule, T)}
+              </option>
+            ))}
+          </select>
         </SetRow>
         <SetRow title="Sync" hint={T('অ্যাকাউন্ট আর নোটিশ server থেকে আবার আনে', 'Loads your account and notices again')}>
           <button type="button" className="b2" disabled={busy !== null} onClick={() => void sync()}>

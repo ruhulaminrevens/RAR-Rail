@@ -25,6 +25,7 @@ const GROUPS: Array<{ bn: string; en: string; items: Item[] }> = [
       { icon: 'users', bn: 'পরিবারের সব ID-তে Run', en: 'Run all family IDs', to: ['home', { spot: 'run' }] },
       { icon: 'seat', bn: 'সিট, বগি ও retry-র নিয়ম', en: 'Seat, coach and retry rules', to: ['home', { spot: 'rules' }] },
       { icon: 'timer', bn: 'টিকিট খোলার countdown', en: 'Countdown to opening', to: ['home', { spot: 'book-pass' }] },
+      { icon: 'calendar', bn: 'টিকিট খোলার নিয়ম', en: 'Ticket opening rule', to: ['settings', { spot: 'set-rule' }] },
       { icon: 'history', bn: 'চলমান বুকিং ও এলার্ট', en: 'Bookings and alerts', to: ['home', { spot: 'book-saved' }] },
       { icon: 'puzzle', bn: 'Extension', en: 'Extension', to: ['settings', { spot: 'set-extension' }] },
     ],

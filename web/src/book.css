@@ -90,8 +90,61 @@
 .jb-swap:hover {
   background: #ffffff1f;
 }
-.jb .f:has(#book-rule) {
+/* One day back, the calendar, one day on */
+.jb-day {
   grid-column: 1 / -1;
+}
+.jb-d {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  height: 52px;
+  border-radius: var(--r2);
+  overflow: hidden;
+}
+.jb-d > button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+.jb-d > button:first-child svg {
+  transform: rotate(180deg);
+}
+.jb-d label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-inline: 1px solid var(--ln);
+}
+.jb-d label:focus-within {
+  outline: 2px solid var(--sig);
+  outline-offset: -2px;
+}
+.jb-d label span {
+  display: grid;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.jb-d label b {
+  font-size: 16px;
+}
+.jb-d small {
+  font-size: 13px;
+  color: var(--mu);
+}
+/* The real date field lies over its own words, so a tap anywhere opens the calendar */
+.jb-d input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 .jb-n {
   height: 44px;
@@ -161,15 +214,12 @@
   color: var(--on);
   font-weight: 650;
 }
-.opts-3 {
+.opts-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.opts-3 > :first-child {
-  grid-column: 1 / -1;
-}
-.opts-3 select {
+.opts-2 select {
   text-overflow: ellipsis;
 }
 
@@ -597,12 +647,13 @@
 }
 .bk-bar {
   position: fixed;
-  inset: auto 0 calc(56px + env(safe-area-inset-bottom));
+  /* It reaches a little behind the menu, so nothing shows between the two */
+  inset: auto 0 calc(48px + env(safe-area-inset-bottom));
   z-index: 7;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 12px;
+  padding: 7px 12px 11px 68px;
   background: var(--sf);
   border-top: 1px solid var(--ln);
   box-shadow: 0 -8px 20px var(--shade);
@@ -623,8 +674,16 @@
 .bk-bar .b3 {
   display: none;
 }
+/* While booking, the robot sits in the bar and never over the choices */
 .main.book ~ .fab {
-  bottom: calc(124px + env(safe-area-inset-bottom));
+  right: auto;
+  left: 6px;
+  bottom: calc(54px + env(safe-area-inset-bottom));
+}
+@media (max-width: 959px) {
+  .main.book ~ .fab.away {
+    transform: none;
+  }
 }
 
 /* Run */
@@ -830,12 +889,6 @@
   .btr > :not(.btr-m, .rd, .gr) {
     margin-left: 30px;
   }
-  .opts-3 {
-    grid-template-columns: minmax(0, 0.8fr) repeat(2, minmax(0, 1fr));
-  }
-  .opts-3 > :first-child {
-    grid-column: auto;
-  }
   .ids,
   .rules {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -881,11 +934,11 @@
   }
   .jb .jb-in {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 168px 150px 190px;
+    grid-template-columns: 330px minmax(0, 1fr) 150px 180px;
     align-items: end;
   }
   .jb-route,
-  .jb .f:has(#book-rule) {
+  .jb-day {
     grid-column: auto;
   }
   .jb .f > input,
@@ -910,6 +963,8 @@
     display: none;
   }
   .main.book ~ .fab {
+    right: 28px;
+    left: auto;
     bottom: 20px;
   }
   .tk-l {

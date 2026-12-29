@@ -1,6 +1,19 @@
 /** What changed, newest first. The first entry belongs to the version in package.json. */
 export const RELEASES: ReadonlyArray<{ version: string; bn: string[]; en: string[] }> = [
   {
+    version: '2.1.0',
+    bn: [
+      'বুকিং form ছোট হয়েছে: উপরে তারিখ, পাশে আগের দিন আর পরের দিন; Class এখন কতজনের পাশে',
+      'টিকিট খোলার নিয়ম এখন সেটিংসে, নিজে থেকে Auto থাকে',
+      'বুকিং page-এ robot নিচের bar-এ থাকে, কোনো button ঢাকে না',
+    ],
+    en: [
+      'A shorter booking form: the date on top with the day before and after, and Class next to People',
+      'The ticket opening rule is now in Settings and stays on Auto',
+      'On the booking page the robot sits in the bottom bar and covers no buttons',
+    ],
+  },
+  {
     version: '2.0.0',
     bn: [
       'পুরো app নতুন: এক পথে বুকিং, ট্রেন থেকে Run, Run থেকে টিকিট',

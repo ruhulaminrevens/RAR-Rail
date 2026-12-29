@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { BookingRuleMode } from '../../../../shared/booking-window';
+import { addDaysToIsoDate, getDhakaTodayIso } from '../../../../shared/booking-window';
 import { MAX_GROUP_SEATS } from '../../../../shared/planner';
-import { formatDate, stationName, stationOptions } from '../../lib/format';
+import type { SeatClassCode } from '../../../../shared/types';
+import { classOptions, formatDate, stationName, stationOptions } from '../../lib/format';
 import { useUi } from '../../lib/ui';
+import { Sel } from '../fields';
 import { Icon } from '../Icon';
 import { Pick } from '../Pick';
 import { Scenery } from './Scenery';
@@ -35,6 +37,7 @@ export function JourneyBar({ folded, speed }: { folded: boolean; speed: number }
         )}
       </div>
       <div className="jb-in">
+        <Day value={trip.date} onChange={(date) => setTrip({ date })} />
         <div className="jb-route">
           <Pick
             kind="station"
@@ -61,22 +64,51 @@ export function JourneyBar({ folded, speed }: { folded: boolean; speed: number }
             onChange={(to) => setTrip({ to })}
           />
         </div>
-        <label className="f">
-          <span>{T('তারিখ', 'Date')}</span>
-          <input id="book-date" type="date" required value={trip.date} onChange={(e) => e.target.value && setTrip({ date: e.target.value })} />
-        </label>
         <People value={trip.seats} onChange={(seats) => setTrip({ seats })} />
-        <label className="f">
-          <span>{T('টিকিট খোলার নিয়ম', 'Opening rule')}</span>
-          <select id="book-rule" value={trip.rule} onChange={(e) => setTrip({ rule: e.target.value as BookingRuleMode })}>
-            <option value="auto_jan2027_7day">{T('Auto', 'Auto')}</option>
-            <option value="force_7day">{T('7 দিন আগে, 8 AM', '7 days, 8 AM')}</option>
-            <option value="eid_shift">{T('ঈদ: পশ্চিম 8 AM, পূর্ব 2 PM', 'Eid: West 8 AM, East 2 PM')}</option>
-            <option value="force_10day">{T('পুরোনো 10 দিন', 'Old 10 days')}</option>
-          </select>
-        </label>
+        <Sel label="Class" value={trip.cls} options={classOptions(lang)} onChange={(cls) => setTrip({ cls: cls as SeatClassCode })} />
       </div>
     </section>
+  );
+}
+
+/** The travel day: one day back, the calendar, one day on. */
+function Day({ value, onChange }: { value: string; onChange: (date: string) => void }) {
+  const { lang, T } = useUi();
+  const [day, weekdayName] = formatDate(value, lang).split(', ');
+  return (
+    <div className="f jb-day">
+      <span id="book-date-l">{T('তারিখ', 'Date')}</span>
+      <div className="jb-d" role="group" aria-labelledby="book-date-l">
+        <button type="button" onClick={() => onChange(addDaysToIsoDate(value, -1))} disabled={value <= getDhakaTodayIso()} aria-label={T('আগের দিন', 'Previous day')}>
+          <Icon name="chevron" size={18} /> {T('আগের', 'Prev')}
+        </button>
+        <label>
+          <Icon name="calendar" size={20} />
+          <span>
+            <b>{day}</b>
+            <small>{weekdayName}</small>
+          </span>
+          <input
+            id="book-date"
+            type="date"
+            required
+            value={value}
+            aria-labelledby="book-date-l"
+            onClick={(e) => {
+              try {
+                e.currentTarget.showPicker();
+              } catch {
+                // An older browser opens its calendar by itself
+              }
+            }}
+            onChange={(e) => e.target.value && onChange(e.target.value)}
+          />
+        </label>
+        <button type="button" onClick={() => onChange(addDaysToIsoDate(value, 1))} aria-label={T('পরের দিন', 'Next day')}>
+          {T('পরের', 'Next')} <Icon name="chevron" size={18} />
+        </button>
+      </div>
+    </div>
   );
 }
 

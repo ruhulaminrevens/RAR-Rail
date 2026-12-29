@@ -5,7 +5,7 @@ import { formatClock } from '../../../../shared/clock';
 import { resolveOriginDateForBoarding } from '../../../../shared/planner';
 import type { SeatClassCode } from '../../../../shared/types';
 import { inSlot, SLOTS, type TrainOnRoute } from '../../lib/booking';
-import { className, classOptions, formatDate, formatDuration, pickCoach, stationName, trainName, weekday, type Option } from '../../lib/format';
+import { className, formatDate, formatDuration, pickCoach, stationName, trainName, weekday, type Option } from '../../lib/format';
 import { useFavourites } from '../../lib/trains';
 import { useUi } from '../../lib/ui';
 import { Clock } from '../Clock';
@@ -38,7 +38,7 @@ export interface TrainStepProps {
 
 export function TrainStep(props: TrainStepProps) {
   const { trains, train: chosen, best, slot, hub, backups, book, onPick, onSlot, onHub, onBackup, onCounts } = props;
-  const { lang, T, trip, setTrip } = useUi();
+  const { lang, T, trip } = useUi();
   const favourites = useFavourites();
   const [sort, setSort] = useState<Sort>('departure');
   const [all, setAll] = useState(false);
@@ -67,8 +67,7 @@ export function TrainStep(props: TrainStepProps) {
             </button>
           ))}
         </div>
-        <div className="opts-3">
-          <Sel label={T('Class', 'Class')} value={trip.cls} options={classOptions(lang)} onChange={(c) => setTrip({ cls: c as SeatClassCode })} />
+        <div className="opts-2">
           <Sel label={T('না পেলে, 2য় পছন্দ', 'If full, 2nd choice')} value={backups[0]} options={backupOptions} onChange={(v) => onBackup(0, v)} />
           <Sel label={T('3য় পছন্দ', '3rd choice')} value={backups[1]} options={backupOptions} onChange={(v) => onBackup(1, v)} />
         </div>
