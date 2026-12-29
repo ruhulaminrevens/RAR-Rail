@@ -47,8 +47,8 @@ export default defineConfig({
         // Cache only static UI shell and reviewed offline timetables. Never cache private /api responses.
         cacheId: 'rar-rail',
         importScripts: ['/sw-extra.js'],
-        globPatterns: ['**/*.{js,css,html}', 'assets/anek-bangla-{bengali,latin}-wght-*.woff2', 'assets/*.svg'],
-        globIgnores: ['sw-extra.js', 'assets/Train3d-*'],
+        globPatterns: ['**/*.{js,css,html}', 'assets/*.woff2', 'assets/*.svg'],
+        globIgnores: ['sw-extra.js', 'assets/Train3d-*', 'assets/LiveMap-*', 'assets/maplibre-*'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
@@ -70,6 +70,12 @@ export default defineConfig({
     outDir: 'dist/client',
     emptyOutDir: true,
     target: 'es2022',
+    rollupOptions: {
+      output: {
+        // Names of their own, so that the big map code stays out of the offline copy and React is kept over updates
+        manualChunks: (id) => (/node_modules\/maplibre-gl/.test(id) ? 'maplibre' : /node_modules\/(react|react-dom|scheduler)\//.test(id) ? 'react' : undefined),
+      },
+    },
   },
   server: {
     port: 5173,

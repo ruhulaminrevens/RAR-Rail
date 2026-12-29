@@ -33,6 +33,7 @@ export function NotifyCard({ user, onUserUpdated }: { user: PublicUser; onUserUp
   const events: Record<NotifyEvent, string> = {
     drop15: T('টিকিট খোলার 15 মিনিট আগে', '15 minutes before tickets open'),
     drop5: T('টিকিট খোলার 5 মিনিট আগে', '5 minutes before tickets open'),
+    seats: T('Run সিট ধরলে', 'A Run holds seats'),
     checkin: T('পরিবারের কেউ অবস্থান জানালে', 'A family member shares a position'),
     train: T('Follow করা ট্রেনের খবর', 'News of a train you follow'),
     arrival: T('গন্তব্যের কাছে, নামার সময়', 'Near the destination, time to get off'),

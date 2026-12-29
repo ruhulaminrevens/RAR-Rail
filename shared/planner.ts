@@ -81,7 +81,7 @@ export function isValidTrainRoute(train: TrainDefinition, fromStationId: string,
 }
 
 /**
- * Pure 1-Break Split-Journey Planner (1–4 seats per NID account rule).
+ * Pure 1-Break Split-Journey Planner for the whole group; how many IDs that takes is a separate question.
  * Priority order:
  * 1. Direct route (A -> D) if KNOWN and count >= requiredSeats.
  * 2. Valid 1-break splits (A -> H and H -> D), ranked by:
@@ -101,7 +101,7 @@ export function planSplitJourney(params: {
 }): PlannerResult {
   const { train, fromStationId, toStationId, boardingDateIso, classCode, observations } = params;
   const nowMs = params.nowMs ?? Date.now();
-  const requiredSeats = Math.max(1, Math.min(4, Math.floor(params.requiredSeats)));
+  const requiredSeats = Math.max(1, Math.min(MAX_GROUP_SEATS, Math.floor(params.requiredSeats)));
 
   const fromStop = train.stops.find((s) => s.stationId === fromStationId);
   const toStop = train.stops.find((s) => s.stationId === toStationId);

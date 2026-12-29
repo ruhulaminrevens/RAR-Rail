@@ -1,0 +1,17 @@
+/* One family for the whole app: Inter for English and digits, Noto Sans Bengali for Bangla. Only the two files
+   that the app shows are loaded. Noto draws larger than Inter, so it is brought to the same size. */
+@font-face {
+  font-family: 'RAR Sans';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/noto-sans-bengali/files/noto-sans-bengali-bengali-wght-normal.woff2') format('woff2');
+  unicode-range: U+951-952, U+964-965, U+980-9FE, U+200B-200D, U+25CC;
+  size-adjust: 95%;
+}
+@font-face {
+  font-family: 'RAR Sans';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+2000-200A, U+2010-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}

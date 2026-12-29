@@ -1,6 +1,5 @@
 import { namesOfStation, namesOfStops, SEAT_CLASS_LABELS, STATION_BY_ID, STATIONS, TRAIN_BY_NUMBER, TRAINS } from '../../../shared/br-data';
 import { formatClock } from '../../../shared/clock';
-import { ANY_COACH } from '../../../shared/planner';
 import { getLegTimes } from '../../../shared/rail-facts';
 import type { CoachPosition, PlanTier, SeatClassCode, TrainDefinition, UserRole } from '../../../shared/types';
 import type { Lang, Translate } from '../i18n';
@@ -97,7 +96,10 @@ export function stopOptions(train: TrainDefinition | undefined, lang: Lang, keep
 }
 
 export const classOptions = (lang: Lang, codes = Object.keys(SEAT_CLASS_LABELS) as SeatClassCode[]): Option[] =>
-  codes.map((code) => ({ value: code, label: `${code} · ${SEAT_CLASS_LABELS[code][lang]}` }));
+  codes.map((code) => ({ value: code, label: SEAT_CLASS_LABELS[code][lang] }));
+
+/** The class in one or two words, without the explanation in brackets. */
+export const className = (code: SeatClassCode, lang: Lang): string => SEAT_CLASS_LABELS[code][lang].replace(/ \(.*\)/, '');
 
 export function roleName(role: UserRole, T: Translate): string {
   return { admin: T('অ্যাডমিন', 'Admin'), family: T('পরিবার', 'Family'), user: T('সদস্য', 'Member') }[role];
@@ -122,12 +124,16 @@ export function pickCoach(train: TrainDefinition, wanted: string, cls?: string):
 export const coachOptions = (train: TrainDefinition | undefined): Option[] =>
   (train ? seatCoaches(train) : []).map((c) => ({ value: c.code, label: `${c.code} · ${c.classCode}`, search: c.labelBn }));
 
-export const coachName = (code: string, T: Translate): string => (code === ANY_COACH ? T('যেকোনো বগি', 'any coach') : T(`বগি ${code}`, `coach ${code}`));
-
 /** Minutes after midnight, also past the first day, as a clock time. */
 export function clockAt(minutes: number): string {
   const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
   return formatClock(`${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`);
+}
+
+/** A wait that counts down: seconds in the last hour, hours and minutes before that. */
+export function countdown(ms: number, T: Translate): string {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return seconds < 3600 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : formatDuration(Math.floor(seconds / 60), T);
 }
 
 export function delayText(minutes: number, T: Translate): string {

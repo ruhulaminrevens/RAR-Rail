@@ -79,9 +79,11 @@ export function TrainStops({
                 <div>
                   <b>{stationName(stop.stationId, lang)}</b>
                   <div className="mu sm">{T(`${stop.km} কিমি`, `${stop.km} km`)}</div>
-                  {live && !done && (
+                  {km !== null && !done && (
                     <span className="eta">
-                      {due >= minutes
+                      {!live
+                        ? T(`${formatDuration(Math.max(1, Math.round(due - minutes)), T)} পর`, `in ${formatDuration(Math.max(1, Math.round(due - minutes)), T)}`)
+                        : due >= minutes
                         ? T(`আসবে ${clockAt(due)} · ${formatDuration(Math.round(due - minutes), T)} পর`, `Expected ${clockAt(due)} · in ${formatDuration(Math.round(due - minutes), T)}`)
                         : T('যেকোনো সময় আসবে', 'Expected any moment')}
                     </span>

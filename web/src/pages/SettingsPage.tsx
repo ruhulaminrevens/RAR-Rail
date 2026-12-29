@@ -4,6 +4,8 @@ import { DATASET_REVISION } from '../../../shared/br-data';
 import type { BillingConfig, PaymentMethod, PaymentRequest, PublicUser } from '../../../shared/types';
 import { AppDataCard } from '../components/AppDataCard';
 import { Avatar } from '../components/Avatar';
+import { Swatches } from '../components/AppMenu';
+import { ExtensionCard } from '../components/ExtensionCard';
 import { CardHead } from '../components/CardHead';
 import { Inp, Seg, Sel } from '../components/fields';
 import { Icon, type IconName } from '../components/Icon';
@@ -50,6 +52,7 @@ export function SettingsPage(props: SettingsPageProps) {
     ['set-alerts', 'bell', T('এলার্ট', 'Alerts')],
     ...(signedIn ? [['set-security', 'shield', 'Security'] as [string, IconName, string]] : []),
     ['set-app', 'download', T('App ও data', 'App and data')],
+    ['set-extension', 'puzzle', 'Extension'],
     ['set-account', 'users', T('অ্যাকাউন্ট', 'Account')],
   ];
 
@@ -153,6 +156,10 @@ export function SettingsPage(props: SettingsPageProps) {
             )}
           </section>
         </div>
+      </div>
+
+      <div id="set-extension">
+        <ExtensionCard />
       </div>
     </>
   );
@@ -291,7 +298,7 @@ function LookCard({ pageNames, onChangeLang, theme, onChangeTheme }: SettingsPag
   const { lang, T } = useUi();
   const [look, setLook] = useState(loadLook);
   const change = (patch: Partial<LookPrefs>) => {
-    const next = { ...look, ...patch };
+    const next = { ...loadLook(), ...patch };
     setLook(next);
     saveLook(next);
   };
@@ -309,6 +316,10 @@ function LookCard({ pageNames, onChangeLang, theme, onChangeTheme }: SettingsPag
   return (
     <section className="card" id="set-look">
       <CardHead icon="settings" tone="b" title={T('দেখার ধরন', 'Appearance')} note={T('থিম, ভাষা, লেখা আর শুরুর page', 'Theme, language, text and start page')} />
+      <div className="set-sw">
+        <b>{T('App-এর রঙ', 'App colours')}</b>
+        <Swatches named />
+      </div>
       <div className="sets wide-c">
         <SetRow title={T('থিম', 'Theme')}>
           <Seg

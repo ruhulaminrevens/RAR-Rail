@@ -5,7 +5,8 @@ export interface SeatPrefs {
   slot: string;
   backup1: string;
   backup2: string;
-  minSeats: 'exact' | '3' | '2';
+  /** What an ID may take when no coach has all its seats. 'pairs': 4 becomes 2, and the other 2 are the next Run. */
+  minSeats: 'pairs' | '3' | '2' | 'all';
   comfort: 'strict' | 'balanced' | 'flexible';
   coach: string;
   coachFirst: string;
@@ -25,7 +26,7 @@ export const DEFAULT_SEAT_PREFS: SeatPrefs = {
   slot: '6am–12pm',
   backup1: '',
   backup2: '',
-  minSeats: 'exact',
+  minSeats: 'pairs',
   comfort: 'balanced',
   coach: 'auto',
   coachFirst: '',
@@ -51,6 +52,7 @@ export function loadSeatPrefs(): SeatPrefs {
     // Earlier versions kept these two choices as separate switches
     if (saved?.flexSeats === true) merged.comfort = 'flexible';
     else if (saved?.sameRows === true) merged.comfort = 'strict';
+    if (merged.minSeats === 'exact') merged.minSeats = 'pairs';
     return merged as unknown as SeatPrefs;
   } catch {
     return DEFAULT_SEAT_PREFS;
@@ -64,21 +66,3 @@ export function saveSeatPrefs(prefs: SeatPrefs): void {
     // the choices still work for this visit
   }
 }
-
-export interface SeatSpot {
-  row: number;
-  column: number;
-}
-
-/** Example seats for the picture: 2 + 3 seats per column, the aisle after the second row. */
-export function sampleSeats(count: number): SeatSpot[] {
-  if (count === 1) return [{ row: 0, column: 5 }];
-  if (count === 3) return [2, 3, 4].map((row) => ({ row, column: 5 }));
-  const first = [
-    { row: 0, column: 5 },
-    { row: 1, column: 5 },
-  ];
-  return count === 2 ? first : [...first, { row: 0, column: 6 }, { row: 1, column: 6 }];
-}
-
-export const seatNumber = ({ row, column }: SeatSpot): number => column * 5 + row + 1;

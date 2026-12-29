@@ -12,4 +12,4 @@ export const SCENE_HTML =
   ['clouds', 'hills', 'trees', 'station', 'poles', 'track'].map((l) => `<div class="rs-l rs-${l}"></div>`).join('') +
   `<div class="rs-train"><div class="rs-cars">${coach.repeat(4)}` +
   `<div class="rs-engine"><b></b>${wheels([46, 90, 262, 306])}<span class="rs-beam"></span></div></div></div>` +
-  '<div class="rs-l rs-field"></div></div>';
+  '<div class="rs-field"></div></div>';

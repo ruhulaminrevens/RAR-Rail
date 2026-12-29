@@ -147,6 +147,42 @@ export function plannedPosition(train: TrainDefinition, nowMs: number): PlannedP
   return null;
 }
 
+/** What the timetable says a train on its way is doing at one moment. */
+export interface PlannedMoment extends PlannedPosition {
+  /** The stop it stands at, or null while it moves. */
+  standing: PlannedStop | null;
+  before: PlannedStop;
+  /** The stop it comes to next; while it stands, the one after that. */
+  next: PlannedStop;
+  /** When it reaches `next`. */
+  nextAtMs: number;
+  /** When it leaves the stop it stands at. */
+  leavesAtMs: number | null;
+  /** Average speed between the two stops in km/h, 0 while it stands. */
+  speed: number;
+}
+
+export function plannedMoment(train: TrainDefinition, nowMs: number): PlannedMoment | null {
+  const position = plannedPosition(train, nowMs);
+  if (!position) return null;
+  const plan = plannedStops(train);
+  const minutes = runMinutes(position.runDate, nowMs);
+  // The run is under way, so there is always a stop still to come
+  const i = plan.findIndex((s) => (s.arrives ?? s.departs!) > minutes);
+  const [before, next] = [plan[i - 1], plan[i]];
+  const [left, arrives] = [before.departs ?? before.arrives!, next.arrives ?? next.departs!];
+  const standing = minutes < left ? before : null;
+  return {
+    ...position,
+    standing,
+    before,
+    next,
+    nextAtMs: runMinutesToMs(position.runDate, arrives),
+    leavesAtMs: standing && runMinutesToMs(position.runDate, left),
+    speed: standing ? 0 : ((next.km - before.km) / Math.max(1, arrives - left)) * 60,
+  };
+}
+
 export const plannedPositions = (nowMs: number): PlannedPosition[] => TRAINS.flatMap((t) => plannedPosition(t, nowMs) ?? []);
 
 /** One minute of a run, as measured by a member's phone. */

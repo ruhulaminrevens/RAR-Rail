@@ -136,7 +136,7 @@ function sideMaterial(look: CoachLook, name: string, dark: boolean): Material {
     c.fillStyle = '#fff';
     c.textBaseline = 'middle';
     c.textAlign = 'center';
-    c.font = `700 ${0.4 * m}px "Anek Bangla Variable", sans-serif`;
+    c.font = `700 ${0.4 * m}px "RAR Sans", sans-serif`;
     c.fillText(name, w / 2, up(0.28));
     if (look.code) for (const x of [3.4, 16.6]) c.fillText(look.code, x * m, up(0.28));
   });
@@ -280,7 +280,7 @@ function engine(number: string, parts: Parts, dark: boolean): Group {
     c.fillStyle = '#fff';
     c.textAlign = 'center';
     c.textBaseline = 'middle';
-    c.font = `800 ${0.8 * m}px "Anek Bangla Variable", sans-serif`;
+    c.font = `800 ${0.8 * m}px "RAR Sans", sans-serif`;
     c.fillText(number, 9.0 * m, h * 0.36);
   });
   const hoodSide = new MeshLambertMaterial({ map: hood });
@@ -385,7 +385,7 @@ function track(points: TrackPoint[], dark: boolean): Group {
   return group;
 }
 
-/** The scene around the front of the train. `place` moves the train on its track. */
+/** The scene around the front of the train. `move` puts the train on its track. */
 export function buildScene(number: string, name: string, looks: CoachLook[], dark: boolean) {
   const scene = new Scene();
   scene.add(new AmbientLight('#ffffff', dark ? 0.7 : 1.1), new HemisphereLight('#e6f3ff', '#b7ab95', dark ? 0.6 : 1.3));
@@ -399,12 +399,14 @@ export function buildScene(number: string, name: string, looks: CoachLook[], dar
   return {
     scene,
     /** `bogies` holds the front and back bogie of every vehicle, the engine first. */
-    place(bogies: Array<[TrackPoint, TrackPoint]>, line: TrackPoint[]) {
+    move(bogies: Array<[TrackPoint, TrackPoint]>) {
       vehicles.forEach((vehicle, i) => {
         const [front, back] = bogies[i];
         vehicle.position.set((front.x + back.x) / 2, (front.y + back.y) / 2, RAIL_TOP);
         vehicle.rotation.z = -Math.atan2(front.x - back.x, front.y - back.y);
       });
+    },
+    layTrack(line: TrackPoint[]) {
       if (rails) {
         scene.remove(rails);
         rails.traverse((o) => o instanceof Mesh && o.geometry.dispose());

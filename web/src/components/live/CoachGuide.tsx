@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
-import { SEAT_CLASS_LABELS } from '../../../../shared/br-data';
 import { locateCoachOnPlatform } from '../../../../shared/station-board';
-import type { CoachPosition, TrainDefinition } from '../../../../shared/types';
+import type { CoachPosition, SeatClassCode, TrainDefinition } from '../../../../shared/types';
+import { className } from '../../lib/format';
 import { useUi } from '../../lib/ui';
 import { Icon } from '../Icon';
 import { Pick } from '../Pick';
@@ -26,11 +26,11 @@ export function CoachGuide({ train, coachCode, onChange }: { train: TrainDefinit
       DINING: T('খাবার', 'Dining'),
       GUARD: T('গার্ড', 'Guard'),
     };
-    return special[c.classCode] ?? c.classCode;
+    return special[c.classCode] ?? className(c.classCode as SeatClassCode, lang);
   }
 
   function coachOption(c: CoachPosition) {
-    const label = lang === 'bn' ? c.labelBn : c.classCode in SEAT_CLASS_LABELS ? SEAT_CLASS_LABELS[c.classCode as keyof typeof SEAT_CLASS_LABELS].en : coachLabel(c);
+    const label = lang === 'bn' ? c.labelBn : coachLabel(c);
     return { value: c.code, label: `${c.code} · ${label}`, search: `${c.labelBn} ${c.classCode}` };
   }
 

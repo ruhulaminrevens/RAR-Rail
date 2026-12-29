@@ -150,7 +150,7 @@ export function FamilyPlaces({ checkins }: { checkins: FamilyCheckin[] }) {
           ))}
         </div>
       )}
-      <div className="g2">
+      <div className="g2 fit">
         <a className="b2" href={train ? buildOfficial16318SmsUri(train) : 'sms:16318'}>
           <Icon name="message" /> 16318 SMS
         </a>
