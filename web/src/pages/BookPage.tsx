@@ -63,7 +63,9 @@ export function BookPage({ jump }: { jump: Jump }) {
     void Promise.allSettled([api.getGroupPlans().then((r) => setPlans(r.plans)), api.getWatches().then((r) => setWatches(r.watches))]);
   }, [online]);
 
-  const trains = useMemo(() => trainsOnRoute(trip.from, trip.to, trip.date), [trip.from, trip.to, trip.date]);
+  // Today's trains drop out one by one as they leave
+  const minute = Math.floor(Date.now() / 60_000);
+  const trains = useMemo(() => trainsOnRoute(trip.from, trip.to, trip.date, new Date(minute * 60_000)), [trip.from, trip.to, trip.date, minute]);
   const best = suggestTrain(trains, trip.cls);
   const chosen = picked === '' ? undefined : (trains.find((t) => t.train.number === picked) ?? best);
   const train = chosen?.train;
@@ -229,12 +231,12 @@ export function BookPage({ jump }: { jump: Jump }) {
   const speed = step === 'way' ? 1 : step === 'ticket' || stage === 'held' || stage === 'paid' ? 0 : stage === 'searching' ? 3.2 : 0.35;
   // Run can be set from a day before the sale
   const startDay = formatDate(new Date(startAt - MAX_WAIT_MS + DHAKA_MS).toISOString().slice(0, 10));
-  const canRun = trains.length > 0 && !opening.isPastJourney && (!chosen || chosen.runs);
+  const canRun = trains.some((t) => t.runs) && !opening.isPastJourney && (!chosen || chosen.runs);
 
   const action =
     step === 'way' ? (
       <button type="button" className="cta" disabled={!canRun} onClick={() => show('run')}>
-        {canRun ? T('পরের ধাপ: Run', 'Next: Run') : T('এই দিনে চলে না, অন্য ট্রেন বাছুন', 'Does not run that day')}
+        {canRun ? T('পরের ধাপ: Run', 'Next: Run') : trains.some((t) => t.left) && !trains.some((t) => t.runs) ? T('আজ আর ট্রেন নেই', 'No more trains today') : chosen?.left ? T('ট্রেনটি ছেড়ে গেছে', 'This train has left') : T('এই দিনে চলে না, অন্য ট্রেন বাছুন', 'Does not run that day')}
       </button>
     ) : step === 'run' ? (
       stage === 'searching' || stage === 'armed' ? (

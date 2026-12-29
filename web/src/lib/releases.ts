@@ -1,6 +1,11 @@
 /** What changed, newest first. The first entry belongs to the version in package.json. */
 export const RELEASES: ReadonlyArray<{ version: string; bn: string[]; en: string[] }> = [
   {
+    version: '2.1.1',
+    bn: ['বুকিং আজকের তারিখ দিয়ে শুরু হয়, বারের পুরো নাম দেখায়', 'আজ যে ট্রেন ছেড়ে গেছে সেটা চেনা যায় আর বাছা যায় না'],
+    en: ['Booking starts on today and shows the full weekday', 'A train that has already left today is marked and cannot be chosen'],
+  },
+  {
     version: '2.1.0',
     bn: [
       'বুকিং form ছোট হয়েছে: উপরে তারিখ, পাশে আগের দিন আর পরের দিন; Class এখন কতজনের পাশে',

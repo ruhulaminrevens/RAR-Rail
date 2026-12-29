@@ -1,4 +1,5 @@
 /** The one booking flow: how a group is shared over IDs, which backups are proposed, and what the ID cards show. */
+import { DHAKA_OFFSET_MS, getDhakaTodayIso } from '../../../shared/booking-window';
 import { findTrainsBetween, quoteFare } from '../../../shared/br-data';
 import { launchIds, MAX_IDS_AT_ONCE } from '../../../shared/family-launch';
 import { ANY_COACH, MAX_TICKETS_PER_ID, resolveOriginDateForBoarding, splitGroupSeats } from '../../../shared/planner';
@@ -12,7 +13,10 @@ export type BookStep = 'way' | 'run' | 'ticket';
 export interface TrainOnRoute {
   train: TrainDefinition;
   leg: LegTimes;
+  /** It can still be boarded that day. */
   runs: boolean;
+  /** It is a train of today that has left the boarding station by its timetable. */
+  left: boolean;
 }
 
 /** Departure time ranges, the same four the extension knows. */
@@ -37,11 +41,15 @@ export function inSlot(departure: string, slot: string): boolean {
   return at >= range.from && at < range.from + 360;
 }
 
-export function trainsOnRoute(from: string, to: string, date: string): TrainOnRoute[] {
+export function trainsOnRoute(from: string, to: string, date: string, now = new Date()): TrainOnRoute[] {
+  const today = date === getDhakaTodayIso(now);
+  const minute = toMinutes(new Date(now.getTime() + DHAKA_OFFSET_MS).toISOString().slice(11, 16));
   return findTrainsBetween(from, to)
     .flatMap((train) => {
       const leg = getLegTimes(train, from, to);
-      return leg ? [{ train, leg, runs: resolveOriginDateForBoarding(train, from, date).runsOnOriginDate }] : [];
+      if (!leg) return [];
+      const left = today && toMinutes(leg.departure) < minute;
+      return [{ train, leg, left, runs: !left && resolveOriginDateForBoarding(train, from, date).runsOnOriginDate }];
     })
     .sort((a, b) => toMinutes(a.leg.departure) - toMinutes(b.leg.departure));
 }
