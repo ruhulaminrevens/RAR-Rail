@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { addDaysToIsoDate, getDhakaTodayIso } from '../../../../shared/booking-window';
 import { MAX_GROUP_SEATS } from '../../../../shared/planner';
 import type { SeatClassCode } from '../../../../shared/types';
-import { classOptions, formatDate, stationName, stationOptions } from '../../lib/format';
+import { classOptions, dayName, formatDate, stationName, stationOptions } from '../../lib/format';
 import { useUi } from '../../lib/ui';
 import { Sel } from '../fields';
 import { Icon } from '../Icon';
@@ -27,7 +27,7 @@ export function JourneyBar({ folded, speed }: { folded: boolean; speed: number }
             <span key={trip.to}>{stationName(trip.to, lang)}</span>
           </h1>
           <p>
-            {formatDate(trip.date, lang)} · {people}
+            {formatDate(trip.date)}, {dayName(trip.date, lang)} · {people}
           </p>
         </div>
         {folded && (
@@ -74,7 +74,6 @@ export function JourneyBar({ folded, speed }: { folded: boolean; speed: number }
 /** The travel day: one day back, the calendar, one day on. */
 function Day({ value, onChange }: { value: string; onChange: (date: string) => void }) {
   const { lang, T } = useUi();
-  const [day, weekdayName] = formatDate(value, lang).split(', ');
   return (
     <div className="f jb-day">
       <span id="book-date-l">{T('তারিখ', 'Date')}</span>
@@ -85,8 +84,8 @@ function Day({ value, onChange }: { value: string; onChange: (date: string) => v
         <label>
           <Icon name="calendar" size={20} />
           <span>
-            <b>{day}</b>
-            <small>{weekdayName}</small>
+            <b>{formatDate(value)}</b>
+            <small>{value === getDhakaTodayIso() ? T(`আজ, ${dayName(value, 'bn')}`, `Today, ${dayName(value, 'en')}`) : dayName(value, lang)}</small>
           </span>
           <input
             id="book-date"

@@ -23,6 +23,16 @@ describe('one booking over several IDs', () => {
     expect(planIds([4, 4], COACHES, 'GA')[0].first).toEqual(['GA', 'KHA', 'GHA', 'KA', 'UMA']);
   });
 
+  it('does not offer a train that has left today', () => {
+    // 6 PM in Dhaka on Sunday 3 January
+    const list = trainsOnRoute('dhaka', 'santahar', '2027-01-03', new Date('2027-01-03T12:00:00Z'));
+    expect(list.some((t) => t.left)).toBe(true);
+    for (const t of list) expect(t.left).toBe(t.leg.departure < '18:00');
+    expect(list.every((t) => !(t.left && t.runs))).toBe(true);
+    expect(suggestTrain(list, 'S_CHAIR')!.leg.departure >= '18:00').toBe(true);
+    expect(trainsOnRoute('dhaka', 'santahar', '2027-01-04', new Date('2027-01-03T12:00:00Z')).some((t) => t.left)).toBe(false);
+  });
+
   it('runs four IDs at a time', () => {
     expect(planIds(peoplePerId(20, 1), COACHES, '').map((i) => i.round)).toEqual([0, 0, 0, 0, 1]);
   });

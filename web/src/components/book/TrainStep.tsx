@@ -47,6 +47,7 @@ export function TrainStep(props: TrainStepProps) {
     .filter((t) => inSlot(t.leg.departure, slot))
     .filter((t) => (sort !== 'daytime' || !t.leg.overnight) && (sort !== 'favourite' || favourites.includes(t.train.number)));
   if (sort === 'duration') listed.sort((a, b) => a.leg.minutes - b.leg.minutes);
+  listed.sort((a, b) => Number(a.left) - Number(b.left));
   // The suggested train stays on top, so it and its ways are seen without scrolling
   listed.sort((a, b) => Number(b.train.number === best) - Number(a.train.number === best));
   const at = listed.findIndex((t) => t.train.number === chosen);
@@ -54,7 +55,7 @@ export function TrainStep(props: TrainStepProps) {
 
   const backupOptions: Option[] = [
     { value: '', label: T('নেই', 'None') },
-    ...trains.flatMap((t) => t.train.classes.map((c) => ({ value: `${t.train.number} ${c}`, label: `${t.train.number} ${trainName(t.train, lang)}, ${className(c, lang)}` }))),
+    ...trains.filter((t) => !t.left).flatMap((t) => t.train.classes.map((c) => ({ value: `${t.train.number} ${c}`, label: `${t.train.number} ${trainName(t.train, lang)}, ${className(c, lang)}` }))),
   ];
 
   return (
@@ -130,7 +131,7 @@ export function TrainStep(props: TrainStepProps) {
 }
 
 function TrainRow({
-  item: { train, leg, runs },
+  item: { train, leg, runs, left },
   order,
   on,
   best,
@@ -157,7 +158,9 @@ function TrainRow({
             <b>{trainName(train, lang)}</b>
             <span className="mu sm">
               {train.number} ·{' '}
-              {!runs ? (
+              {left ? (
+                <span className="err">{T('আজ ছেড়ে গেছে', 'Left today')}</span>
+              ) : !runs ? (
                 <span className="err">{T('এই দিন বন্ধ', 'Off this day')}</span>
               ) : best ? (
                 <span className="good">{T('সবচেয়ে কম সময়', 'Fastest')}</span>

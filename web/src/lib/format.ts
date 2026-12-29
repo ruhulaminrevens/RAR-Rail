@@ -40,6 +40,11 @@ export function weekday(index: number, lang: Lang): string {
   return (lang === 'bn' ? DAYS_BN : DAYS_EN)[index];
 }
 
+const DAYS_LONG = { bn: DAYS_BN.map((day) => `${day}বার`), en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
+
+/** The whole name of the weekday, where there is room for it. */
+export const dayName = (iso: string, lang: Lang): string => DAYS_LONG[lang][new Date(`${iso}T00:00:00Z`).getUTCDay()];
+
 export function formatDate(iso: string, lang?: Lang): string {
   const [y, m, d] = iso.split('-').map(Number);
   if (!y || !m || !d) return '–';

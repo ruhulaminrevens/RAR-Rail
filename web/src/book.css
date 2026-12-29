@@ -658,6 +658,10 @@
   border-top: 1px solid var(--ln);
   box-shadow: 0 -8px 20px var(--shade);
 }
+/* Robot, fare, button: the fare is centred in the room between the other two */
+.bk-bar .gr {
+  text-align: center;
+}
 .bk-bar .gr > * {
   display: block;
   overflow: hidden;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { addDaysToIsoDate, getDhakaTodayIso } from '../../shared/booking-window';
+import { getDhakaTodayIso } from '../../shared/booking-window';
 import { isExtensionLink, readExtensionLink } from '../../shared/extension-link';
 import type { AccountInfo } from '../../shared/account';
 import type { PublicUser, RouteNotice } from '../../shared/types';
@@ -100,7 +100,7 @@ export function App() {
   const [trip, setTripState] = useState<Trip>(() => ({
     from: 'dhaka',
     to: 'santahar',
-    date: addDaysToIsoDate(getDhakaTodayIso(), 7),
+    date: getDhakaTodayIso(),
     cls: 'S_CHAIR',
     seats: 4,
     rule: loadOpeningRule(),
